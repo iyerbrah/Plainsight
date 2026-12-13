@@ -268,6 +268,12 @@ def history_messages(history: list[dict]) -> list[dict]:
     return messages
 
 
+def plain(text) -> str:
+    """The page shows answers as plain text: drop markdown emphasis and code marks the model adds."""
+    text = re.sub(r"(\*\*|__)(.+?)\1", r"\2", str(text))
+    return re.sub(r"`([^`]+)`", r"\1", text).strip()
+
+
 class Agent:
     def __init__(self, source, question, history=None, client=None, model=None, emit=None, clock=time.monotonic,
                  run_id=None):
@@ -415,20 +421,20 @@ class Agent:
         for c in args.get("claims") or []:
             if not isinstance(c, dict):
                 continue
-            claim = {"text": str(c.get("text", ""))[:600], "query_id": str(c.get("query_id", ""))}
+            claim = {"text": plain(c.get("text", ""))[:600], "query_id": str(c.get("query_id", ""))}
             claim["status"] = ground(claim, self.trace.queries)
             claims.append(claim)
         answer_qid = args.get("answer_query_id")
         if answer_qid not in self.trace.queries or self.trace.queries[answer_qid].df is None:
             answer_qid = next((q.id for q in reversed(list(self.trace.queries.values())) if q.df is not None), None)
-        caveats = [str(c) for c in args.get("caveats") or []]
+        caveats = [plain(c) for c in args.get("caveats") or []]
         caveats += self.cleaning_caveats(answer_qid)
         cannot = bool(args.get("cannot_answer"))
         chart = next((c for c in reversed(self.charts) if c["query_id"] == answer_qid), None) if answer_qid else None
         self.answer = {
-            "summary": str(args.get("summary", "")).strip(), "claims": claims,
+            "summary": plain(args.get("summary", "")), "claims": claims,
             "answer_query_id": None if cannot else answer_qid,
-            "cannot_answer": cannot, "assumptions": [str(a) for a in args.get("assumptions") or []],
+            "cannot_answer": cannot, "assumptions": [plain(a) for a in args.get("assumptions") or []],
             "caveats": caveats, "chart": chart,
         }
         self.trace.claims = len(claims)

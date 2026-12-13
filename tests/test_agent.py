@@ -157,3 +157,10 @@ def test_model_failure_is_an_error_event(olist):
 def test_reported_cost_wins_when_every_call_has_one(olist, scripted):
     client = scripted([("final_answer", {"summary": "ok", "claims": []})], cost=0.0042)
     assert run_agent("q", olist, client=client)["cost_usd"] == pytest.approx(0.0042)
+
+
+def test_markdown_marks_are_dropped_from_answers():
+    import agent
+
+    assert agent.plain("Best is **health_beauty** in `orders`.") == "Best is health_beauty in orders."
+    assert agent.plain("order_item_id stays") == "order_item_id stays"
