@@ -7,7 +7,8 @@
 # or if GitHub Actions is down. It copies this folder as it is, including uncommitted changes.
 # Run from anywhere in the project:
 #
-#   deploy/deploy.sh                    # deploys to ram@jhola.ramiyer.tech (the same server as Jhola)
+#   deploy/deploy.sh                    # deploys to ram@189.72.147.30 (the server Jhola shares; the
+#                                       # ramiyer.tech names go through Cloudflare, which does not pass SSH)
 #   deploy/deploy.sh other@some-host    # or somewhere else
 #
 # The server asks once for ram's own password (for sudo), not the root password.
@@ -15,7 +16,7 @@
 # is never copied.
 
 set -euo pipefail
-HOST=${1:-ram@jhola.ramiyer.tech}
+HOST=${1:-ram@189.72.147.30}
 SITE=https://plainsight.ramiyer.tech
 cd "${0:A:h}/.."
 
@@ -50,7 +51,7 @@ ssh -t "$HOST" 'set -e
   for i in $(seq 1 30); do curl -fs -o /dev/null http://127.0.0.1:8100/healthz && break; sleep 1; done
   curl -fsS -o /dev/null -w "→ App answered on the server: HTTP %{http_code}\n" http://127.0.0.1:8100/healthz'
 
-if [[ "$HOST" == "ram@jhola.ramiyer.tech" ]]; then
+if [[ "$HOST" == "ram@189.72.147.30" ]]; then
   echo "→ Checking $SITE"
   if ! curl -fsS -o /dev/null -w "→ Public site: HTTP %{http_code} in %{time_total}s\n" "$SITE/"; then
     echo "! The public site didn't answer. On the first deploy that's expected: nginx and HTTPS come next (deploy/README.md)."

@@ -4,11 +4,12 @@ Plainsight runs at **https://plainsight.ramiyer.tech** on the Hostinger VPS that
 
 ```
 Browser ──HTTPS──▶ nginx (ports 80/443, Let's Encrypt certificate; also serves Jhola and QuoteRunner)
-                     │  sets X-Real-IP, caps /api/ask per address
+                     │  sets X-Real-IP, caps /api/runs and uploads per address, streams answers unbuffered
                      ▼
-                   FastAPI (uvicorn) on 127.0.0.1:8100 (systemd service "plainsight", user "plainsight")
-                     ├──▶ OpenAI API (gpt-5.4-mini)
-                     └──▶ olist.duckdb in /opt/plainsight (opened read-only, ships with the code)
+                   FastAPI (uvicorn, 2 workers) on 127.0.0.1:8100 (systemd service "plainsight", user "plainsight")
+                     ├──▶ OpenRouter (the model pinned in models.py)
+                     ├──▶ olist.duckdb in /opt/plainsight (the example data, opened read-only, ships with the code)
+                     └──▶ /var/lib/plainsight: plainsight.db (runs, limits) and sources/ (uploads, deleted after a day)
 ```
 
 | What | Where |
@@ -119,7 +120,14 @@ Save with Ctrl+O, Enter, Ctrl+X, then:
 sudo systemctl restart plainsight
 ```
 
-The file holds `LLM_PROVIDER`, `OPENAI_API_KEY`, `OPENAI_MODEL`, `OPENROUTER_API_KEY`, `OPENROUTER_MODEL`, `REASONING_EFFORT`, `RATE_LIMIT_PER_HOUR` and `DAILY_QUESTION_CAP`. Values go without quote marks. [.env.example](../.env.example) explains each one.
+The file holds `OPENROUTER_API_KEY` (the agent's key), optionally `PLAINSIGHT_MODEL`, `RATE_LIMIT_PER_HOUR` and `DAILY_SPEND_CAP_USD`, plus the single-call baseline's `LLM_PROVIDER`, `OPENAI_API_KEY`, `OPENAI_MODEL`, `OPENROUTER_MODEL` and `REASONING_EFFORT`. Values go without quote marks. [.env.example](../.env.example) explains each one.
+
+### Moving to the agent (once, after the agent PR merges)
+
+1. **Secrets:** in `/opt/plainsight/.env.production`, set `RATE_LIMIT_PER_HOUR=10` and add `DAILY_SPEND_CAP_USD=2`; `DAILY_QUESTION_CAP` is no longer read. The OpenRouter account needs credit for the pinned (paid) model.
+2. **nginx:** add the `plainsight_upload` zone and the `/api/runs`, `/api/sources` and `draft-notes` locations from [nginx/plainsight.conf](nginx/plainsight.conf) to the live file, as in "Apply an nginx change" above. Without them uploads over 16 KB fail with 413 and answers arrive all at once instead of step by step.
+3. **Service:** run `deploy/deploy.sh` once from your Mac, which installs the new service file (2 workers).
+4. Check `https://plainsight.ramiyer.tech/healthz` names the pinned model, then ask one question and upload one CSV.
 
 ### Rotate the OpenAI key
 
@@ -205,8 +213,8 @@ OPENAI_MODEL=gpt-5.4-mini
 OPENROUTER_API_KEY=
 OPENROUTER_MODEL=nvidia/nemotron-3.5-super-vl:free
 REASONING_EFFORT=low
-RATE_LIMIT_PER_HOUR=20
-DAILY_QUESTION_CAP=300
+RATE_LIMIT_PER_HOUR=10
+DAILY_SPEND_CAP_USD=2
 ```
 
 Paste the key for the provider in `LLM_PROVIDER` after its `=` sign (`OPENROUTER_API_KEY` or `OPENAI_API_KEY`), with no quote marks. Use Plainsight's own key, not Jhola's or QuoteRunner's, so the sites' spend and limits stay apart. Then lock the file down:

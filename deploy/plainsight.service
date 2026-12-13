@@ -3,7 +3,7 @@
 # Logs: journalctl -u plainsight -f
 
 [Unit]
-Description=Plainsight text-to-SQL site (FastAPI)
+Description=Plainsight data analyst agent (FastAPI)
 After=network-online.target
 Wants=network-online.target
 
@@ -12,19 +12,20 @@ Type=simple
 User=plainsight
 Group=plainsight
 WorkingDirectory=/opt/plainsight
-# LLM_PROVIDER, the provider keys and models, REASONING_EFFORT and the question limits. Only on the server;
+# The provider keys, PLAINSIGHT_MODEL if overriding the pinned model, and the spend and rate limits. Only on the server;
 # deploys never copy or overwrite it.
 EnvironmentFile=/opt/plainsight/.env.production
 # A few Python libraries write small files to HOME. ProtectHome hides /home, so HOME is the
-# state folder systemd creates below (/var/lib/plainsight, owned by plainsight).
+# state folder systemd creates below (/var/lib/plainsight, owned by plainsight). It also holds
+# plainsight.db (runs, uploads' metadata, rate limits) and sources/ (uploaded files, deleted after a day).
 Environment=HOME=/var/lib/plainsight
 StateDirectory=plainsight
 Environment=PYTHONUNBUFFERED=1
 Environment=PYTHONDONTWRITEBYTECODE=1
 # Only reachable from this machine; nginx forwards the public traffic. Port 8100 because
-# QuoteRunner, on the same server, has 8000. One worker on purpose: the question limits are
-# counted in the process's memory.
-ExecStart=/opt/plainsight/.venv/bin/uvicorn web.main:app --host 127.0.0.1 --port 8100 --no-server-header
+# QuoteRunner, on the same server, has 8000. Two workers: the limits and runs live in SQLite
+# (WAL mode), which both share, and one long agent run doesn't hold up everyone else.
+ExecStart=/opt/plainsight/.venv/bin/uvicorn web.main:app --host 127.0.0.1 --port 8100 --workers 2 --no-server-header
 Restart=always
 RestartSec=3
 
