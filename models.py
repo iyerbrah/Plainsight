@@ -38,6 +38,20 @@ def via_openrouter(model: str) -> bool:
     return "/" in model
 
 
+# OpenRouter providers to pin for a model, when its default route misbehaves. None needed today.
+PROVIDERS: dict[str, list[str]] = {}
+
+
+def extra_body(model: str) -> dict | None:
+    """OpenRouter-only request fields: report the cost of each call, and pin the provider if needed."""
+    if not via_openrouter(model):
+        return None
+    body = {"usage": {"include": True}}
+    if model in PROVIDERS:
+        body["provider"] = {"order": PROVIDERS[model], "allow_fallbacks": False}
+    return body
+
+
 def make_client(model: str = MODEL) -> OpenAI:
     name = "OPENROUTER_API_KEY" if via_openrouter(model) else "OPENAI_API_KEY"
     key = os.environ.get(name, "").strip()

@@ -302,7 +302,7 @@ class Agent:
         if force_final:
             kwargs["tool_choice"] = {"type": "function", "function": {"name": "final_answer"}}
         if models.via_openrouter(self.model):
-            kwargs["extra_body"] = {"usage": {"include": True}}
+            kwargs["extra_body"] = models.extra_body(self.model)
         response = self.client.chat.completions.create(**kwargs)
         self.trace.calls += 1
         usage = getattr(response, "usage", None)

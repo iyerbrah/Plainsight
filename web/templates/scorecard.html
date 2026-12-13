@@ -69,6 +69,12 @@
         </tbody>
       </table>
     </div>
+    {% if agent.choice and agent.choice.model %}
+    <p class="caption">Picked: <strong>{{ agent.choice.model }}</strong>, the {{ agent.choice.why }}.</p>
+    {% endif %}
+    {% for x in agent.excluded %}
+    <p class="caption">Not screened: {{ x.model }}. {{ x.why }}</p>
+    {% endfor %}
   </section>
   {% endif %}
 

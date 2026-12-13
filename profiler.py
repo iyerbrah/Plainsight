@@ -107,7 +107,7 @@ def _complete(prompt: str, client=None, model=None) -> tuple[str, dict]:
     client = client or models.make_client(model)
     kwargs = {"model": model, "max_completion_tokens": 4000, "messages": [{"role": "user", "content": prompt}]}
     if models.via_openrouter(model):
-        kwargs["extra_body"] = {"usage": {"include": True}}
+        kwargs["extra_body"] = models.extra_body(model)
     response = client.chat.completions.create(**kwargs)
     usage = getattr(response, "usage", None)
     tokens = {"input_tokens": getattr(usage, "prompt_tokens", 0) or 0,

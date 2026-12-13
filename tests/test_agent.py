@@ -164,3 +164,12 @@ def test_markdown_marks_are_dropped_from_answers():
 
     assert agent.plain("Best is **health_beauty** in `orders`.") == "Best is health_beauty in orders."
     assert agent.plain("order_item_id stays") == "order_item_id stays"
+
+
+def test_openrouter_request_fields(monkeypatch):
+    import models
+
+    assert models.extra_body("gpt-5.4-mini") is None
+    assert models.extra_body("deepseek/deepseek-v4-flash") == {"usage": {"include": True}}
+    monkeypatch.setitem(models.PROVIDERS, "some/model", ["one-provider"])
+    assert models.extra_body("some/model")["provider"] == {"order": ["one-provider"], "allow_fallbacks": False}

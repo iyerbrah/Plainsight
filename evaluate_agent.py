@@ -380,7 +380,7 @@ def judge(finding: str, text: str, ctx) -> tuple[bool, float]:
     kwargs = {"model": JUDGE_MODEL, "max_completion_tokens": 1000, "temperature": 0,
               "messages": [{"role": "user", "content": JUDGE.format(finding=finding, answer=text)}]}
     if models.via_openrouter(JUDGE_MODEL):
-        kwargs["extra_body"] = {"usage": {"include": True}}
+        kwargs["extra_body"] = models.extra_body(JUDGE_MODEL)
     r = client.chat.completions.create(**kwargs)
     usage = r.usage
     cost = getattr(usage, "cost", None)
