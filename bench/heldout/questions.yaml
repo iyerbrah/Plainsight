@@ -1,0 +1,107 @@
+# Held-out questions over the Chinook music store (see SOURCE.md). The gold_sql runs on the CSVs
+# in this folder loaded as tables named after the files (Album.csv -> Album, and so on).
+# There are deliberately no notes for this database: the agent drafts its own.
+
+- id: ho01
+  question: How many tracks are in the catalogue?
+  gold_sql: SELECT count(*) FROM Track
+
+- id: ho02
+  question: Which genre has the most tracks? Return the genre and the number of tracks.
+  gold_sql: >
+    SELECT g.Name, count(*) AS tracks FROM Track t JOIN Genre g ON t.GenreId = g.GenreId
+    GROUP BY g.Name ORDER BY tracks DESC LIMIT 1
+
+- id: ho03
+  question: What are total sales across all invoices?
+  gold_sql: SELECT sum(Total) FROM Invoice
+
+- id: ho04
+  question: Which country has the most customers? Return the country and the number of customers.
+  gold_sql: SELECT Country, count(*) AS customers FROM Customer GROUP BY Country ORDER BY customers DESC LIMIT 1
+
+- id: ho05
+  question: Which 5 billing countries have the highest sales? Return the country and the sales.
+  gold_sql: >
+    SELECT BillingCountry, sum(Total) AS sales FROM Invoice GROUP BY BillingCountry ORDER BY sales DESC LIMIT 5
+
+- id: ho06
+  question: Which 5 artists have the most albums? Return the artist name and the number of albums.
+  gold_sql: >
+    SELECT ar.Name, count(*) AS albums FROM Album al JOIN Artist ar ON al.ArtistId = ar.ArtistId
+    GROUP BY ar.Name ORDER BY albums DESC LIMIT 5
+
+- id: ho07
+  question: Which 5 tracks have sold the most units? Return the track name and the units sold.
+  gold_sql: >
+    SELECT t.Name, sum(il.Quantity) AS units FROM InvoiceLine il JOIN Track t ON il.TrackId = t.TrackId
+    GROUP BY t.TrackId, t.Name ORDER BY units DESC LIMIT 5
+
+- id: ho08
+  question: Which sales support agent's customers have spent the most? Return the agent's name and the total.
+  gold_sql: >
+    SELECT e.FirstName || ' ' || e.LastName AS agent, sum(i.Total) AS sales
+    FROM Invoice i JOIN Customer c ON i.CustomerId = c.CustomerId JOIN Employee e ON c.SupportRepId = e.EmployeeId
+    GROUP BY agent ORDER BY sales DESC LIMIT 1
+
+- id: ho09
+  question: What is the average track length in minutes?
+  gold_sql: SELECT avg(Milliseconds) / 60000.0 FROM Track
+
+- id: ho10
+  question: What were total sales in each year? Return the year and the sales.
+  gold_sql: SELECT year(InvoiceDate) AS yr, sum(Total) AS sales FROM Invoice GROUP BY yr ORDER BY yr
+
+- id: ho11
+  question: Which media type has the most tracks?
+  gold_sql: >
+    SELECT m.Name FROM Track t JOIN MediaType m ON t.MediaTypeId = m.MediaTypeId
+    GROUP BY m.Name ORDER BY count(*) DESC LIMIT 1
+
+- id: ho12
+  question: How many customers have spent more than 45 in total?
+  gold_sql: SELECT count(*) FROM (SELECT CustomerId FROM Invoice GROUP BY CustomerId HAVING sum(Total) > 45)
+
+- id: ho13
+  question: On average, how many invoices does a customer have?
+  gold_sql: SELECT count(*) * 1.0 / count(DISTINCT CustomerId) FROM Invoice
+
+- id: ho14
+  question: Which genre brings in the most revenue? Return the genre and its revenue.
+  gold_sql: >
+    SELECT g.Name, sum(il.UnitPrice * il.Quantity) AS revenue
+    FROM InvoiceLine il JOIN Track t ON il.TrackId = t.TrackId JOIN Genre g ON t.GenreId = g.GenreId
+    GROUP BY g.Name ORDER BY revenue DESC LIMIT 1
+
+- id: ho15
+  question: What is the longest track? Return its name, its album title and its length in minutes.
+  gold_sql: >
+    SELECT t.Name, a.Title, t.Milliseconds / 60000.0 AS minutes FROM Track t JOIN Album a ON t.AlbumId = a.AlbumId
+    ORDER BY t.Milliseconds DESC LIMIT 1
+
+- id: ho16
+  question: Which playlist contains the most tracks? Return the playlist name and the number of tracks.
+  gold_sql: >
+    SELECT p.Name, count(*) AS tracks FROM PlaylistTrack pt JOIN Playlist p ON pt.PlaylistId = p.PlaylistId
+    GROUP BY p.PlaylistId, p.Name ORDER BY tracks DESC LIMIT 1
+
+- id: ho17
+  question: How many artists have no albums in the catalogue?
+  gold_sql: SELECT count(*) FROM Artist WHERE ArtistId NOT IN (SELECT ArtistId FROM Album)
+
+- id: ho18
+  question: How many tracks have never been sold?
+  gold_sql: SELECT count(*) FROM Track WHERE TrackId NOT IN (SELECT TrackId FROM InvoiceLine)
+
+- id: ho19
+  question: How many employees report directly to the General Manager?
+  gold_sql: >
+    SELECT count(*) FROM Employee
+    WHERE ReportsTo = (SELECT EmployeeId FROM Employee WHERE Title = 'General Manager')
+
+- id: ho20
+  question: Which customer has spent the most in total? Return the customer's full name, country and total.
+  gold_sql: >
+    SELECT c.FirstName || ' ' || c.LastName AS customer, c.Country, sum(i.Total) AS spent
+    FROM Invoice i JOIN Customer c ON i.CustomerId = c.CustomerId
+    GROUP BY c.CustomerId, customer, c.Country ORDER BY spent DESC LIMIT 1

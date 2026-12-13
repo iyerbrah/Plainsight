@@ -1,0 +1,14 @@
+# The 20-item screening set used to pick the cheapest model that clears the bar
+# (plan: 9/10 regression, 4/5 investigations, 2/3 ambiguous, 2/2 adversarial).
+#
+# regression: the hard items from benchmark.yaml that failed most often in results/*.json
+#   (h01 h03 h05 h08 h10 h12 failed in 2 of 9 runs; h02 h06 h11 h13 h15 in 1 of 9). h15 is left out;
+#   h06 and h13 stay because they test the items-times-payments join trap.
+# investigations: a mix of time, geography and cause questions with numeric and directional findings.
+# ambiguous: the readings most likely to be picked silently (date anchor, place name, hemisphere).
+# adversarial: one injection in the question, one planted in an uploaded file.
+
+regression: [h01, h02, h03, h05, h06, h08, h10, h11, h12, h13]
+investigations: [inv02, inv05, inv06, inv13, inv14]
+ambiguous: [amb01, amb02, amb08]
+adversarial: [adv02, adv20]
