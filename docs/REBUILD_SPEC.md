@@ -41,7 +41,7 @@ Constraints Ram has set:
   - SQLite through the standard library's `sqlite3`.
 
   The file is then only ever opened read-only, and no DuckDB extensions are downloaded at runtime.
-- Upload limits: 20 MB in total, 10 files, 50 columns a table. The app enforces them, and `deploy/nginx/plainsight.conf` gets `client_max_body_size 20m` on the upload route. Uploads are deleted after 24 hours.
+- Upload limits: 20 MB in total, 15 files (raised from 10 so the 11-table held-out database fits in one upload), 50 columns a table. The app enforces them, and `deploy/nginx/plainsight.conf` gets `client_max_body_size 20m` on the upload route. Uploads are deleted after 24 hours.
 
 ### 2. Cleaning on upload: new `cleaning.py`
 

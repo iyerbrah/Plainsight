@@ -24,7 +24,7 @@ function show(files) {
   const tooBig = total > MAX_BYTES;
   status.textContent = tooBig ? `That's ${sizeText(total)}; the limit is 20 MB in total.` : "";
   uploadButton.disabled = !chosen.length || tooBig || chosen.length > 10;
-  if (chosen.length > 10) status.textContent = "Upload at most 10 files at a time.";
+  if (chosen.length > 15) status.textContent = "Upload at most 15 files at a time.";
 }
 
 fileInput.addEventListener("change", () => show(fileInput.files));

@@ -1,7 +1,8 @@
 # Investigations: multi-step "why" and "what changed" tasks over olist.duckdb.
 #
 # Each item: id, question, findings (2-4). A finding is something a good answer must state.
-# Each finding: id, describe, kind, gold_sql, expect, tolerance (numbers only, relative).
+# Each finding: id, describe, kind, gold_sql, expect, tolerance (numbers only, relative), and optionally
+# also: other readings of the question that count too, each with its own gold_sql and expect.
 #
 # What gold_sql returns, by kind (the first column of the first row is the value):
 #   number    -> a number; matches expect within tolerance * |expect|
@@ -24,6 +25,10 @@
         WHERE order_status = 'delivered' AND strftime(order_purchase_timestamp, '%Y-%m') = '2017-10'
       expect: 4478
       tolerance: 0.01
+      also:  # the question says "orders", and the notes have no rule that this means delivered ones
+        - describe: All orders purchased in 2017-10, any status
+          gold_sql: SELECT count(*) FROM orders WHERE strftime(order_purchase_timestamp, '%Y-%m') = '2017-10'
+          expect: 4631
     - id: inv01.nov
       describe: Delivered orders purchased in November 2017
       kind: number
@@ -32,6 +37,10 @@
         WHERE order_status = 'delivered' AND strftime(order_purchase_timestamp, '%Y-%m') = '2017-11'
       expect: 7289
       tolerance: 0.01
+      also:  # the question says "orders", and the notes have no rule that this means delivered ones
+        - describe: All orders purchased in 2017-11, any status
+          gold_sql: SELECT count(*) FROM orders WHERE strftime(order_purchase_timestamp, '%Y-%m') = '2017-11'
+          expect: 7544
     - id: inv01.peak_day
       describe: The busiest purchase day of November 2017 was 24 November (Black Friday)
       kind: entity

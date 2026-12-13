@@ -130,3 +130,11 @@ def test_main_writes_results(tmp_state, tmp_path, monkeypatch, scripted):
     assert out["summary"]["accuracy"] == 1.0 and out["summary"]["n"] == 1
     assert out["summary"]["cost_usd"] == pytest.approx(0.0004)
     assert out["items"][0]["runs"][0]["answer_sql"].startswith("SELECT count(*)")
+
+
+def test_other_accepted_readings_match_their_queries():
+    for item in ea.load_sets()["investigations"]:
+        for f in item["findings"]:
+            for alt in f.get("also", []):
+                value = engine.run(alt["gold_sql"]).iloc[0, 0]
+                assert float(value) == pytest.approx(alt["expect"], rel=f.get("tolerance", 0.01)), f["id"]

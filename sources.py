@@ -31,7 +31,7 @@ from store import Store, state_dir
 
 EXAMPLE_ID = "olist"
 MAX_UPLOAD_BYTES = 20 * 1024 * 1024
-MAX_FILES = 10
+MAX_FILES = 15
 MAX_COLUMNS = 50
 UPLOAD_TTL_S = 24 * 3600
 EXTENSIONS = {".csv": "csv", ".tsv": "csv", ".txt": "csv", ".parquet": "parquet",

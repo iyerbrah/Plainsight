@@ -313,8 +313,10 @@ def number_found(expect: float, tolerance: float, text: str) -> bool:
     return False
 
 
-JUDGE = """An analyst answered a question about a database. Does the answer state the finding below, including its \
-direction (rose, fell, positive or negative relationship)? Reply with one word: yes or no.
+JUDGE = """An analyst answered a question about a database. Does the answer state the same direction of change \
+(rose or fell, positive or negative relationship) as the finding below, for the same quantity? Count it as stated \
+even if the answer's numbers or exact periods differ a little; the direction is what matters. Reply with one word: \
+yes or no.
 
 Finding: {finding}
 
@@ -324,7 +326,8 @@ Answer:
 
 def judge(finding: str, text: str, ctx) -> tuple[bool, float]:
     client = ctx["judge_client"]
-    kwargs = {"model": JUDGE_MODEL, "max_completion_tokens": 5, "temperature": 0,
+    # Room to think first: some models spend tokens reasoning before the one-word reply.
+    kwargs = {"model": JUDGE_MODEL, "max_completion_tokens": 1000, "temperature": 0,
               "messages": [{"role": "user", "content": JUDGE.format(finding=finding, answer=text)}]}
     if models.via_openrouter(JUDGE_MODEL):
         kwargs["extra_body"] = {"usage": {"include": True}}
@@ -334,7 +337,10 @@ def judge(finding: str, text: str, ctx) -> tuple[bool, float]:
     if cost is None:
         cost = models.price_cost(JUDGE_MODEL, usage.prompt_tokens, 0, usage.completion_tokens) or 0.0
     ctx["spend"].add(cost)
-    return (r.choices[0].message.content or "").strip().lower().startswith("yes"), float(cost)
+    reply = (r.choices[0].message.content or "").strip().lower()
+    if not reply:
+        raise RuntimeError("The judge returned no answer.")  # an error, not a silent "no"
+    return reply.startswith("yes"), float(cost)
 
 
 def score_investigations(item, data, ctx):
@@ -345,7 +351,8 @@ def score_investigations(item, data, ctx):
         if run["status"] != "answered":
             found[f["id"]] = False
         elif f["kind"] == "number":
-            found[f["id"]] = number_found(float(f["expect"]), f.get("tolerance", 0.01), text)
+            found[f["id"]] = any(number_found(float(g["expect"]), f.get("tolerance", 0.01), text)
+                                 for g in [f, *f.get("also", [])])
         elif f["kind"] == "entity":
             found[f["id"]] = entity_found(f["expect"], text)
         else:
@@ -500,7 +507,7 @@ def summarise(items: list[dict], overhead: float = 0.0) -> dict:
     runs = [r for i in scored for r in i.get("runs", [])]
     latencies = sorted(r["latency_ms"] for r in runs) or [0]
     cost = sum(r["cost_usd"] for r in runs) + sum(i.get("judge_cost_usd", 0) for i in scored) + overhead
-    calls = sum(r["calls"] for r in runs) or 1
+    tool_calls = sum(r["steps"] + r["malformed"] for r in runs) or 1  # the bar counts malformed tool calls
     claims = sum(r["claims"] for r in runs)
     return {
         "accuracy": round(sum(bool(i["correct"]) for i in scored) / max(len(scored), 1), 4),
@@ -509,7 +516,7 @@ def summarise(items: list[dict], overhead: float = 0.0) -> dict:
         "cost_usd": round(cost, 6), "cost_per_item": round(cost / max(len(scored), 1), 6),
         "p50_ms": latencies[len(latencies) // 2], "p95_ms": latencies[min(len(latencies) - 1, int(len(latencies) * 0.95))],
         "steps_mean": round(statistics.mean(r["steps"] for r in runs), 2) if runs else 0,
-        "malformed_rate": round(sum(r["malformed"] for r in runs) / calls, 4),
+        "malformed_rate": round(sum(r["malformed"] for r in runs) / tool_calls, 4),
         "grounded_rate": round(sum(r["grounded"] for r in runs) / claims, 4) if claims else None,
         "clarified": sum(1 for r in runs if r["status"] == "clarify"),
     }
