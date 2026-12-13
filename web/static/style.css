@@ -480,3 +480,5 @@ table.ops td { font-size: 0.88rem; }
   .dropzone { padding: 18px; }
 }
 .issue.info { background: var(--paper); }
+h2.part { margin-top: 56px; padding-top: 32px; border-top: 1px solid var(--line); }
+#agent .table-wrap, #screening .table-wrap { max-height: none; }

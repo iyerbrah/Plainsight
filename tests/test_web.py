@@ -142,3 +142,29 @@ def test_numbers_read_naturally():
     assert main.format_value(12.0) == "12"
     assert main.format_value(1234567.891) == "1,234,567.89"
     assert main.format_value(99441) == "99,441"
+
+
+def test_scorecard_shows_agent_results(client, tmp_path, monkeypatch):
+    import json
+
+    from web import main, scores
+
+    folder = tmp_path / "agent"
+    folder.mkdir()
+    summary = {"accuracy": 0.9, "n": 10, "passed": 9, "cost_usd": 0.002, "p50_ms": 4000, "p95_ms": 9000,
+               "malformed_rate": 0.0}
+    for p, acc in ((1, 0.9), (2, 0.8)):
+        (folder / f"regression__m__p{p}.json").write_text(json.dumps(
+            {"set": "regression", "model": "some/model", "pass": p, "summary": summary | {"accuracy": acc}}))
+    (folder / "screen__m.json").write_text(json.dumps({"set": "screen", "model": "some/model", "summary": summary | {
+        "cleared": True, "cost_per_item": 0.0002, "by_set": {"regression": {"passed": 9, "n": 10}}}}))
+    real = scores.load_agent_runs
+    monkeypatch.setattr(main.scores, "load_agent_runs", lambda: real(str(folder)))
+    main.scorecard_data.cache_clear()
+    try:
+        page = client.get("/scorecard").text
+    finally:
+        main.scorecard_data.cache_clear()
+    assert "some/model" in page and "80%–90%" in page and "85%" in page
+    assert "Choosing the model" in page and "9 of 10" in page
+    assert "is not the model measured here" in page

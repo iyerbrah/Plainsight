@@ -6,14 +6,73 @@
 {% block hero %}
 <div class="page-hero">
   <h1>How often is it right?</h1>
-  <p class="lede">{{ headline.questions if headline else 60 }} test questions, each with a checked reference query.
-    A generated answer counts as right only if it returns the same result. Each run adds one thing to what the
-    model is given.</p>
+  <p class="lede">Every question has a checked reference query, and an answer counts as right only if its result
+    matches. First the agent, over eight kinds of task; then the single-call baseline it replaced.</p>
 </div>
 {% endblock %}
 
 {% block content %}
 <div class="page">
+  <section id="agent">
+    <h2>The agent</h2>
+    {% if not agent or not agent.models %}
+    <p class="meta">No agent results yet. They come from <code>python evaluate_agent.py --set full --passes 3</code>,
+      and nothing here is filled in by hand.</p>
+    {% else %}
+    {% for name, sets in agent.models.items() %}
+    <p class="meta">Measured on <strong>{{ name }}</strong>{% if name == benchmarked_model %}, the pinned model{% endif %}.
+      {% if model != name and name == benchmarked_model %}<strong>This site answers with {{ model }} right now, which
+      is not the model measured here.</strong>{% endif %}
+      Right means the same result as the reference query; the range is over separate passes.</p>
+    <div class="table-wrap">
+      <table class="ops">
+        <thead><tr><th>Task</th><th class="num">Items</th><th class="num">Right</th><th class="num">Range</th>
+          <th class="num">Passes</th><th class="num">Cost per item</th><th class="num">p50</th><th class="num">p95</th></tr></thead>
+        <tbody>
+          {% for key in agent.order if key in sets %}{% set c = sets[key] %}
+          <tr><td>{{ c.label }}</td><td class="num">{{ c.n }}</td><td class="num">{{ c.mean | pct }}</td>
+            <td class="num">{{ c.low | pct }}–{{ c.high | pct }}</td><td class="num">{{ c.runs }}</td>
+            <td class="num">{{ c.cost_per_item | usd }}</td><td class="num">{{ "%.1f" | format(c.p50_ms / 1000) }} s</td>
+            <td class="num">{{ "%.1f" | format(c.p95_ms / 1000) }} s</td></tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+    {% if "messy" in sets and sets.messy.extra.detection_recall is defined %}
+    <p class="caption">Cleaning, scored in code on the messy files: {{ sets.messy.extra.detection_recall | pct }} of the
+      planted problems detected and {{ sets.messy.extra.fix_fidelity | pct }} of cleaned values equal to the clean data.
+      The planted problems and the detectors were written together, so treat this as a check, not a measure.</p>
+    {% endif %}
+    {% endfor %}
+    {% endif %}
+  </section>
+
+  {% if agent and agent.screening %}
+  <section id="screening">
+    <h2>Choosing the model</h2>
+    <p class="section-lede">Candidates were run cheapest first on a 20-item screen, against a bar fixed before any run:
+      9 of 10 hard questions, 4 of 5 investigations, 2 of 3 ambiguous, both adversarial, under 5% malformed tool calls.
+      The first to clear it is pinned.</p>
+    <div class="table-wrap">
+      <table class="ops">
+        <thead><tr><th>Model</th><th class="num">Hard</th><th class="num">Why</th><th class="num">Ambiguous</th>
+          <th class="num">Adversarial</th><th class="num">Malformed</th><th class="num">Cost per item</th><th>Cleared</th></tr></thead>
+        <tbody>
+          {% for r in agent.screening %}{% set b = r.summary.by_set %}
+          <tr><td>{{ r.model }}</td>
+            {% for key in ["regression", "investigations", "ambiguous", "adversarial"] %}
+            <td class="num">{{ b[key].passed if key in b else "–" }}{% if key in b %} of {{ b[key].n }}{% endif %}</td>
+            {% endfor %}
+            <td class="num">{{ r.summary.malformed_rate | pct(1) }}</td><td class="num">{{ r.summary.cost_per_item | usd }}</td>
+            <td>{{ "yes" if r.summary.cleared else "no" }}</td></tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </section>
+  {% endif %}
+
+  <h2 class="part">Before the agent: one model call per question</h2>
   {% if not runs %}
     <p class="meta">No results yet. Run <code>python evaluate.py --setup all</code> first.</p>
   {% else %}
