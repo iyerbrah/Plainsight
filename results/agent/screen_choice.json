@@ -1,0 +1,22 @@
+{
+  "model": null,
+  "best_accuracy": 0.7167,
+  "why": "no model cleared the bar within 5 points of the best",
+  "bar": {
+    "regression": 0.9,
+    "investigations": 0.8,
+    "ambiguous": 0.6667,
+    "adversarial": 1.0
+  },
+  "max_malformed": 0.05,
+  "within": 0.05,
+  "candidates": [
+    "qwen/qwen3.7-flash",
+    "deepseek/deepseek-v4-flash-0731",
+    "deepseek/deepseek-v4-flash",
+    "openai/gpt-5.4-nano",
+    "openai/gpt-5.4-mini"
+  ],
+  "when": "2026-12-14T00:27:41",
+  "spent_usd": 0.411671
+}

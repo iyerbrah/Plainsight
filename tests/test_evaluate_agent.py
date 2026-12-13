@@ -189,3 +189,14 @@ def test_runs_that_mostly_fail_are_marked_invalid(tmp_state, tmp_path, monkeypat
     ea.main(["--set", "regression", "--only", "e01,e02,e03", "--budget", "0.01", "--workers", "1"])
     assert list((tmp_path / "results" / "invalid").glob("*.json"))
     assert not list((tmp_path / "results").glob("*.json"))
+
+
+def test_a_longer_ranking_answers_a_top_n_question():
+    import pandas as pd
+
+    gold_sql = "SELECT city, count(*) AS n FROM customers GROUP BY 1 ORDER BY n DESC LIMIT 1"
+    gold = pd.DataFrame({"city": ["sao paulo"], "n": [609]})
+    ranking = pd.DataFrame({"city": ["sao paulo", "rio"], "n": [609, 274]})
+    assert ea.same_answer(ranking, gold, gold_sql)
+    assert not ea.same_answer(ranking.iloc[::-1], gold, gold_sql)  # the top row must be the right one
+    assert not ea.same_answer(ranking, gold, gold_sql.replace(" LIMIT 1", ""))  # no LIMIT: exact match only
