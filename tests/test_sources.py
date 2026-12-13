@@ -3,6 +3,7 @@ import sqlite3
 import time
 
 import duckdb
+import pandas as pd
 import pytest
 from fastapi.testclient import TestClient
 
@@ -164,3 +165,16 @@ def test_answers_on_cleaned_data_carry_caveats(store, scripted):
     assert any("sales.price is empty in 2 of 5 rows" in c for c in caveats)
     assert any("state" not in c for c in caveats)
     assert result["answer"]["claims"][0]["status"] == "checked"
+
+
+def test_sqlite_column_with_mixed_types_is_stored_as_text(store, tmp_path):
+    db = tmp_path / "mixed.sqlite"
+    con = sqlite3.connect(db)
+    con.execute("CREATE TABLE prices (id INTEGER, price)")
+    con.executemany("INSERT INTO prices VALUES (?, ?)", [(1, 10.5), (2, "free"), (3, 7), (4, None)])
+    con.commit()
+    con.close()
+    src = sources.ingest(store, [("mixed.sqlite", db.read_bytes())])
+    raw = engine.run("SELECT price FROM raw_prices ORDER BY id", path=src.path)["price"].tolist()
+    assert raw[:3] == ["10.5", "free", "7"] and pd.isna(raw[3])
+    assert any(i["column"] == "price" and i["kind"] == "mixed_types" for i in src.issues)

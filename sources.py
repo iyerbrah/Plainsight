@@ -116,9 +116,10 @@ def _read_file(kind: str, filename: str, data: bytes, tmp: Path) -> list[tuple[s
     import cleaning
 
     if kind == "csv":
-        # pandas types the clean columns; anything messy stays text for cleaning.detect() to report, and
-        # only truly empty cells become NULL, so markers like "N/A" stay visible. Dates stay text too:
-        # "05/01/2018" can be January or May, so the user approves how they're read.
+        # Every value stays text exactly as written (cleaning.CSV_READ_KWARGS), and only truly empty cells
+        # become NULL, so "N/A", leading zeros and "R$ 1.234,50" reach cleaning.detect(). Clean columns come
+        # back as routine type fixes, applied on upload; dates wait for the user, since "05/01/2018" can be
+        # January or May.
         text = data[:65536].decode("utf-8", errors="replace")
         try:
             sep = csv.Sniffer().sniff(text, delimiters=",;\t|").delimiter
@@ -213,6 +214,11 @@ def ingest(store: Store, files: list[tuple[str, bytes]], name: str | None = None
                 t = table_name(hint, taken)
                 original = [str(c) for c in df.columns]
                 df.columns = cleaning.clean_header(original)
+                # A column holding several Python types (SQLite allows that) is stored as text, so the
+                # cleaning fixes, which are written over text, apply to it.
+                for col in df.select_dtypes(include="object").columns:
+                    if df[col].dropna().map(type).nunique() > 1:
+                        df[col] = df[col].map(lambda v: v if v is None or pd.isna(v) else str(v))
                 con.register("upload_df", df)
                 con.execute(f'CREATE TABLE "raw_{t}" AS SELECT * FROM upload_df')
                 con.unregister("upload_df")
