@@ -216,7 +216,7 @@ def ingest(store: Store, files: list[tuple[str, bytes]], name: str | None = None
                 df.columns = cleaning.clean_header(original)
                 # A column holding several Python types (SQLite allows that) is stored as text, so the
                 # cleaning fixes, which are written over text, apply to it.
-                for col in df.select_dtypes(include="object").columns:
+                for col in df.select_dtypes(include="object", exclude="str").columns:
                     if df[col].dropna().map(type).nunique() > 1:
                         df[col] = df[col].map(lambda v: v if v is None or pd.isna(v) else str(v))
                 con.register("upload_df", df)
