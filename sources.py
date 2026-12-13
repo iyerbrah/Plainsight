@@ -217,12 +217,7 @@ def ingest(store: Store, files: list[tuple[str, bytes]], name: str | None = None
                 con.execute(f'CREATE TABLE "raw_{t}" AS SELECT * FROM upload_df')
                 con.unregister("upload_df")
                 raw = con.execute(f'SELECT * FROM "raw_{t}"').df()
-                found = cleaning.detect(raw, t)
-                if original != list(df.columns):
-                    renamed = [f"{a!r} → {b}" for a, b in zip(original, df.columns, strict=True) if a != b]
-                    found.insert(0, cleaning.Issue(table=t, column=None, kind="header",
-                                                   detail="Renamed headers so they can be queried: " + ", ".join(renamed[:8]),
-                                                   rows_affected=0, fix=None))
+                found = cleaning.detect(raw.set_axis(original, axis=1), t)  # reports renamed headers too
                 for i, issue in enumerate(found):
                     issues.append(dataclasses.asdict(issue) | {"id": f"{t}:{i}"})
                 con.execute(f'CREATE VIEW "{t}" AS SELECT * FROM "raw_{t}"')

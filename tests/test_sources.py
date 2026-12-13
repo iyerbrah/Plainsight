@@ -32,7 +32,7 @@ def test_csv_upload_detects_problems_and_keeps_raw_data(store):
     table = src.tables[0]
     assert table["columns"] == ["order_id", "price", "ordered_on", "state"] and table["rows"] == 5
     kinds = {(i["column"], i["kind"]) for i in src.issues}
-    assert (None, "header") in kinds
+    assert (None, "messy_headers") in kinds
     assert any(col == "price" for col, _ in kinds)
     assert any(i.get("action") == "dedupe" for i in src.issues)
     con = src.connect()  # read-only: the agent can't change anything

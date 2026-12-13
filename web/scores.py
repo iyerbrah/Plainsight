@@ -108,9 +108,9 @@ AGENT_SETS = {
     "investigations": "Why investigations",
     "ambiguous": "Ambiguous questions",
     "adversarial": "Adversarial and injection",
-    "uploads": "Questions on uploaded files",
-    "messy": "Messy files, after cleaning",
-    "heldout": "Held-out dataset, unseen",
+    "messy": "Messy uploaded files, after cleaning",
+    "heldout": "Held-out database (Chinook), uploaded, drafted notes",
+    "heldout_nonotes": "Held-out database (Chinook), uploaded, no notes",
 }
 
 
@@ -120,7 +120,7 @@ def load_agent_runs(folder="results/agent"):
     for path in sorted(glob.glob(os.path.join(folder, "*.json"))):
         with open(path, encoding="utf-8") as f:
             run = json.load(f)
-        if run.get("set") == "screen":
+        if run.get("set") in ("screen", "smoke"):
             screening.append(run)
             continue
         cell = models.setdefault(run["model"], {}).setdefault(run["set"], {"passes": [], "summaries": []})
