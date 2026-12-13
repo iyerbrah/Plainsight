@@ -164,3 +164,28 @@ def test_bar_is_checked_per_set():
     assert ea.clears(summary)
     by_set["adversarial"]["passed"] = 7
     assert not ea.clears(summary)
+
+
+def test_a_refused_key_stops_the_run_and_writes_nothing(tmp_state, tmp_path, monkeypatch):
+    class Dead:
+        def __init__(self):
+            self.chat = type("C", (), {"completions": type("X", (), {"create": staticmethod(self.create)})()})()
+
+        @staticmethod
+        def create(**kwargs):
+            raise RuntimeError("Error code: 401 - User not found.")
+
+    monkeypatch.setattr(ea.models, "make_client", lambda model=None: Dead())
+    monkeypatch.setattr(ea, "RESULTS", tmp_path / "results")
+    assert ea.main(["--set", "regression", "--only", "e01,e02", "--budget", "0.01", "--workers", "1"]) == 2
+    assert not (tmp_path / "results").exists()
+
+
+def test_runs_that_mostly_fail_are_marked_invalid(tmp_state, tmp_path, monkeypatch, scripted):
+    flaky = scripted("x")  # one reply, then the script runs dry and every later call raises
+
+    monkeypatch.setattr(ea.models, "make_client", lambda model=None: flaky)
+    monkeypatch.setattr(ea, "RESULTS", tmp_path / "results")
+    ea.main(["--set", "regression", "--only", "e01,e02,e03", "--budget", "0.01", "--workers", "1"])
+    assert list((tmp_path / "results" / "invalid").glob("*.json"))
+    assert not list((tmp_path / "results").glob("*.json"))

@@ -250,13 +250,24 @@ def compact(run: dict) -> dict:
         "claim_status": [c["status"] for c in answer.get("claims", [])],
         "answer_sql": (run["queries"].get(qid) or {}).get("sql") if qid else None,
         "clarify": next((e for e in run["events"] if e["type"] == "clarify"), None),
-        "guard_log": run["guard_log"], "error": next((e.get("message") for e in run["events"] if e["type"] == "error"), None),
+        "guard_log": run["guard_log"],
+        "error": next((f"{e.get('message')} ({e.get('detail')})" for e in run["events"] if e["type"] == "error"), None),
     }
+
+
+class Fatal(Exception):
+    """The provider refused the key or the account (401, 402, 403): stop everything, score nothing."""
+
+
+FATAL = re.compile(r"Error code: (401|402|403)\b")
 
 
 def ask(question, source, ctx, history=None) -> dict:
     run = agent.run_agent(question, source, history=history, client=ctx["client"], model=ctx["model"])
     ctx["spend"].add(run["cost_usd"])
+    detail = next((e.get("detail") or "" for e in run["events"] if e["type"] == "error"), "")
+    if FATAL.search(detail):
+        raise Fatal(detail)
     return run
 
 
@@ -542,7 +553,11 @@ def run_item(set_name, item, data, ctx):
     started = time.time()
     try:
         ok, runs, extra = SCORERS[set_name](item, data, ctx)
+    except Fatal:
+        raise
     except Exception as e:  # one broken item must not lose the rest of the pass
+        if FATAL.search(str(e)):
+            raise Fatal(str(e)) from e
         return {"id": item["id"], "set": set_name, "correct": False, "error": f"{type(e).__name__}: {e}"}
     question = item.get("question") or " / ".join(t["question"] for t in item.get("turns", []))
     out = {"id": item["id"], "set": set_name, "question": str(question).strip(), "correct": ok,
@@ -569,6 +584,7 @@ def summarise(items: list[dict], overhead: float = 0.0) -> dict:
         "malformed_rate": round(sum(r["malformed"] for r in runs) / tool_calls, 4),
         "grounded_rate": round(sum(r["grounded"] for r in runs) / claims, 4) if claims else None,
         "clarified": sum(1 for r in runs if r["status"] == "clarify"),
+        "run_errors": sum(1 for i in scored if i.get("error") or any(r["status"] == "error" for r in i.get("runs", []))),
     }
 
 
@@ -604,7 +620,11 @@ def main(argv=None):
         if spend.over():
             print(f"Budget reached: {model} not run.")
             break
-        screens += run_model(model, args, chosen, spend, stamp)
+        try:
+            screens += run_model(model, args, chosen, spend, stamp)
+        except Fatal as e:
+            print(f"Stopped: the provider refused the request ({e}). Nothing from {model} was written.")
+            return 2
     if args.set == "screen" and screens:
         choice = choose(screens) | {"bar": {k: round(v, 4) for k, v in BAR.items()}, "max_malformed": MAX_MALFORMED,
                                     "within": WITHIN, "candidates": [r["model"] for r in screens], "when": stamp,
@@ -637,9 +657,13 @@ def run_model(model, args, chosen, spend, stamp) -> list[dict]:
             else:
                 summary["projection"] = project(summary["by_set"], load_sets())
             folder = RESULTS if args.set == "screen" else RESULTS / "smoke"
+            if invalid(summary):
+                folder = RESULTS / "invalid"
+                summary["invalid"] = "more than 10% of items failed to run: a provider problem, not a score"
             run = common | {"set": args.set, "summary": summary, "items": done}
             write(folder / f"{args.set}__{slug(model)}.json", run)
-            written.append(run)
+            if "invalid" not in summary:
+                written.append(run)
             report(f"{args.set} {model}", summary)
         else:
             for s, items in by_set.items():
@@ -649,13 +673,22 @@ def run_model(model, args, chosen, spend, stamp) -> list[dict]:
                 if s == "heldout" and "heldout" in data.notes:
                     summary["drafted_notes"] = data.notes["heldout"]
                 name = f"{s}__{slug(model)}__p{p}" + (f"__{args.split}" if args.split else "")
-                write(RESULTS / f"{name}.json", common | {"set": s, "summary": summary, "items": items})
+                folder = RESULTS
+                if invalid(summary):
+                    folder = RESULTS / "invalid"
+                    summary["invalid"] = "more than 10% of items failed to run: a provider problem, not a score"
+                write(folder / f"{name}.json", common | {"set": s, "summary": summary, "items": items})
                 report(f"{s} {model} pass {p}", summary)
         print(f"spent so far: ${spend.spent:.4f} of ${args.budget:.2f}")
         if spend.over():
             print("Budget reached: stopping.")
             break
     return written
+
+
+def invalid(summary: dict) -> bool:
+    """A run where the model often couldn't be reached measures the provider, not the agent."""
+    return summary["n"] > 0 and summary.get("run_errors", 0) / summary["n"] > 0.10
 
 
 def clears(summary: dict) -> bool:
