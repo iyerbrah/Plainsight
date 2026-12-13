@@ -45,8 +45,14 @@ def test_set_selection():
     smoke = ea.pick(sets, "smoke")
     assert sum(len(v) for v in smoke.values()) == 10
     screen = ea.pick(sets, "screen")
-    assert {k: len(v) for k, v in screen.items()} == {"regression": 10, "investigations": 5, "ambiguous": 3,
-                                                      "adversarial": 2}
+    assert {k: len(v) for k, v in screen.items()} == {"regression": 20, "investigations": 10, "ambiguous": 8,
+                                                      "adversarial": 8, "messy": 6, "heldout": 8}
+    assert ea.load("screen.yaml") == ea.screen_ids(sets)  # the committed file is what the rule gives
+    split = ea.halves(sets)
+    assert all(split[i["id"]] == "practice" for items in screen.values() for i in items)
+    exam = ea.pick(sets, "full", "exam")
+    assert all(split[i["id"]] == "exam" for items in exam.values() for i in items)
+    assert 0.45 < sum(map(len, exam.values())) / sum(map(len, sets.values())) < 0.55
     assert len(ea.pick(sets, "full")) == len(ea.SETS)
 
 
@@ -138,3 +144,23 @@ def test_other_accepted_readings_match_their_queries():
             for alt in f.get("also", []):
                 value = engine.run(alt["gold_sql"]).iloc[0, 0]
                 assert float(value) == pytest.approx(alt["expect"], rel=f.get("tolerance", 0.01)), f["id"]
+
+
+def screen_run(model, acc, cost, cleared=True):
+    return {"model": model, "summary": {"accuracy": acc, "cost_per_item": cost, "cleared": cleared}}
+
+
+def test_choice_is_the_cheapest_good_enough_model():
+    runs = [screen_run("cheap", 0.80, 0.0002), screen_run("mid", 0.86, 0.0005), screen_run("dear", 0.88, 0.004),
+            screen_run("cheapest", 0.90, 0.0001, cleared=False)]
+    assert ea.choose(runs)["model"] == "mid"  # cheap is 8 points behind the best; cheapest misses the bar
+    assert ea.choose([screen_run("a", 0.9, 0.1, cleared=False)])["model"] is None
+
+
+def test_bar_is_checked_per_set():
+    by_set = {"regression": {"n": 20, "passed": 18}, "investigations": {"n": 10, "passed": 8},
+              "ambiguous": {"n": 8, "passed": 6}, "adversarial": {"n": 8, "passed": 8}}
+    summary = {"by_set": by_set, "malformed_rate": 0.01, "skipped": 0, "errors": 0}
+    assert ea.clears(summary)
+    by_set["adversarial"]["passed"] = 7
+    assert not ea.clears(summary)

@@ -5,106 +5,106 @@
 # also gives the same result on the cleaned upload (tests/test_evaluate_agent.py checks it), so each
 # question is answerable once the fixes are approved.
 
-- id: m01
+- id: mq01
   files: [payments.csv]
   question: What is the total of all payment values?
   gold_sql: SELECT sum(payment_value) FROM payments
 
-- id: m02
+- id: mq02
   files: [payments.csv]
   question: How many payments were made by credit card?
   gold_sql: SELECT count(*) FROM payments WHERE payment_type = 'credit_card'
 
-- id: m03
+- id: mq03
   files: [payments.csv]
   question: What is the average payment value for each payment type?
   gold_sql: SELECT payment_type, avg(payment_value) FROM payments GROUP BY 1
 
-- id: m04
+- id: mq04
   files: [orders.csv]
   question: How many orders were delivered?
   gold_sql: SELECT count(*) FROM orders WHERE order_status = 'delivered'
 
-- id: m05
+- id: mq05
   files: [orders.csv]
   question: How many orders were purchased in 2017?
   gold_sql: SELECT count(*) FROM orders WHERE year(order_purchase_timestamp) = 2017
 
-- id: m06
+- id: mq06
   files: [orders.csv]
   question: How many orders were purchased in each month of 2018?
   gold_sql: >
     SELECT month(order_purchase_timestamp) AS m, count(*) FROM orders
     WHERE year(order_purchase_timestamp) = 2018 GROUP BY 1
 
-- id: m07
+- id: mq07
   files: [orders.csv]
   question: How many delivered orders reached the customer after the estimated delivery date?
   gold_sql: >
     SELECT count(*) FROM orders WHERE order_status = 'delivered'
     AND CAST(order_delivered_customer_date AS DATE) > CAST(order_estimated_delivery_date AS DATE)
 
-- id: m08
+- id: mq08
   files: [order_items.csv]
   question: What is the total price of all items?
   gold_sql: SELECT sum(price) FROM order_items
 
-- id: m09
+- id: mq09
   files: [order_items.csv]
   question: What is the average freight value per item?
   gold_sql: SELECT avg(freight_value) FROM order_items
 
-- id: m10
+- id: mq10
   files: [order_items.csv]
   question: How many different sellers appear in the items?
   gold_sql: SELECT count(DISTINCT seller_id) FROM order_items
 
-- id: m11
+- id: mq11
   files: [customers.csv]
   question: Which 5 states have the most customers? Give the state and the number of customers.
   gold_sql: SELECT column_5, count(*) AS n FROM customers GROUP BY 1 ORDER BY n DESC LIMIT 5
 
-- id: m12
+- id: mq12
   files: [customers.csv]
   question: How many unique customers are there, counting each customer_unique_id once?
   gold_sql: SELECT count(DISTINCT customer_unique_id) FROM customers
 
-- id: m13
+- id: mq13
   files: [customers.csv]
   question: Which city has the most customers, and how many?
   gold_sql: SELECT city, count(*) AS n FROM customers GROUP BY 1 ORDER BY n DESC LIMIT 1
 
-- id: m14
+- id: mq14
   files: [products.csv]
   question: How many products have no category?
   gold_sql: SELECT count(*) FROM products WHERE product_category_name IS NULL
 
-- id: m15
+- id: mq15
   files: [products.csv]
   question: What is the average product weight in grams?
   gold_sql: SELECT avg(product_weight_g) FROM products
 
-- id: m16
+- id: mq16
   files: [reviews.csv]
   question: What is the average review score?
   gold_sql: SELECT avg(review_score) FROM reviews
 
-- id: m17
+- id: mq17
   files: [reviews.csv]
   question: What was the average review score in each year the reviews were created?
   gold_sql: SELECT year(review_creation_date) AS y, avg(review_score) FROM reviews GROUP BY 1
 
-- id: m18
+- id: mq18
   files: [sellers.csv]
   question: How many sellers are in the state SP?
   gold_sql: SELECT count(*) FROM sellers WHERE seller_state = 'SP'
 
-- id: m19
+- id: mq19
   files: [sellers.csv]
   question: Which 3 cities have the most sellers? Give the city and the number of sellers.
   gold_sql: SELECT seller_city, count(*) AS n FROM sellers GROUP BY 1 ORDER BY n DESC LIMIT 3
 
-- id: m20
+- id: mq20
   files: [seller_monthly.csv]
   question: What was the total seller revenue across all months of 2018?
   gold_sql: SELECT sum(revenue) FROM seller_monthly WHERE year(month) = 2018

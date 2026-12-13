@@ -16,7 +16,7 @@ from store import Store
 load_dotenv()
 
 PER_HOUR = int(os.environ.get("RATE_LIMIT_PER_HOUR", "10"))
-DAILY_SPEND_CAP_USD = float(os.environ.get("DAILY_SPEND_CAP_USD", "2"))
+DAILY_SPEND_CAP_USD = float(os.environ.get("DAILY_SPEND_CAP_USD", "0.5"))
 HOUR = 3600
 
 

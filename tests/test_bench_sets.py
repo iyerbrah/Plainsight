@@ -199,19 +199,23 @@ def test_followup_turn_runs(olist, pair):
 # ---------- screen ----------
 
 def test_screen_set_points_at_real_items():
+    """The 60-item screen (bench/screen.yaml) names real items; tests/test_evaluate_agent.py checks the rule."""
+    messy = yaml.safe_load((BENCH / "messy" / "questions.yaml").read_text(encoding="utf-8"))
+    heldout = yaml.safe_load((BENCH / "heldout" / "questions.yaml").read_text(encoding="utf-8"))
     sources = {
         "regression": {i["id"]: i for i in REGRESSION},
         "investigations": {i["id"]: i for i in INVESTIGATIONS},
         "ambiguous": {i["id"]: i for i in AMBIGUOUS},
         "adversarial": {i["id"]: i for i in ADVERSARIAL},
+        "messy": {i["id"]: i for i in messy},
+        "heldout": {i["id"]: i for i in heldout},
     }
-    sizes = {"regression": 10, "investigations": 5, "ambiguous": 3, "adversarial": 2}
+    sizes = {"regression": 20, "investigations": 10, "ambiguous": 8, "adversarial": 8, "messy": 6, "heldout": 8}
     assert set(SCREEN) == set(sizes)
     for name, ids in SCREEN.items():
         assert len(ids) == len(set(ids)) == sizes[name], name
         for i in ids:
             assert i in sources[name], (name, i)
-    assert all(sources["regression"][i]["difficulty"] == "hard" for i in SCREEN["regression"])
 
 
 # ---------- held-out ----------

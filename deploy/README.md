@@ -124,7 +124,7 @@ The file holds `OPENROUTER_API_KEY` (the agent's key), optionally `PLAINSIGHT_MO
 
 ### Moving to the agent (once, after the agent PR merges)
 
-1. **Secrets:** in `/opt/plainsight/.env.production`, set `RATE_LIMIT_PER_HOUR=10` and add `DAILY_SPEND_CAP_USD=2`; `DAILY_QUESTION_CAP` is no longer read. The OpenRouter account needs credit for the pinned (paid) model.
+1. **Secrets:** in `/opt/plainsight/.env.production`, set `RATE_LIMIT_PER_HOUR=10` and add `DAILY_SPEND_CAP_USD=0.5` (one answer costs well under a cent, so this is hundreds of answers a day); `DAILY_QUESTION_CAP` is no longer read. The OpenRouter account needs credit for the pinned (paid) model.
 2. **nginx:** add the `plainsight_upload` zone and the `/api/runs`, `/api/sources` and `draft-notes` locations from [nginx/plainsight.conf](nginx/plainsight.conf) to the live file, as in "Apply an nginx change" above. Without them uploads over 16 KB fail with 413 and answers arrive all at once instead of step by step.
 3. **Service:** run `deploy/deploy.sh` once from your Mac, which installs the new service file (2 workers).
 4. Check `https://plainsight.ramiyer.tech/healthz` names the pinned model, then ask one question and upload one CSV.
@@ -214,7 +214,7 @@ OPENROUTER_API_KEY=
 OPENROUTER_MODEL=nvidia/nemotron-3.5-super-vl:free
 REASONING_EFFORT=low
 RATE_LIMIT_PER_HOUR=10
-DAILY_SPEND_CAP_USD=2
+DAILY_SPEND_CAP_USD=0.5
 ```
 
 Paste the key for the provider in `LLM_PROVIDER` after its `=` sign (`OPENROUTER_API_KEY` or `OPENAI_API_KEY`), with no quote marks. Use Plainsight's own key, not Jhola's or QuoteRunner's, so the sites' spend and limits stay apart. Then lock the file down:

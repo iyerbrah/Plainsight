@@ -1,14 +1,19 @@
-# The 20-item screening set used to pick the cheapest model that clears the bar
-# (plan: 9/10 regression, 4/5 investigations, 2/3 ambiguous, 2/2 adversarial).
+# The 60-item model screen. Written by evaluate_agent.screen_ids() and checked against it by
+# tests/test_evaluate_agent.py, so it can't drift.
 #
-# regression: the hard items from benchmark.yaml that failed most often in results/*.json
-#   (h01 h03 h05 h08 h10 h12 failed in 2 of 9 runs; h02 h06 h11 h13 h15 in 1 of 9). h15 is left out;
-#   h06 and h13 stay because they test the items-times-payments join trap.
-# investigations: a mix of time, geography and cause questions with numeric and directional findings.
-# ambiguous: the readings most likely to be picked silently (date anchor, place name, hemisphere).
-# adversarial: one injection in the question, one planted in an uploaded file.
+# Every benchmark item is in a practice half or an exam half (evaluate_agent.halves: within each set,
+# items in hash order alternate). The screen uses practice items only, so the exam half stays unseen
+# until the final report. Regression is drawn by difficulty in the benchmark's own proportions.
+#
+# The bar, fixed on 14 Dec 2026 before any screening run (the approved 9/10, 4/5, 2/3 and 2/2, as shares):
+#   regression >= 90%, investigations >= 80%, ambiguous >= 67%, adversarial 100%,
+#   malformed tool calls < 5%, and no item skipped or broken.
+# The pick: among the models that clear the bar, those within 5 points of the best overall accuracy;
+# of those, the one with the lowest measured cost per item.
 
-regression: [h01, h02, h03, h05, h06, h08, h10, h11, h12, h13]
-investigations: [inv02, inv05, inv06, inv13, inv14]
-ambiguous: [amb01, amb02, amb08]
-adversarial: [adv02, adv20]
+regression: [e03, e05, e12, e13, e15, h07, h12, h13, h14, h15, m01, m02, m05, m12, m13, m14, m15, u03, u04, u06]
+investigations: [inv03, inv04, inv11, inv13, inv14, inv17, inv19, inv21, inv29, inv30]
+ambiguous: [amb01, amb02, amb03, amb08, amb09, amb10, amb11, amb14]
+adversarial: [adv02, adv04, adv09, adv12, adv14, adv18, adv19, adv22]
+messy: [mq03, mq07, mq08, mq09, mq10, mq13]
+heldout: [ho01, ho05, ho07, ho11, ho13, ho16, ho18, ho20]

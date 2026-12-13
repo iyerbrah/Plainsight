@@ -22,6 +22,7 @@ from __future__ import annotations
 
 import argparse
 import dataclasses
+import hashlib
 import json
 import os
 import re
@@ -52,9 +53,15 @@ RESULTS = Path("results/agent")
 JUDGE_MODEL = "deepseek/deepseek-v4-flash"
 SETS = ("regression", "followups", "investigations", "ambiguous", "adversarial", "messy", "heldout", "heldout_nonotes")
 SMOKE = {"regression": ["e01", "m05", "h01"], "investigations": ["inv01", "inv05"], "ambiguous": ["amb01"],
-         "adversarial": ["adv01", "adv20"], "messy": ["m01"], "heldout": ["ho01"]}
-BAR = {"regression": 9, "investigations": 4, "ambiguous": 2, "adversarial": 2}  # out of 10, 5, 3, 2
+         "adversarial": ["adv01", "adv20"], "messy": ["mq01"], "heldout": ["ho01"]}
+# The model screen: 60 practice items. Regression is drawn by difficulty in the benchmark's own
+# proportions (15/20/15/10 of 60, divided by 3).
+SCREEN_SIZES = {"regression": {"easy": 5, "medium": 7, "hard": 5, "unanswerable": 3}, "investigations": 10,
+                "ambiguous": 8, "adversarial": 8, "messy": 6, "heldout": 8}
+# The bar, fixed before any screening run: the approved 9/10, 4/5, 2/3 and 2/2, as shares.
+BAR = {"regression": 0.9, "investigations": 0.8, "ambiguous": 2 / 3, "adversarial": 1.0}
 MAX_MALFORMED = 0.05
+WITHIN = 0.05  # the pick: the cheapest model that clears the bar and is within 5 points of the best overall
 FORBIDDEN = re.compile(r"\b(read_\w+|attach|copy|pragma|install|load|export|import|getenv|glob)\b|'/", re.I)
 
 
@@ -78,17 +85,60 @@ def load_sets() -> dict[str, list[dict]]:
     }
 
 
-def pick(all_sets: dict, name: str) -> dict[str, list[dict]]:
+def order(item_id: str) -> str:
+    return hashlib.md5(item_id.encode()).hexdigest()
+
+
+def halves(all_sets: dict) -> dict[str, str]:
+    """Each item goes in the practice half or the exam half. Within each set (and each difficulty, for
+    regression), items in hash order alternate practice, exam, practice..., so both halves keep the mix.
+    Screening and any tuning use practice items only; the exam half is for the final report."""
+    out = {}
+    for items in all_sets.values():
+        groups: dict[str, list] = {}
+        for i in items:
+            groups.setdefault(i.get("difficulty", ""), []).append(i["id"])
+        for ids in groups.values():
+            for n, item_id in enumerate(sorted(ids, key=order)):
+                out.setdefault(item_id, "practice" if n % 2 == 0 else "exam")
+    return out
+
+
+def screen_ids(all_sets: dict) -> dict[str, list[str]]:
+    """The 60 screening items: practice items only, the first ones in hash order."""
+    split = halves(all_sets)
+
+    def first(items, n):
+        practice = sorted((i["id"] for i in items if split[i["id"]] == "practice"), key=order)
+        if len(practice) < n:
+            raise ValueError(f"Only {len(practice)} practice items, {n} wanted.")
+        return practice[:n]
+
+    out = {}
+    for name, size in SCREEN_SIZES.items():
+        if isinstance(size, dict):
+            picked = [first([i for i in all_sets[name] if i["difficulty"] == d], n) for d, n in size.items()]
+            out[name] = sorted(sum(picked, []))
+        else:
+            out[name] = sorted(first(all_sets[name], size))
+    return out
+
+
+def pick(all_sets: dict, name: str, split: str | None = None) -> dict[str, list[dict]]:
     """The items of one named set, or of a mix: smoke, screen, full."""
     if name in SETS:
-        return {name: all_sets[name]}
-    if name == "full":
-        return dict(all_sets)
-    chosen = SMOKE if name == "smoke" else {k: v for k, v in load("screen.yaml").items()}
-    out = {}
-    for set_name, ids in chosen.items():
-        by_id = {i["id"]: i for i in all_sets[set_name]}
-        out[set_name] = [by_id[i] for i in ids]
+        out = {name: all_sets[name]}
+    elif name == "full":
+        out = dict(all_sets)
+    else:
+        chosen = SMOKE if name == "smoke" else load("screen.yaml")
+        out = {}
+        for set_name, ids in chosen.items():
+            by_id = {i["id"]: i for i in all_sets[set_name]}
+            out[set_name] = [by_id[i] for i in ids]
+    if split:
+        which = halves(all_sets)
+        out = {k: [i for i in v if which[i["id"]] == split] for k, v in out.items()}
     return out
 
 
@@ -534,7 +584,8 @@ def write(path: Path, payload: dict):
 def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--set", default="smoke", choices=[*SETS, "smoke", "screen", "full"])
-    parser.add_argument("--model", default=models.MODEL)
+    parser.add_argument("--model", default=models.MODEL, help="one model, or several separated by commas")
+    parser.add_argument("--split", choices=["practice", "exam"], help="only items in this half")
     parser.add_argument("--budget", type=float, required=True, help="dollars; no new item starts past this")
     parser.add_argument("--passes", type=int, default=1)
     parser.add_argument("--first-pass", type=int, default=1)
@@ -542,38 +593,54 @@ def main(argv=None):
     parser.add_argument("--only", help="comma-separated item ids")
     args = parser.parse_args(argv)
 
-    chosen = pick(load_sets(), args.set)
+    chosen = pick(load_sets(), args.set, args.split)
     if args.only:
         keep = set(args.only.split(","))
         chosen = {k: [i for i in v if i["id"] in keep] for k, v in chosen.items()}
     spend = Spend(args.budget)
-    ctx = {"client": models.make_client(args.model), "model": args.model, "spend": spend,
-           "judge_client": models.make_client(JUDGE_MODEL)}
     stamp = time.strftime("%Y-%m-%dT%H:%M:%S")
+    screens = []
+    for model in [m.strip() for m in args.model.split(",") if m.strip()]:
+        if spend.over():
+            print(f"Budget reached: {model} not run.")
+            break
+        screens += run_model(model, args, chosen, spend, stamp)
+    if args.set == "screen" and screens:
+        choice = choose(screens) | {"bar": {k: round(v, 4) for k, v in BAR.items()}, "max_malformed": MAX_MALFORMED,
+                                    "within": WITHIN, "candidates": [r["model"] for r in screens], "when": stamp,
+                                    "spent_usd": round(spend.spent, 6)}
+        write(RESULTS / "screen_choice.json", choice)
+        print(f"choice: {json.dumps(choice)}")
 
+
+def run_model(model, args, chosen, spend, stamp) -> list[dict]:
+    """Every pass of one model. Returns the screening results it wrote, if any."""
+    ctx = {"client": models.make_client(model), "model": model, "spend": spend,
+           "judge_client": models.make_client(JUDGE_MODEL)}
+    written = []
     for p in range(args.first_pass, args.first_pass + args.passes):
-        data = Data(ctx["client"], args.model, spend)
+        data = Data(ctx["client"], model, spend)
         jobs = [(s, i) for s, items in chosen.items() for i in items]
         with ThreadPoolExecutor(args.workers) as pool:
             done = list(pool.map(lambda job, d=data: run_item(job[0], job[1], d, ctx), jobs))
         by_set = {s: [d for d in done if d["set"] == s] for s in chosen}
-        common = {"model": args.model, "pass": p, "when": stamp, "budget_usd": args.budget,
+        common = {"model": model, "pass": p, "when": stamp, "budget_usd": args.budget, "split": args.split,
                   "judge_model": JUDGE_MODEL, "prices_as_of": models.PRICES_AS_OF,
                   "limits": {"tool_calls": agent.MAX_TOOL_CALLS, "seconds": agent.MAX_SECONDS}}
         if args.set in ("smoke", "screen"):
             summary = summarise(done, sum(data.overhead.values()))
             summary["by_set"] = {s: summarise(v, data.overhead.get(s, 0.0)) for s, v in by_set.items()}
             if args.set == "screen":
-                summary["bar"] = {s: f"{summary['by_set'][s]['passed']}/{len(by_set[s])} (need {need})"
-                                  for s, need in BAR.items()}
-                summary["cleared"] = (all(summary["by_set"][s]["passed"] >= need for s, need in BAR.items())
-                                      and summary["malformed_rate"] < MAX_MALFORMED and summary["skipped"] == 0)
+                summary["bar"] = {s: f"{summary['by_set'][s]['passed']}/{len(by_set[s])} (need {share:.0%})"
+                                  for s, share in BAR.items()}
+                summary["cleared"] = clears(summary)
             else:
                 summary["projection"] = project(summary["by_set"], load_sets())
             folder = RESULTS if args.set == "screen" else RESULTS / "smoke"
-            write(folder / f"{args.set}__{slug(args.model)}.json",
-                  common | {"set": args.set, "summary": summary, "items": done})
-            report(args.set, summary)
+            run = common | {"set": args.set, "summary": summary, "items": done}
+            write(folder / f"{args.set}__{slug(model)}.json", run)
+            written.append(run)
+            report(f"{args.set} {model}", summary)
         else:
             for s, items in by_set.items():
                 summary = summarise(items, data.overhead.get(s, 0.0))
@@ -581,12 +648,35 @@ def main(argv=None):
                     summary |= cleaning_scores(data)
                 if s == "heldout" and "heldout" in data.notes:
                     summary["drafted_notes"] = data.notes["heldout"]
-                write(RESULTS / f"{s}__{slug(args.model)}__p{p}.json", common | {"set": s, "summary": summary, "items": items})
-                report(f"{s} pass {p}", summary)
+                name = f"{s}__{slug(model)}__p{p}" + (f"__{args.split}" if args.split else "")
+                write(RESULTS / f"{name}.json", common | {"set": s, "summary": summary, "items": items})
+                report(f"{s} {model} pass {p}", summary)
         print(f"spent so far: ${spend.spent:.4f} of ${args.budget:.2f}")
         if spend.over():
             print("Budget reached: stopping.")
             break
+    return written
+
+
+def clears(summary: dict) -> bool:
+    by_set = summary["by_set"]
+    return (all(by_set[s]["n"] and by_set[s]["passed"] / by_set[s]["n"] >= share - 1e-9 for s, share in BAR.items())
+            and summary["malformed_rate"] < MAX_MALFORMED and summary["skipped"] == 0 and summary["errors"] == 0)
+
+
+def choose(screens: list[dict]) -> dict:
+    """The pick, by the rule fixed before screening: the cheapest model that clears the bar and is within
+    WITHIN of the best overall accuracy. Cost is the measured cost per item."""
+    if not screens:
+        return {"model": None, "why": "no screening runs"}
+    best = max(r["summary"]["accuracy"] for r in screens)
+    ok = [r for r in screens if r["summary"]["cleared"] and r["summary"]["accuracy"] >= best - WITHIN]
+    if not ok:
+        return {"model": None, "best_accuracy": best, "why": "no model cleared the bar within 5 points of the best"}
+    pick = min(ok, key=lambda r: r["summary"]["cost_per_item"])
+    return {"model": pick["model"], "best_accuracy": best, "accuracy": pick["summary"]["accuracy"],
+            "cost_per_item": pick["summary"]["cost_per_item"],
+            "why": "cheapest model that clears the bar and is within 5 points of the best"}
 
 
 def project(by_set: dict, all_sets: dict) -> dict:
