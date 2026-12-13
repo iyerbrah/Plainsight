@@ -252,7 +252,12 @@ The whole budget:
 4. **Docs.** README, scorecard and the "How an answer is made" section are rewritten from the measured results only. The old ladder stays, labelled as the single-call baseline.
 5. **Browser check.** I walk through the site locally in the browser, on desktop and on a phone-sized viewport: ask, a why question, a follow-up, a clarifying question, a chart, CSV export, a share link, an upload, `/ops`, `/scorecard`.
 6. **The PR.** Opened with CI green. Ram merges it, and the existing CI deploy ships it.
-7. **After the merge, manual server steps for Ram:**
+7. **Before the merge, so CI can deploy at all:** every `ramiyer.tech` name now goes through Cloudflare's proxy, which doesn't carry SSH, so `deploy.yml` can't reach the server and no deploy has succeeded since 10 Nov. The branch makes `deploy.yml` read the server's address from a repo variable, `DEPLOY_HOST`, which is how the portfolio fixed the same problem. Ram sets two repo variables:
+   - `DEPLOY_HOST` = `189.72.147.30`;
+   - `DEPLOY_KNOWN_HOSTS` = the host key for that IP. Its fingerprint, `SHA256:9W6wUY9u…MglgeUCI`, matches the one in `deploy/README.md`, which I checked on 13 Dec 2026.
+
+   The commands are in `deploy/README.md`, step 8.
+8. **After the merge, manual server steps for Ram:**
    - check `OPENAI_API_KEY` in `.env.production`;
    - run `deploy/deploy.sh` once to install the 2-worker unit;
    - optionally raise nginx's upload limit.

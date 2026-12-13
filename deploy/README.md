@@ -276,25 +276,29 @@ ssh -t ram@jhola.ramiyer.tech 'sudo bash setup-github-deploy.sh plainsight_deplo
 It ends with `✓ GitHub deploy access is set up`. Test the key by deploying the latest `main` with it. This is a real deploy, ending with `✓ Deployed` and the commit:
 
 ```bash
-git fetch origin && ssh -i ~/.ssh/plainsight_deploy -o IdentitiesOnly=yes plainsight-deploy@plainsight.ramiyer.tech "$(git rev-parse origin/main)"
+git fetch origin && ssh -i ~/.ssh/plainsight_deploy -o IdentitiesOnly=yes plainsight-deploy@189.72.147.30 "$(git rev-parse origin/main)"
 ```
 
-The first time, SSH asks you to confirm the fingerprint of `plainsight.ramiyer.tech`. It's the same machine as Jhola, so it must be Jhola's: `SHA256:9W6wUY9u/Vz2AgOMXvGUT4WYyrr/fQJkbK0MglgeUCI`. Type `yes` only if it matches.
+SSH goes to the server's IP, `189.72.147.30`: the `ramiyer.tech` names go through Cloudflare's proxy, which doesn't carry SSH. The first time, SSH asks you to confirm the server's fingerprint. It's the same machine as Jhola, so it must be Jhola's: `SHA256:9W6wUY9u/Vz2AgOMXvGUT4WYyrr/fQJkbK0MglgeUCI`. Type `yes` only if it matches.
 
-Then give GitHub the private key and the server's host key:
+Then give GitHub the private key, the server's address and its host key:
 
 ```bash
 gh secret set DEPLOY_SSH_KEY --repo iyerbrah/Plainsight < ~/.ssh/plainsight_deploy
 ```
 
 ```bash
-ssh-keyscan -t ed25519 plainsight.ramiyer.tech 2>/dev/null | gh variable set DEPLOY_KNOWN_HOSTS --repo iyerbrah/Plainsight
+gh variable set DEPLOY_HOST --repo iyerbrah/Plainsight --body 189.72.147.30
+```
+
+```bash
+ssh-keyscan -t ed25519 189.72.147.30 2>/dev/null | gh variable set DEPLOY_KNOWN_HOSTS --repo iyerbrah/Plainsight
 ```
 
 Check the host key's fingerprint is Jhola's too:
 
 ```bash
-ssh-keyscan -t ed25519 plainsight.ramiyer.tech 2>/dev/null | ssh-keygen -lf -
+ssh-keyscan -t ed25519 189.72.147.30 2>/dev/null | ssh-keygen -lf -
 ```
 
 ### 9. Cap the OpenAI spend
