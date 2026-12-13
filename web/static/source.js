@@ -3,9 +3,13 @@ const page = document.getElementById("source");
 const sourceId = page.dataset.source;
 const issues = JSON.parse(document.getElementById("issues-data").textContent);
 const approved = new Set(JSON.parse(document.getElementById("approved-data").textContent));
-const dedupe = new Set(JSON.parse(document.getElementById("dedupe-data").textContent));
 const list = document.getElementById("issues");
 const notes = document.getElementById("notes");
+const ACTIONS = {
+  dedupe: "Remove the duplicate rows",
+  drop_empty_rows: "Remove the empty rows",
+  drop_column: "Leave this column out",
+};
 
 function el(tag, className, text) {
   const node = document.createElement(tag);
@@ -23,38 +27,37 @@ function checkbox(id, checked, onChange) {
   return box;
 }
 
+const fixable = (issue) => Boolean(issue.fix || issue.action);
+
 if (list) {
   for (const issue of issues) {
     const li = el("li", "issue");
     const where = issue.column ? `${issue.table}.${issue.column}` : issue.table;
     const head = el("div", "issue-head");
     const id = `fix-${issue.id.replace(/[^a-z0-9]/gi, "-")}`;
-    const canDedupe = issue.kind === "duplicate_rows";
-    if (issue.fix || canDedupe) {
-      const on = canDedupe ? dedupe.has(issue.table) : approved.has(issue.id);
-      head.append(checkbox(id, on, (v) => {
-        const set = canDedupe ? dedupe : approved;
-        const key = canDedupe ? issue.table : issue.id;
-        if (v) set.add(key); else set.delete(key);
+    if (fixable(issue)) {
+      head.append(checkbox(id, approved.has(issue.id), (v) => {
+        if (v) approved.add(issue.id); else approved.delete(issue.id);
       }));
+    } else {
+      li.classList.add("info");
     }
     const label = el("label", "issue-label");
     label.htmlFor = id;
     label.append(el("code", "", where), el("span", "tag", issue.kind.replace(/_/g, " ")));
+    if (issue.action) label.append(el("span", "small muted", ACTIONS[issue.action] || issue.action));
     head.append(label);
     li.append(head, el("p", "issue-detail", issue.detail));
     const facts = [];
     if (issue.rows_affected) facts.push(`${issue.rows_affected.toLocaleString("en-US")} rows affected`);
     if (issue.fix) facts.push(`${issue.fix.failed_after.toLocaleString("en-US")} values still fail after the fix`);
+    if (issue.examples && issue.examples.length) facts.push(`for example ${issue.examples.slice(0, 3).map((e) => `“${e}”`).join(", ")}`);
     if (facts.length) li.append(el("p", "caption", facts.join(" · ")));
     if (issue.fix) li.append(el("pre", "sql small-sql", issue.fix.sql_expr));
     list.append(li);
   }
   document.getElementById("approve-all").addEventListener("click", () => {
-    for (const issue of issues) {
-      if (issue.fix) approved.add(issue.id);
-      if (issue.kind === "duplicate_rows") dedupe.add(issue.table);
-    }
+    issues.filter(fixable).forEach((issue) => approved.add(issue.id));
     list.querySelectorAll("input[type=checkbox]").forEach((b) => { b.checked = true; });
   });
   const fixStatus = document.getElementById("fix-status");
@@ -62,11 +65,13 @@ if (list) {
     fixStatus.textContent = "Rebuilding the cleaned views…";
     const r = await fetch(`/api/sources/${sourceId}/fixes`, {
       method: "POST", headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ approved: [...approved], dedupe: [...dedupe] }),
+      body: JSON.stringify({ approved: [...approved] }),
     });
     const data = await r.json().catch(() => ({}));
-    fixStatus.textContent = r.ok ? `Applied ${data.approved.length} fix${data.approved.length === 1 ? "" : "es"}`
-      + (data.dedupe.length ? ` and removed duplicate rows in ${data.dedupe.join(", ")}.` : ".") : (data.error || "Couldn't apply them.");
+    if (!r.ok) { fixStatus.textContent = data.error || "Couldn't apply them."; return; }
+    const n = data.approved.length;
+    fixStatus.textContent = `Applied ${n} fix${n === 1 ? "" : "es"}. The agent now reads the cleaned tables: `
+      + data.tables.map((t) => `${t.name} (${t.rows.toLocaleString("en-US")} rows)`).join(", ") + ".";
   });
 }
 

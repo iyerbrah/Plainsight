@@ -65,7 +65,7 @@ app.mount("/static", StaticFiles(directory=HERE / "static"), name="static")
 templates = Jinja2Templates(directory=HERE / "templates")
 templates.env.filters["pct"] = lambda x, digits=0: f"{x * 100:.{digits}f}%"
 templates.env.filters["model_name"] = scores.model_name
-templates.env.filters["usd"] = lambda x: f"${x:,.4f}" if x is not None else "–"
+templates.env.filters["usd"] = lambda x: "–" if x is None else "$0" if not x else f"${x:.2g}" if x < 0.01 else f"${x:,.3f}"
 templates.env.filters["when"] = lambda t: time.strftime("%d %b %H:%M", time.gmtime(t)) + " UTC"
 # The public address, for link previews: Open Graph needs absolute URLs.
 templates.env.globals["site_url"] = os.environ.get("SITE_URL", "https://plainsight.ramiyer.tech").rstrip("/")
@@ -388,7 +388,6 @@ async def upload(request: Request, files: list[UploadFile] = File(...)):  # noqa
 
 class FixesRequest(BaseModel):
     approved: list[str] = Field(default_factory=list, max_length=500)
-    dedupe: list[str] = Field(default_factory=list, max_length=50)
 
 
 @app.post("/api/sources/{source_id}/fixes")
@@ -397,7 +396,7 @@ def save_fixes(source_id: str, body: FixesRequest):
     if src is None or src.example:
         return error(404, "That upload has expired or doesn't exist.")
     try:
-        src = sources.apply_fixes(store, src, body.approved, body.dedupe)
+        src = sources.apply_fixes(store, src, body.approved)
     except (sources.UploadError, ValueError) as e:
         return error(400, str(e))
     return {"approved": src.approved, "dedupe": src.dedupe, "tables": src.tables}

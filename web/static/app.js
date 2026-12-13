@@ -74,7 +74,7 @@ function icon(kind) {
   const paths = {
     refused: '<circle cx="12" cy="12" r="9"/><path d="M5.6 5.6l12.8 12.8"/>',
     failed: '<path d="M12 3l10 18H2z"/><path d="M12 10v4M12 17.5v.5"/>',
-    ask: '<circle cx="12" cy="12" r="9"/><path d="M9.5 9a2.5 2.5 0 1 1 3.5 2.3c-.6.3-1 .9-1 1.6v.6M12 17v.5"/>',
+    clarify: '<circle cx="12" cy="12" r="9"/><path d="M9.5 9a2.5 2.5 0 1 1 3.5 2.3c-.6.3-1 .9-1 1.6v.6M12 17v.5"/>',
   };
   const span = el("span", "icon");
   span.innerHTML = `<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${paths[kind]}</svg>`;
@@ -122,10 +122,11 @@ function svg(tag, attrs, text) {
   return node;
 }
 
-function niceMax(value) {
-  if (value <= 0) return 1;
-  const power = 10 ** Math.floor(Math.log10(value));
-  for (const step of [1, 2, 2.5, 5, 10]) if (step * power >= value) return step * power;
+function niceStep(range) {
+  // A round step that splits the range into about four gridlines: 1, 2, 2.5 or 5 times a power of ten.
+  const rough = range / 4 || 1;
+  const power = 10 ** Math.floor(Math.log10(rough));
+  for (const step of [1, 2, 2.5, 5, 10]) if (step * power >= rough) return step * power;
   return 10 * power;
 }
 
@@ -171,14 +172,14 @@ function chart(query, spec) {
   if (!categories.length) return figure;
   const W = 640, H = 300, pad = { l: 56, r: 12, t: 12, b: 64 };
   const all = series.flatMap((s) => s.values).filter((v) => typeof v === "number");
-  const minV = Math.min(0, ...all);
-  const maxV = niceMax(Math.max(...all, 0));
+  const step = niceStep(Math.max(...all, 0) - Math.min(0, ...all));
+  const minV = Math.floor(Math.min(0, ...all) / step) * step;
+  const maxV = Math.ceil(Math.max(...all, 0) / step) * step || step;
   const y = (v) => pad.t + (H - pad.t - pad.b) * (1 - (v - minV) / (maxV - minV || 1));
   const band = (W - pad.l - pad.r) / categories.length;
   const root = svg("svg", { viewBox: `0 0 ${W} ${H}`, role: "img", class: "chart-svg",
     "aria-label": `${spec.type === "line" ? "Line" : "Bar"} chart of ${series.map((s) => s.name).join(", ")} by ${prettyLabel(spec.x)}` });
-  for (let i = 0; i <= 4; i++) {
-    const v = minV + ((maxV - minV) * i) / 4;
+  for (let v = minV; v <= maxV + step / 2; v += step) {
     root.append(svg("line", { x1: pad.l, x2: W - pad.r, y1: y(v), y2: y(v), class: "grid" }));
     root.append(svg("text", { x: pad.l - 6, y: y(v) + 4, "text-anchor": "end", class: "tick" }, compact(v)));
   }
@@ -339,7 +340,7 @@ class RunView {
 
   clarify(event) {
     this.node.classList.remove("pending");
-    this.body.replaceChildren(notice("ask", event.question, "Pick one, or type your own answer above."));
+    this.body.replaceChildren(notice("clarify", event.question, "Pick one, or type your own answer above."));
     const options = el("div", "chips options");
     for (const option of event.options) {
       const chip = el("button", "chip", option);
@@ -410,7 +411,7 @@ class RunView {
     this.stepsSummary.textContent = `How I got this: ${steps} step${steps === 1 ? "" : "s"}`;
     this.stepsBox.open = false;
     if (!this.meta.textContent) {
-      this.meta.textContent = `${(event.latency_ms / 1000).toFixed(1)} s · ${event.steps} tool call${event.steps === 1 ? "" : "s"} · $${event.cost_usd.toFixed(4)}`;
+      this.meta.textContent = `${(event.latency_ms / 1000).toFixed(1)} s · ${event.steps} tool call${event.steps === 1 ? "" : "s"} · ${money(event.cost_usd)}`;
     }
     if (event.status === "running" || event.status === "error") return;
     this.actions();
@@ -473,6 +474,11 @@ class RunView {
     box.append(area, send, out);
     return box;
   }
+}
+
+function money(usd) {
+  if (!usd) return "$0";
+  return usd < 0.01 ? `$${usd.toPrecision(2)}` : `$${usd.toFixed(3)}`;
 }
 
 function setLeft(count) {

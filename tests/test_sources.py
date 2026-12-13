@@ -1,0 +1,147 @@
+"""Uploads: every file type becomes a read-only source, cleaning fixes rebuild the views, old uploads go."""
+import sqlite3
+import time
+
+import duckdb
+import pytest
+from fastapi.testclient import TestClient
+
+import engine
+import sources
+from limits import Limiter
+from store import Store
+
+MESSY = (
+    b"Order ID,Price ,Ordered on,State\n"
+    b"1,\"R$ 1.234,50\",2018-01-05,SP\n"
+    b"2,\"R$ 10,00\",2018-01-06,sp \n"
+    b"3,N/A,2018-01-07,RJ\n"
+    b"3,N/A,2018-01-07,RJ\n"
+    b"4,\"R$ 99,90\",2018-01-08,SP\n"
+)
+
+
+@pytest.fixture
+def store(tmp_state):
+    return Store()
+
+
+def test_csv_upload_detects_problems_and_keeps_raw_data(store):
+    src = sources.ingest(store, [("Sales 2018.csv", MESSY)])
+    assert src.table_names() == ["sales_2018"]
+    table = src.tables[0]
+    assert table["columns"] == ["order_id", "price", "ordered_on", "state"] and table["rows"] == 5
+    kinds = {(i["column"], i["kind"]) for i in src.issues}
+    assert (None, "header") in kinds
+    assert any(col == "price" for col, _ in kinds)
+    assert any(i.get("action") == "dedupe" for i in src.issues)
+    con = src.connect()  # read-only: the agent can't change anything
+    try:
+        with pytest.raises(duckdb.Error):
+            con.execute('DELETE FROM "raw_sales_2018"')
+        assert con.execute('SELECT price FROM sales_2018 WHERE order_id = 1').fetchone()[0] == "R$ 1.234,50"
+    finally:
+        con.close()
+
+
+def test_approved_fixes_rebuild_the_view(store):
+    src = sources.ingest(store, [("sales.csv", MESSY)])
+    price_fix = next(i for i in src.issues if i["column"] == "price" and i.get("fix") and i["fix"]["output_type"] != "VARCHAR")
+    dedupe = next(i for i in src.issues if i.get("action") == "dedupe")
+    approved = [price_fix["id"], dedupe["id"]]
+    markers = [i["id"] for i in src.issues if i["column"] == "price" and i["kind"] == "null_markers"]
+    src = sources.apply_fixes(store, src, approved + markers)
+    assert src.approved == approved + markers and src.dedupe == ["sales"]
+    con = src.connect()
+    try:
+        prices = sorted(v for (v,) in con.execute("SELECT price FROM sales").fetchall() if v is not None)
+        assert [float(p) for p in prices] == [10.0, 99.9, 1234.5]
+        assert con.execute("SELECT count(*) FROM sales").fetchone()[0] == 4  # the duplicate row is gone
+        assert con.execute("SELECT count(*) FROM raw_sales").fetchone()[0] == 5  # the raw table is untouched
+    finally:
+        con.close()
+    assert src.tables[0]["rows"] == 4
+
+
+def test_unapproved_ids_and_example_are_refused(store):
+    src = sources.ingest(store, [("sales.csv", MESSY)])
+    assert sources.apply_fixes(store, src, ["nope", "sales:999"]).approved == []
+    with pytest.raises(sources.UploadError):
+        sources.apply_fixes(store, sources.example_source(), [])
+
+
+def test_several_csvs_become_tables_you_can_join(store):
+    customers = b"customer_id,state\n1,SP\n2,RJ\n"
+    orders = b"order_id,customer_id,total\n10,1,5.5\n11,1,7\n12,2,3\n"
+    src = sources.ingest(store, [("customers.csv", customers), ("orders.csv", orders)])
+    assert sorted(src.table_names()) == ["customers", "orders"]
+    df = engine.run("SELECT c.state, sum(o.total) AS total FROM orders o JOIN customers c USING (customer_id) "
+                    "GROUP BY 1 ORDER BY 1", path=src.path)
+    assert df.to_dict("records") == [{"state": "RJ", "total": 3.0}, {"state": "SP", "total": 12.5}]
+
+
+def test_sqlite_parquet_and_duckdb_files(store, tmp_path):
+    db = tmp_path / "shop.sqlite"
+    con = sqlite3.connect(db)
+    con.execute("CREATE TABLE items (id INTEGER, name TEXT)")
+    con.execute("INSERT INTO items VALUES (1, 'pen'), (2, 'ink')")
+    con.commit()
+    con.close()
+    parquet = tmp_path / "numbers.parquet"
+    duck = tmp_path / "other.duckdb"
+    dcon = duckdb.connect(str(duck))
+    dcon.execute("CREATE TABLE things AS SELECT 42 AS answer")
+    dcon.execute(f"COPY (SELECT range + 1 AS x FROM range(3)) TO '{parquet}' (FORMAT parquet)")
+    dcon.close()
+    src = sources.ingest(store, [("shop.sqlite", db.read_bytes()), ("numbers.parquet", parquet.read_bytes()),
+                                 ("other.duckdb", duck.read_bytes())])
+    assert sorted(src.table_names()) == ["items", "numbers", "things"]
+    assert engine.run("SELECT sum(x) AS s FROM numbers", path=src.path)["s"][0] == 6
+
+
+@pytest.mark.parametrize("files, message", [
+    ([], "at least one file"),
+    ([("a.xlsx", b"x")], "upload CSV"),
+    ([("a.csv", b"")], "empty"),
+    ([(f"f{i}.csv", b"a\n1\n") for i in range(11)], "at most 10"),
+    ([("wide.csv", (",".join(f"c{i}" for i in range(51)) + "\n" + ",".join("1" * 51)).encode())], "51 columns"),
+    ([("a.sqlite", b"not a database at all, just text")], "SQLite"),
+])
+def test_bad_uploads_are_explained(store, files, message):
+    with pytest.raises(sources.UploadError, match=message):
+        sources.ingest(store, files)
+
+
+def test_too_big(store, monkeypatch):
+    monkeypatch.setattr(sources, "MAX_UPLOAD_BYTES", 10)
+    with pytest.raises(sources.UploadError, match="20 MB"):
+        sources.ingest(store, [("a.csv", b"a,b\n1,2\n3,4\n")])
+
+
+def test_old_uploads_are_deleted(store):
+    src = sources.ingest(store, [("a.csv", b"a\n1\n")])
+    assert src.path.exists()
+    sources.cleanup(store, now=time.time() + sources.UPLOAD_TTL_S + 1)
+    assert not src.path.exists() and sources.get(store, src.id) is None
+
+
+def test_upload_page_flow(tmp_state, monkeypatch):
+    from web import main
+
+    store = Store()
+    monkeypatch.setattr(main, "store", store)
+    monkeypatch.setattr(main, "limiter", Limiter(store, per_hour=10, daily_usd=2))
+    client = TestClient(main.app)
+    response = client.post("/api/sources", files=[("files", ("sales.csv", MESSY, "text/csv"))])
+    assert response.status_code == 200
+    source_id = response.json()["id"]
+    page = client.get(f"/sources/{source_id}")
+    assert page.status_code == 200 and "sales" in page.text
+    assert client.get(f"/?source={source_id}").status_code == 200
+    fix = client.post(f"/api/sources/{source_id}/fixes", json={"approved": []})
+    assert fix.status_code == 200
+    assert client.put(f"/api/sources/{source_id}/notes", json={"notes": "# Sales notes"}).status_code == 200
+    assert sources.get(store, source_id).notes == "# Sales notes"
+    bad = client.post("/api/sources", files=[("files", ("x.exe", b"MZ", "application/octet-stream"))])
+    assert bad.status_code == 400
+    assert client.get("/sources/nope").status_code == 404

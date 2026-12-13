@@ -234,21 +234,37 @@ def ingest(store: Store, files: list[tuple[str, bytes]], name: str | None = None
     return get(store, source_id)
 
 
-def apply_fixes(store: Store, source: Source, approved: list[str], dedupe: list[str]) -> Source:
-    """Rebuild each table's view with the approved fixes. The raw tables never change."""
+def apply_fixes(store: Store, source: Source, approved: list[str]) -> Source:
+    """Rebuild each table's view with the approved fixes and actions. The raw tables never change.
+
+    An approved issue either carries a Fix (one expression on its column) or an action: "dedupe" drops
+    exact duplicate rows, "drop_empty_rows" drops rows with every column empty, "drop_column" leaves
+    an empty column out of the view.
+    """
     import cleaning
 
     if source.example:
         raise UploadError("The example data is already clean.")
     by_id = {i["id"]: i for i in source.issues}
-    approved = [a for a in approved if a in by_id and by_id[a].get("fix")]
-    dedupe = [t for t in dedupe if t in source.table_names()]
+    approved = [a for a in dict.fromkeys(approved) if a in by_id and (by_id[a].get("fix") or by_id[a].get("action"))]
+    dedupe = []
     con = duckdb.connect(str(source.path))
     try:
         for table in source.tables:
             t = table["name"]
-            fixes = [cleaning.Fix(**by_id[a]["fix"]) for a in approved if by_id[a]["table"] == t]
-            con.execute(cleaning.build_view_sql(t, table["columns"], fixes, t in dedupe))
+            mine = [by_id[a] for a in approved if by_id[a]["table"] == t]
+            fixes = [cleaning.Fix(**i["fix"]) for i in mine if i.get("fix")]
+            actions = {i.get("action") for i in mine}
+            dropped = {i["column"] for i in mine if i.get("action") == "drop_column"}
+            raw_columns = table.setdefault("raw_columns", list(table["columns"]))
+            columns = [c for c in raw_columns if c not in dropped] or raw_columns
+            fixes = [f for f in fixes if f.column in columns]
+            if "dedupe" in actions:
+                dedupe.append(t)
+            con.execute(cleaning.build_view_sql(t, columns, fixes, "dedupe" in actions,
+                                                drop_empty_rows="drop_empty_rows" in actions))
+            table["columns"] = columns  # what the agent sees: the view's columns
+            table["rows"] = con.execute(f'SELECT count(*) FROM "{t}"').fetchone()[0]
     finally:
         con.close()
     meta = {"tables": source.tables, "issues": source.issues, "approved": approved, "dedupe": dedupe}

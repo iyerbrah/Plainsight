@@ -64,7 +64,6 @@
 </div>
 <script id="issues-data" type="application/json">{{ issues_json | safe }}</script>
 <script id="approved-data" type="application/json">{{ source.approved | tojson }}</script>
-<script id="dedupe-data" type="application/json">{{ source.dedupe | tojson }}</script>
 {% endblock %}
 
 {% block scripts %}<script src="/static/source.js?v={{ asset_version }}"></script>{% endblock %}

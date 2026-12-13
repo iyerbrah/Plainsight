@@ -416,8 +416,8 @@ pre.sql .kw { color: var(--highlight); font-weight: 500; }
 .claim.not-checked .badge { color: var(--error); border-color: var(--error); }
 .notes-list { margin-top: 14px; }
 .notes-list ul { margin: 4px 0 0; padding-left: 1.2em; font-size: 0.93rem; }
-.notice.ask { background: var(--bar-track); color: var(--bar); }
-.notice.ask p { color: var(--ink); font-size: 0.93rem; margin-top: 2px; }
+.notice.clarify { background: var(--bar-track); color: var(--bar); }
+.notice.clarify p { color: var(--ink); font-size: 0.93rem; margin-top: 2px; }
 .options { margin-top: 12px; }
 
 .steps-box { border-top: 1px solid var(--line); background: var(--paper); padding: 10px 22px; }
@@ -479,3 +479,4 @@ table.ops td { font-size: 0.88rem; }
   .query-meta { margin-left: 0; }
   .dropzone { padding: 18px; }
 }
+.issue.info { background: var(--paper); }
