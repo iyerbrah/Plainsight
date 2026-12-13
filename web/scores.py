@@ -97,3 +97,53 @@ def headline(runs, main_model):
         "refused": sum(i["correct"] for i in unanswerable),
         "unanswerable": len(unanswerable),
     }
+
+
+# ---------------------------------------------------------------------------
+# The agent benchmark (evaluate.py --agent writes results/agent/*.json)
+# ---------------------------------------------------------------------------
+AGENT_SETS = {
+    "regression": "Regression: the 60 single questions",
+    "followups": "Follow-up conversations",
+    "investigations": "Why investigations",
+    "ambiguous": "Ambiguous questions",
+    "adversarial": "Adversarial and injection",
+    "uploads": "Questions on uploaded files",
+    "messy": "Messy files, after cleaning",
+    "heldout": "Held-out dataset, unseen",
+}
+
+
+def load_agent_runs(folder="results/agent"):
+    """Per model and set: accuracy of each pass, mean and range, cost per item, latency. Plus the screening runs."""
+    models, screening = {}, []
+    for path in sorted(glob.glob(os.path.join(folder, "*.json"))):
+        with open(path, encoding="utf-8") as f:
+            run = json.load(f)
+        if run.get("set") == "screen":
+            screening.append(run)
+            continue
+        cell = models.setdefault(run["model"], {}).setdefault(run["set"], {"passes": [], "summaries": []})
+        cell["passes"].append(run["summary"]["accuracy"])
+        cell["summaries"].append(run["summary"])
+    for sets in models.values():
+        for name, cell in sets.items():
+            p = cell["passes"]
+            s = cell["summaries"]
+            n_items = sum(x["n"] for x in s) or 1
+            cell.update(
+                label=AGENT_SETS.get(name, name), mean=sum(p) / len(p), low=min(p), high=max(p), runs=len(p),
+                n=s[0]["n"], cost_per_item=sum(x["cost_usd"] for x in s) / n_items,
+                p50_ms=sorted(x["p50_ms"] for x in s)[len(s) // 2], p95_ms=max(x["p95_ms"] for x in s),
+                extra={k: v for k, v in s[-1].items() if k not in ("accuracy", "n", "cost_usd", "p50_ms", "p95_ms")},
+            )
+    screening.sort(key=lambda r: r["summary"].get("cost_per_item", 0))
+    return {"models": models, "screening": screening, "order": list(AGENT_SETS)}
+
+
+def benchmarked_agent_model(agent_runs):
+    """The model with the most full benchmark passes, or None before any run."""
+    models = (agent_runs or {}).get("models") or {}
+    if not models:
+        return None
+    return max(models, key=lambda m: sum(c["runs"] for c in models[m].values()))

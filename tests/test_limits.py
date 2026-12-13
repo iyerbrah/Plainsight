@@ -1,5 +1,8 @@
-"""The question limits: per visitor per rolling hour, and for the whole site per UTC day."""
+"""The limits: runs per visitor per rolling hour, and a daily dollar cap for the whole site."""
+import pytest
+
 from limits import Limiter
+from store import Store
 
 
 class Clock:
@@ -10,8 +13,18 @@ class Clock:
         return self.now
 
 
-def test_hourly_limit_is_per_visitor():
-    lim = Limiter(per_hour=2, per_day=100, clock=Clock())
+@pytest.fixture
+def store(tmp_path):
+    return Store(tmp_path / "s.db")
+
+
+def spend(store, clock, usd):
+    store.save_run({"id": f"r{clock.now}{usd}", "created": clock.now, "source_id": "olist", "question": "q",
+                    "model": "m", "status": "answered", "cost_usd": usd, "events": []})
+
+
+def test_hourly_limit_is_per_visitor(store):
+    lim = Limiter(store, per_hour=2, daily_usd=5, clock=Clock())
     assert lim.take("a") is None
     assert lim.take("a") is None
     assert lim.take("a") == "hour"
@@ -19,9 +32,9 @@ def test_hourly_limit_is_per_visitor():
     assert lim.left("a") == 0 and lim.left("b") == 1
 
 
-def test_hour_rolls_over():
+def test_hour_rolls_over(store):
     clock = Clock()
-    lim = Limiter(per_hour=1, per_day=100, clock=clock)
+    lim = Limiter(store, per_hour=1, daily_usd=5, clock=clock)
     assert lim.take("a") is None
     clock.now += 3599
     assert lim.take("a") == "hour"
@@ -29,19 +42,20 @@ def test_hour_rolls_over():
     assert lim.take("a") is None
 
 
-def test_daily_cap_covers_everyone_and_resets_next_day():
+def test_daily_spend_cap_covers_everyone_and_resets_next_day(store):
     clock = Clock()
-    lim = Limiter(per_hour=100, per_day=3, clock=clock)
-    assert [lim.take(v) for v in "abcd"] == [None, None, None, "day"]
-    assert lim.left("e") == 0
+    lim = Limiter(store, per_hour=100, daily_usd=1.0, clock=clock)
+    assert lim.take("a") is None
+    spend(store, clock, 1.0)
+    assert lim.take("b") == "day" and lim.left("c") == 0
     clock.now += 86400
-    assert lim.take("e") is None
+    assert lim.take("b") is None
 
 
-def test_refused_questions_are_not_counted():
-    lim = Limiter(per_hour=1, per_day=100, clock=Clock())
-    lim.take("a")
-    for _ in range(5):
-        assert lim.take("a") == "hour"
-    assert lim.today == 1
-
+def test_limits_are_shared_between_processes(tmp_path):
+    """Two Store objects on one file stand in for two uvicorn workers."""
+    clock = Clock()
+    one = Limiter(Store(tmp_path / "s.db"), per_hour=1, daily_usd=5, clock=clock)
+    two = Limiter(Store(tmp_path / "s.db"), per_hour=1, daily_usd=5, clock=clock)
+    assert one.take("a") is None
+    assert two.take("a") == "hour"

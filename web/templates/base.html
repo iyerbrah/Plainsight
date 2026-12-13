@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>{% block title %}Plainsight{% endblock %}</title>
-  <meta name="description" content="{% block description %}Ask a business question in plain English. Plainsight writes the SQL, checks it can only read, runs it on 100,000 real orders and shows the answer with the query behind it.{% endblock %}">
+  <meta name="description" content="{% block description %}A data analyst agent: upload your files, ask in plain English, and get an answer where every number is checked against the query that produced it.{% endblock %}">
   <link rel="canonical" href="{{ site_url }}{{ request.url.path }}">
   <!-- Link previews (LinkedIn, Slack, WhatsApp, X): each page's own title and description, one shared card. -->
   <meta property="og:type" content="website">
@@ -16,7 +16,7 @@
   <meta property="og:image:type" content="image/png">
   <meta property="og:image:width" content="1280">
   <meta property="og:image:height" content="640">
-  <meta property="og:image:alt" content="Plainsight: plain English in, checked SQL out. 85% right with table names only, 100% with written notes about the data.">
+  <meta property="og:image:alt" content="Plainsight: a data analyst agent. Plain English in, checked queries and a checked answer out.">
   <meta name="twitter:card" content="summary_large_image">
   <meta name="twitter:title" content="{{ self.title() }}">
   <meta name="twitter:description" content="{{ self.description() }}">
@@ -34,7 +34,9 @@
         <a class="wordmark" href="/">Plain<span>sight</span></a>
         <div class="toplinks">
           <a href="/" {% if active == "ask" %}aria-current="page"{% endif %}>Ask</a>
+          <a href="/upload" {% if active == "upload" %}aria-current="page"{% endif %}>Upload</a>
           <a href="/scorecard" {% if active == "scorecard" %}aria-current="page"{% endif %}>Scorecard</a>
+          <a href="/ops" {% if active == "ops" %}aria-current="page"{% endif %}>Ops</a>
         </div>
       </nav>
       {% block hero %}{% endblock %}
@@ -51,13 +53,16 @@
         <p>Built by <a href="https://github.com/iyerbrah">Ram Iyer</a></p>
         <nav class="footer-links" aria-label="Footer">
           <a href="/">Ask</a>
+          <a href="/upload">Upload</a>
           <a href="/scorecard">Scorecard</a>
+          <a href="/ops">Ops</a>
           <a href="https://github.com/iyerbrah/Plainsight">Source on GitHub</a>
         </nav>
       </div>
-      <p class="disclaimer">Data: the public Olist dataset of about 100,000 orders placed on a Brazilian
-        marketplace between 2016 and 2018 (money in Brazilian reais). Plainsight is a portfolio demo: answers are
-        written by a language model, so check the SQL before relying on one.</p>
+      <p class="disclaimer">Example data: the public Olist dataset of about 100,000 orders placed on a Brazilian
+        marketplace between 2016 and 2018 (money in Brazilian reais). Uploads are deleted after 24 hours; don't upload
+        anything private. Plainsight is a portfolio demo: answers are written by a language model, so check the
+        queries before relying on one.</p>
     </div>
   </footer>
   {% block scripts %}{% endblock %}

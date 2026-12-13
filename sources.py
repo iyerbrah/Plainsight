@@ -1,0 +1,263 @@
+"""The data the agent works on: uploaded files, each turned into its own small DuckDB database.
+
+An upload of CSV, TSV, Parquet, SQLite or DuckDB files becomes one folder in the state directory:
+
+    sources/<id>/data.duckdb    raw_<table> as loaded, and a view <table> over each, with any
+                                cleaning fixes the user approved (cleaning.py)
+
+The agent only ever opens data.duckdb read-only, with external access off (engine.connect), so it
+can't change the data or read anything else. Uploads are deleted after UPLOAD_TTL_S.
+
+Olist, the benchmark data, is the built-in example: the same kind of read-only DuckDB file, with
+its hand-written notes (schema.md).
+"""
+import dataclasses
+import io
+import re
+import secrets
+import shutil
+import sqlite3
+import tempfile
+import time
+from dataclasses import dataclass, field
+from pathlib import Path
+
+import duckdb
+import pandas as pd
+
+import engine
+from store import Store, state_dir
+
+EXAMPLE_ID = "olist"
+MAX_UPLOAD_BYTES = 20 * 1024 * 1024
+MAX_FILES = 10
+MAX_COLUMNS = 50
+UPLOAD_TTL_S = 24 * 3600
+EXTENSIONS = {".csv": "csv", ".tsv": "csv", ".txt": "csv", ".parquet": "parquet",
+              ".sqlite": "sqlite", ".sqlite3": "sqlite", ".db": "sqlite", ".duckdb": "duckdb"}
+
+
+class UploadError(ValueError):
+    """Something the user can fix: shown to them as is."""
+
+
+@dataclass
+class Source:
+    id: str
+    name: str
+    path: Path
+    notes: str
+    tables: list[dict]
+    example: bool = False
+    issues: list[dict] = field(default_factory=list)
+    approved: list[str] = field(default_factory=list)
+    dedupe: list[str] = field(default_factory=list)
+    expires: float | None = None
+
+    @property
+    def hidden(self) -> bool:
+        """Questions on someone's own upload are not shown on the public /ops page."""
+        return not self.example
+
+    def connect(self):
+        return engine.connect(self.path)
+
+    def table_names(self) -> list[str]:
+        return [t["name"] for t in self.tables]
+
+
+def example_source() -> Source:
+    con = engine.connect()
+    try:
+        tables = [{"name": t, "rows": n, "columns": cols} for t, n, cols in con.execute(
+            """SELECT t.table_name, t.estimated_size,
+                      (SELECT list(column_name ORDER BY ordinal_position) FROM information_schema.columns c
+                       WHERE c.table_name = t.table_name)
+               FROM duckdb_tables() t ORDER BY t.table_name""").fetchall()]
+    finally:
+        con.close()
+    notes = Path("schema.md").read_text(encoding="utf-8")
+    return Source(EXAMPLE_ID, "Olist marketplace (example)", Path(engine.DB_PATH), notes, tables, example=True)
+
+
+def get(store: Store, source_id: str) -> Source | None:
+    if source_id == EXAMPLE_ID:
+        return example_source()
+    row = store.get_source(source_id)
+    if not row:
+        return None
+    meta = row["meta"]
+    path = state_dir() / "sources" / source_id / "data.duckdb"
+    if not path.exists() or (row["expires"] and row["expires"] < time.time()):
+        return None
+    return Source(source_id, row["name"], path, row["notes"], meta["tables"], issues=meta.get("issues", []),
+                  approved=meta.get("approved", []), dedupe=meta.get("dedupe", []), expires=row["expires"])
+
+
+# ---------------------------------------------------------------------------
+# Upload
+# ---------------------------------------------------------------------------
+def table_name(filename: str, taken: set[str]) -> str:
+    stem = Path(filename).stem.lower()
+    name = re.sub(r"[^a-z0-9]+", "_", stem).strip("_") or "table"
+    if name[0].isdigit():
+        name = "t_" + name
+    base, n = name, 2
+    while name in taken or name.startswith("raw_"):
+        name = f"{base}_{n}"
+        n += 1
+    taken.add(name)
+    return name
+
+
+def _read_file(kind: str, filename: str, data: bytes, tmp: Path) -> list[tuple[str, pd.DataFrame]]:
+    """[(table name hint, DataFrame)] for one uploaded file. Types are inferred; messy columns stay text."""
+    if kind == "csv":
+        path = tmp / "upload.csv"
+        path.write_bytes(data)
+        con = duckdb.connect()
+        try:
+            # Every row is read to choose types, so a messy value late in the file keeps its column as text.
+            df = con.execute("SELECT * FROM read_csv(?, header = true, sample_size = -1, ignore_errors = false)",
+                             [str(path)]).df()
+        except duckdb.Error:
+            # DuckDB's sniffer gave up (odd quoting, ragged rows): fall back to pandas, all text.
+            df = pd.read_csv(io.BytesIO(data), dtype=str, keep_default_na=False, sep=None, engine="python")
+        finally:
+            con.close()
+        return [(filename, df)]
+    if kind == "parquet":
+        path = tmp / "upload.parquet"
+        path.write_bytes(data)
+        con = duckdb.connect()
+        try:
+            return [(filename, con.execute("SELECT * FROM read_parquet(?)", [str(path)]).df())]
+        finally:
+            con.close()
+    if kind == "sqlite":
+        path = tmp / "upload.sqlite"
+        path.write_bytes(data)
+        con = sqlite3.connect(f"file:{path}?mode=ro", uri=True)
+        try:
+            names = [r[0] for r in con.execute("SELECT name FROM sqlite_master WHERE type = 'table' "
+                                               "AND name NOT LIKE 'sqlite_%' ORDER BY name")]
+            return [(n, pd.read_sql_query(f'SELECT * FROM "{n.replace(chr(34), "")}"', con)) for n in names]
+        except sqlite3.DatabaseError as e:
+            raise UploadError(f"{filename} isn't a readable SQLite database.") from e
+        finally:
+            con.close()
+    if kind == "duckdb":
+        path = tmp / "upload.duckdb"
+        path.write_bytes(data)
+        try:
+            con = duckdb.connect(str(path), read_only=True, config={"enable_external_access": False})
+        except duckdb.Error as e:
+            raise UploadError(f"{filename} isn't a readable DuckDB database.") from e
+        try:
+            names = [r[0] for r in con.execute(
+                "SELECT table_name FROM duckdb_tables() WHERE NOT temporary ORDER BY table_name").fetchall()]
+            return [(n, con.execute(f'SELECT * FROM "{n.replace(chr(34), "")}"').df()) for n in names]
+        finally:
+            con.close()
+    raise UploadError(f"{filename}: unsupported file type.")
+
+
+def ingest(store: Store, files: list[tuple[str, bytes]], name: str | None = None, now: float | None = None) -> Source:
+    """Turn uploaded files into a new source, detect what needs cleaning, and save it."""
+    import cleaning
+
+    now = now or time.time()
+    if not files:
+        raise UploadError("Choose at least one file.")
+    if len(files) > MAX_FILES:
+        raise UploadError(f"Upload at most {MAX_FILES} files at a time.")
+    if sum(len(d) for _, d in files) > MAX_UPLOAD_BYTES:
+        raise UploadError("Files can add up to 20 MB at most.")
+
+    source_id = secrets.token_urlsafe(9)
+    folder = state_dir() / "sources" / source_id
+    folder.mkdir(parents=True)
+    try:
+        frames: list[tuple[str, pd.DataFrame]] = []
+        with tempfile.TemporaryDirectory(dir=folder) as tmp:
+            for filename, data in files:
+                kind = EXTENSIONS.get(Path(filename).suffix.lower())
+                if not kind:
+                    raise UploadError(f"{filename}: upload CSV, TSV, Parquet, SQLite or DuckDB files.")
+                if not data:
+                    raise UploadError(f"{filename} is empty.")
+                try:
+                    frames += _read_file(kind, filename, data, Path(tmp))
+                except (UploadError, MemoryError):
+                    raise
+                except Exception as e:
+                    raise UploadError(f"Couldn't read {filename}: {str(e).splitlines()[0][:200]}") from e
+        if not frames:
+            raise UploadError("No tables found in those files.")
+
+        taken: set[str] = set()
+        tables, issues = [], []
+        con = duckdb.connect(str(folder / "data.duckdb"))
+        try:
+            for hint, df in frames:
+                if df.shape[1] > MAX_COLUMNS:
+                    raise UploadError(f"{hint} has {df.shape[1]} columns; the limit is {MAX_COLUMNS}.")
+                if df.shape[1] == 0:
+                    continue
+                t = table_name(hint, taken)
+                original = [str(c) for c in df.columns]
+                df.columns = cleaning.clean_header(original)
+                con.register("upload_df", df)
+                con.execute(f'CREATE TABLE "raw_{t}" AS SELECT * FROM upload_df')
+                con.unregister("upload_df")
+                raw = con.execute(f'SELECT * FROM "raw_{t}"').df()
+                found = cleaning.detect(raw, t)
+                if original != list(df.columns):
+                    renamed = [f"{a!r} → {b}" for a, b in zip(original, df.columns, strict=True) if a != b]
+                    found.insert(0, cleaning.Issue(table=t, column=None, kind="header",
+                                                   detail="Renamed headers so they can be queried: " + ", ".join(renamed[:8]),
+                                                   rows_affected=0, fix=None))
+                for i, issue in enumerate(found):
+                    issues.append(dataclasses.asdict(issue) | {"id": f"{t}:{i}"})
+                con.execute(f'CREATE VIEW "{t}" AS SELECT * FROM "raw_{t}"')
+                tables.append({"name": t, "rows": len(raw), "columns": list(df.columns), "file": hint})
+        finally:
+            con.close()
+        if not tables:
+            raise UploadError("No tables with columns found in those files.")
+        source_name = name or ", ".join(t["file"] for t in tables)[:120]
+        meta = {"tables": tables, "issues": issues, "approved": [], "dedupe": []}
+        store.save_source(source_id, source_name, meta, expires=now + UPLOAD_TTL_S)
+    except BaseException:
+        shutil.rmtree(folder, ignore_errors=True)
+        raise
+    return get(store, source_id)
+
+
+def apply_fixes(store: Store, source: Source, approved: list[str], dedupe: list[str]) -> Source:
+    """Rebuild each table's view with the approved fixes. The raw tables never change."""
+    import cleaning
+
+    if source.example:
+        raise UploadError("The example data is already clean.")
+    by_id = {i["id"]: i for i in source.issues}
+    approved = [a for a in approved if a in by_id and by_id[a].get("fix")]
+    dedupe = [t for t in dedupe if t in source.table_names()]
+    con = duckdb.connect(str(source.path))
+    try:
+        for table in source.tables:
+            t = table["name"]
+            fixes = [cleaning.Fix(**by_id[a]["fix"]) for a in approved if by_id[a]["table"] == t]
+            con.execute(cleaning.build_view_sql(t, table["columns"], fixes, t in dedupe))
+    finally:
+        con.close()
+    meta = {"tables": source.tables, "issues": source.issues, "approved": approved, "dedupe": dedupe}
+    store.update_source(source.id, meta=meta)
+    return get(store, source.id)
+
+
+def cleanup(store: Store, now: float | None = None):
+    """Delete uploads older than a day."""
+    for source_id in store.expired_sources(now):
+        shutil.rmtree(state_dir() / "sources" / source_id, ignore_errors=True)
+        store.delete_source(source_id)

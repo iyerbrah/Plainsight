@@ -6,3 +6,6 @@ __pycache__/
 .env
 .env.*
 !.env.example
+
+# Runtime state: the SQLite store and uploads (on the server: /var/lib/plainsight)
+state/
