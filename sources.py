@@ -11,6 +11,7 @@ can't change the data or read anything else. Uploads are deleted after UPLOAD_TT
 Olist, the benchmark data, is the built-in example: the same kind of read-only DuckDB file, with
 its hand-written notes (schema.md).
 """
+import csv
 import dataclasses
 import io
 import re
@@ -112,19 +113,24 @@ def table_name(filename: str, taken: set[str]) -> str:
 
 def _read_file(kind: str, filename: str, data: bytes, tmp: Path) -> list[tuple[str, pd.DataFrame]]:
     """[(table name hint, DataFrame)] for one uploaded file. Types are inferred; messy columns stay text."""
+    import cleaning
+
     if kind == "csv":
-        path = tmp / "upload.csv"
-        path.write_bytes(data)
-        con = duckdb.connect()
+        # pandas types the clean columns; anything messy stays text for cleaning.detect() to report, and
+        # only truly empty cells become NULL, so markers like "N/A" stay visible. Dates stay text too:
+        # "05/01/2018" can be January or May, so the user approves how they're read.
+        text = data[:65536].decode("utf-8", errors="replace")
         try:
-            # Every row is read to choose types, so a messy value late in the file keeps its column as text.
-            df = con.execute("SELECT * FROM read_csv(?, header = true, sample_size = -1, ignore_errors = false)",
-                             [str(path)]).df()
-        except duckdb.Error:
-            # DuckDB's sniffer gave up (odd quoting, ragged rows): fall back to pandas, all text.
-            df = pd.read_csv(io.BytesIO(data), dtype=str, keep_default_na=False, sep=None, engine="python")
-        finally:
-            con.close()
+            sep = csv.Sniffer().sniff(text, delimiters=",;\t|").delimiter
+        except csv.Error:
+            sep = "\t" if filename.lower().endswith(".tsv") else ","
+        for encoding in ("utf-8-sig", "latin-1"):
+            try:
+                df = pd.read_csv(io.BytesIO(data), sep=sep, encoding=encoding, low_memory=False,
+                                 **cleaning.CSV_READ_KWARGS)
+                break
+            except UnicodeDecodeError:
+                continue
         return [(filename, df)]
     if kind == "parquet":
         path = tmp / "upload.parquet"
@@ -228,10 +234,17 @@ def ingest(store: Store, files: list[tuple[str, bytes]], name: str | None = None
         source_name = name or ", ".join(t["file"] for t in tables)[:120]
         meta = {"tables": tables, "issues": issues, "approved": [], "dedupe": []}
         store.save_source(source_id, source_name, meta, expires=now + UPLOAD_TTL_S)
+        # Plain type conversions lose nothing (every value already reads cleanly), so they're applied
+        # straight away; the user can still untick them. Everything else waits for their approval.
+        routine = [i["id"] for i in issues if i.get("routine") and i.get("fix")]
+        src = get(store, source_id)
+        if routine:
+            src = apply_fixes(store, src, routine)
     except BaseException:
         shutil.rmtree(folder, ignore_errors=True)
+        store.delete_source(source_id)
         raise
-    return get(store, source_id)
+    return src
 
 
 def apply_fixes(store: Store, source: Source, approved: list[str]) -> Source:

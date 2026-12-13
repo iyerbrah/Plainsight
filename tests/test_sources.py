@@ -145,3 +145,22 @@ def test_upload_page_flow(tmp_state, monkeypatch):
     bad = client.post("/api/sources", files=[("files", ("x.exe", b"MZ", "application/octet-stream"))])
     assert bad.status_code == 400
     assert client.get("/sources/nope").status_code == 404
+
+
+def test_answers_on_cleaned_data_carry_caveats(store, scripted):
+    import agent
+
+    src = sources.ingest(store, [("sales.csv", MESSY)])
+    markers = next(i["id"] for i in src.issues if i["column"] == "price" and i["kind"] == "null_markers")
+    number = next(i["id"] for i in src.issues if i["column"] == "price" and i["kind"] == "number_as_text")
+    src = sources.apply_fixes(store, src, [markers, number])
+    client = scripted(
+        [("run_sql", {"sql": "SELECT sum(price) AS total FROM sales", "purpose": "total"})],
+        [("final_answer", {"summary": "1,344.40 in total.", "answer_query_id": "q1",
+                           "claims": [{"text": "Sales total 1,344.40.", "query_id": "q1"}]})],
+    )
+    result = agent.run_agent("Total sales?", src, client=client)
+    caveats = result["answer"]["caveats"]
+    assert any("sales.price is empty in 2 of 5 rows" in c for c in caveats)
+    assert any("state" not in c for c in caveats)
+    assert result["answer"]["claims"][0]["status"] == "checked"

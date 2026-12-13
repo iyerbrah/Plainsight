@@ -441,17 +441,26 @@ class Agent:
         query = self.trace.queries.get(qid) if qid else None
         if query is None or not self.source.issues:
             return []
-        out = []
+        out, seen = [], set()
         sql = query.sql.lower()
         for issue in self.source.issues:
-            col, fix = issue.get("column"), issue.get("fix")
-            if not col or col.lower() not in sql:
+            table, col = issue["table"], issue.get("column")
+            if not col or col.lower() not in sql or table not in self.source.table_names():
                 continue
-            table_rows = next((t["rows"] for t in self.source.tables if t["name"] == issue["table"]), 0) or 1
-            bad = (fix or {}).get("failed_after", 0) if issue["id"] in self.source.approved else issue.get("rows_affected", 0)
-            if bad / table_rows > CAVEAT_NULL_SHARE:
-                state = "after cleaning" if issue["id"] in self.source.approved else "(not cleaned)"
-                out.append(f"{issue['table']}.{col}: {bad:,} of {table_rows:,} rows have {issue['kind']} problems {state}.")
+            if issue["id"] not in self.source.approved and (issue.get("fix") or issue.get("action")):
+                out.append(f"{table}.{col}: {issue.get('rows_affected', 0):,} rows have a "
+                           f"{issue['kind'].replace('_', ' ')} problem that wasn't cleaned.")
+            if (table, col) in seen:
+                continue
+            seen.add((table, col))
+            try:
+                empty, total = self.con.execute(
+                    f'SELECT count(*) FILTER (WHERE "{col}" IS NULL), count(*) FROM "{table}"').fetchone()
+            except Exception:
+                continue
+            if total and empty / total > CAVEAT_NULL_SHARE:
+                out.append(f"{table}.{col} is empty in {empty:,} of {total:,} rows after cleaning; "
+                           "those rows are left out of sums and averages.")
         return out
 
     def run(self) -> dict:

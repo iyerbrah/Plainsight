@@ -46,6 +46,7 @@ if (list) {
     label.htmlFor = id;
     label.append(el("code", "", where), el("span", "tag", issue.kind.replace(/_/g, " ")));
     if (issue.action) label.append(el("span", "small muted", ACTIONS[issue.action] || issue.action));
+    if (issue.routine) label.append(el("span", "small muted", "applied on upload: every value already reads cleanly"));
     head.append(label);
     li.append(head, el("p", "issue-detail", issue.detail));
     const facts = [];
