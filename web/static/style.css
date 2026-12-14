@@ -521,3 +521,9 @@ mark.unmatched { background: transparent; color: inherit; border-bottom: 2px das
   *, *::before, *::after { animation: none !important; transition: none !important; }
 }
 .export-note { flex-basis: 100%; margin-top: 0; color: var(--bad); }
+
+/* The landing demo: a recorded run on a loop, in the first fold */
+.demo { margin: 18px 0 0; max-width: 520px; }
+.demo video { display: block; width: 100%; height: auto; aspect-ratio: 880 / 620; border-radius: 10px;
+              background: var(--desk); box-shadow: 0 8px 24px rgba(5, 10, 25, 0.3); }
+.demo figcaption { margin-top: 8px; font-size: 0.8125rem; color: var(--on-desk-muted); max-width: 46em; }
