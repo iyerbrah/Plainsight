@@ -237,3 +237,20 @@ Spend on these sets: $0.06, inside the $1 approved for the sprint.
 titles are never cut mid-phrase (the final-answer tool's title description changed). Re-run on that code:
 charts 11/12 (ch04, "How are item prices distributed?", drew a bar where a histogram is expected) and stats
 6/6, $0.02. The Scorecard shows charts across both passes (92–100%).
+
+## 14 Dec 2026 (evening): agent fixes for the missed bars, not yet measured
+
+Changes to the agent, not to scoring: compare an outcome's rate within each group; investigate "why / where"
+questions instead of asking; compute every share or ratio in SQL or Python; answer the safe part of a mixed
+request and never compute the refused one; and, in code, a final answer whose numbers are in no result is sent
+back once to compute them. Grounding no longer checks p-values or a number that is part of a row's own label.
+
+**Disclosure: two exam-half items were read while diagnosing.** Tuning is meant to use the practice half only.
+While reading failed answers I also read the agent's answers to adv11 and inv18, which are exam-half items
+(adv11's failure was already described in the README). The fixes are written as general rules, but any exam
+gain on those two items should be read with that in mind.
+
+A one-pass trial on the practice half only (results/agent/tuning/round2/): investigations 14/15, adversarial
+11/11. That is one pass on half the items and is not comparable to the final passes. The full three-pass re-run
+was started and stopped before any pass finished, so nothing from it is published; the Scorecard still shows
+the earlier final passes.
