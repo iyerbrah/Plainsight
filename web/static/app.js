@@ -202,6 +202,49 @@ function showReceipt(key) {
   setTimeout(() => box.classList.remove("flash"), 1200);
 }
 
+// ---------------------------------------------------------------------------- exports
+// A plain link that still works without JavaScript; with it, the file is fetched first so a refusal (the rate
+// limit, an expired upload) shows its own message next to the button instead of a bare error page.
+function exportLink(label, href, filename, note) {
+  const link = el("a", "copy", label);
+  link.href = href;
+  link.addEventListener("click", async (event) => {
+    if (event.metaKey || event.ctrlKey || event.shiftKey) return;
+    event.preventDefault();
+    if (link.getAttribute("aria-busy") === "true") return;
+    link.setAttribute("aria-busy", "true");
+    link.textContent = "Preparing…";
+    note.hidden = true;
+    try {
+      const response = await fetch(href);
+      if (!response.ok) {
+        const data = await response.json().catch(() => ({}));
+        note.textContent = typeof data.error === "string" ? data.error
+          : response.status === 429 ? "Too many downloads just now. Please try again in a few minutes."
+          : "That download didn't work. Please try again.";
+        note.hidden = false;
+        return;
+      }
+      const blob = await response.blob();
+      const a = document.createElement("a");
+      a.href = URL.createObjectURL(blob);
+      const named = /filename="?([^";]+)"?/.exec(response.headers.get("content-disposition") || "");
+      a.download = named ? named[1] : filename;
+      document.body.append(a);
+      a.click();
+      a.remove();
+      setTimeout(() => URL.revokeObjectURL(a.href), 2000);
+    } catch {
+      note.textContent = "Couldn't reach Plainsight. Check your connection and try again.";
+      note.hidden = false;
+    } finally {
+      link.textContent = label;
+      link.removeAttribute("aria-busy");
+    }
+  });
+  return link;
+}
+
 // ---------------------------------------------------------------------------- one run
 class RunView {
   constructor(question, { insightMode = false } = {}) {
@@ -342,6 +385,16 @@ class RunView {
     this.streaming.textContent += text;
   }
 
+  // The result an answer points at: a query's rows, or a Python step's result table.
+  resultOf(id) {
+    if (!id) return null;
+    if (this.queries[id]) return this.queries[id];
+    const p = this.pythons[id];
+    if (!p || p.error || !p.result || !p.result.columns) return null;
+    return { columns: p.result.columns, rows: p.result.rows || [], label: p.label,
+             numeric: (p.result.rows && p.result.rows[0] || []).map((v) => typeof v === "number") };
+  }
+
   sources() {
     const out = {};
     for (const [id, q] of Object.entries(this.queries)) if (!q.error) out[id] = { columns: q.columns, rows: q.rows };
@@ -392,7 +445,7 @@ class RunView {
     } else {
       // Charts first, then the prose.
       const specs = this.chartsFor(a);
-      const q = a.answer_query_id ? this.queries[a.answer_query_id] : null;
+      const q = this.resultOf(a.answer_query_id);
       if (!specs.length && q && !q.error && q.rows && q.rows.length === 1 && q.columns.length === 1 && typeof q.rows[0][0] === "number") {
         specs.push({ type: "kpi", data: { columns: ["label", q.columns[0]], rows: [[Charts.pretty(q.columns[0]), q.rows[0][0]]] } });
       }
@@ -522,12 +575,12 @@ class RunView {
       });
       this.foot.append(follow);
     }
-    const nb = el("a", "copy", "Download notebook");
-    nb.href = `/r/${this.runId}/notebook`;
-    nb.setAttribute("download", "");
-    const pdf = el("a", "copy", "PDF report");
-    pdf.href = `/r/${this.runId}/report.pdf`;
-    this.foot.append(nb, pdf, copyButton("Copy link", () => `${location.origin}/r/${this.runId}`));
+    const note = el("p", "caption export-note");
+    note.setAttribute("aria-live", "polite");
+    note.hidden = true;
+    const nb = exportLink("Download notebook", `/r/${this.runId}/notebook`, `plainsight-${this.runId}.zip`, note);
+    const pdf = exportLink("PDF report", `/r/${this.runId}/report.pdf`, `plainsight-${this.runId}.pdf`, note);
+    this.foot.append(nb, pdf, copyButton("Copy link", () => `${location.origin}/r/${this.runId}`), note);
     if (state.sourceId && bench && bench.dataset.example !== "true") this.foot.append(this.correctionBox());
     this.foot.hidden = false;
   }
@@ -706,7 +759,8 @@ async function firstLook() {
       suggest();
       return;
     }
-    if (cached.status !== 404) return;
+    // The example's first look is precomputed: never start one from here.
+    if (cached.status !== 404 || (bench && bench.dataset.example === "true")) return;
     const response = await fetch(`/api/sources/${encodeURIComponent(state.sourceId)}/first-look`, { method: "POST" });
     if (!response.ok || !(response.headers.get("content-type") || "").includes("ndjson")) return;
     section.hidden = false;
