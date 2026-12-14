@@ -36,7 +36,7 @@ FINAL = [("final_answer", {"summary": "There are 99,441 orders.", "answer_query_
 
 def test_pages_render(client):
     home = client.get("/")
-    assert home.status_code == 200 and "What do you want to know?" in home.text
+    assert home.status_code == 200 and "Ask a question about your data." in home.text
     assert "10 questions left" in home.text and "Olist marketplace (example)" in home.text
     for path in ["/scorecard", "/ops", "/upload"]:
         assert client.get(path).status_code == 200, path
@@ -174,3 +174,21 @@ def test_scorecard_shows_agent_results(client, tmp_path, monkeypatch):
     assert "is not the model measured here" in page
     assert "Right in every pass" in page and "70%" in page and "77%" in page  # the headline figures
     assert "10 questions × 2 passes" in page
+
+
+def test_home_is_the_workbench(client):
+    page = client.get("/").text
+    assert 'href="/how"' in page and "How it's built" in page and "Under the hood" in page
+    assert "Demo: uploads are deleted after 24 hours." in page and "portfolio demo" not in page
+    assert "Olist" in page  # the data credit stays
+    assert 'id="rail"' in page and 'id="receipts"' in page and 'id="stream"' in page
+    assert "order_items" in page and "/static/charts.js" in page
+    assert page.count('class="chip" data-question') == 4  # three or four example questions, not five
+
+
+def test_shared_run_continues_the_thread(client, monkeypatch, scripted):
+    model_says(monkeypatch, scripted, COUNT, FINAL)
+    run_id = events_of(client.post("/api/runs", json={"question": "How many orders?"}))[0]["run_id"]
+    page = client.get(f"/r/{run_id}").text
+    assert f'data-parent="{run_id}"' in page and 'id="stored-runs"' in page
+    assert 'id="empty"' not in page  # a shared run opens on its answer, not the empty notebook

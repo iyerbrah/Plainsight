@@ -1,35 +1,9 @@
-{% extends "base.html" %}
+{% extends "index.html" %}
 {% block title %}{{ run.question }} · Plainsight{% endblock %}
 {% block description %}A Plainsight answer, with every step and query behind it.{% endblock %}
-{% block body_class %}home asked shared{% endblock %}
+{% block body_class %}workbench-page shared{% endblock %}
 
-{% block hero %}
-<div class="hero">
-  <div class="hero-copy">
-    <form id="ask" class="ask" data-source="{{ source_id }}" data-parent="{{ run.id }}" {% if not source %}hidden{% endif %}>
-      <label class="sr-only" for="question">Ask a follow-up</label>
-      <input id="question" name="question" type="text" maxlength="{{ max_chars }}" autocomplete="off" required
-             placeholder="Ask a follow-up, like “now split that by state”">
-      <button id="ask-button" type="submit">Ask</button>
-    </form>
-  </div>
-</div>
-{% endblock %}
-
-{% block content %}
-<section class="below">
-  <div class="below-inner">
-    {% if source %}
-    <p class="source-line">On <strong>{{ source.name }}</strong> · <a href="/?source={{ source.id }}">new question</a></p>
-    <p class="left"><span id="left-count" aria-live="polite">{{ left }} question{{ "" if left == 1 else "s" }} left
-      this hour</span> · answered by {{ model }}</p>
-    {% else %}
-    <p class="source-line">The upload behind this answer has expired, so it can't be followed up or exported.</p>
-    {% endif %}
-    <div id="results" class="results" aria-live="polite"></div>
-  </div>
-</section>
-<script id="stored-runs" type="application/json">{{ runs_json | safe }}</script>
-{% endblock %}
-
-{% block scripts %}<script src="/static/app.js?v={{ asset_version }}"></script>{% endblock %}
+{% block empty %}{% endblock %}
+{% block parent_attr %}data-parent="{{ run.id }}"{% endblock %}
+{% block placeholder %}Ask a follow-up, like “now split that by state”{% endblock %}
+{% block stored %}<script id="stored-runs" type="application/json">{{ runs_json | safe }}</script>{% endblock %}
