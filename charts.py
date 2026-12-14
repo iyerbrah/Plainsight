@@ -110,11 +110,36 @@ def _numeric(s: pd.Series) -> pd.Series:
 
 
 # --------------------------------------------------------------------------- building
+def flag_labels(col: str) -> dict:
+    """A 0/1 column as words: late -> {1: "Late", 0: "Not late"}, is_weekend -> {1: "Weekend", 0: "Not weekend"}."""
+    name = re.sub(r"^(is|has|was)_|_(flag|bool)$", "", str(col), flags=re.I)
+    yes = human(name)
+    return {1: yes, 0: f"Not {yes[:1].lower()}{yes[1:]}"}
+
+
+def _label_flags(type_, data, cols) -> None:
+    """Bars over a 0/1 column read "Late" and "Not late", not 1 and 0."""
+    if type_ not in ("bar", "stacked_bar") or not data or not data.get("rows"):
+        return
+    for col in cols:
+        if col not in data["columns"]:
+            continue
+        i = data["columns"].index(col)
+        values = {r[i] for r in data["rows"] if r[i] is not None}
+        if not values or not values <= {0, 1}:  # True/False compare equal to 1/0
+            continue
+        labels = flag_labels(col)
+        for r in data["rows"]:
+            if r[i] is not None:
+                r[i] = labels[int(r[i])]
+
+
 def _spec(type_, source_id, x, y, series, title, data, auto, x_title=None, y_title=None, **extra) -> dict:
     key = "python_id" if str(source_id).startswith("p") else "query_id"
     y = list(y)
     if y_title is None:
         y_title = human(y[0]) if len(y) == 1 else ", ".join(human(c) for c in y[:3])
+    _label_flags(type_, data, [c for c in (x, series) if c])
     spec = {"type": type_, key: source_id, "x": x, "y": y, "series": series, "title": str(title or "")[:120],
             "x_title": x_title if x_title is not None else (human(x) if x else ""), "y_title": y_title,
             "auto": auto, "data": data}

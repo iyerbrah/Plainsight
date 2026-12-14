@@ -4,6 +4,7 @@
 {% block body_class %}workbench-page shared{% endblock %}
 
 {% block empty %}{% endblock %}
+{% block replay %}{% endblock %}
 {% block parent_attr %}data-parent="{{ run.id }}"{% endblock %}
 {% block placeholder %}Ask a follow-up, like “now split that by state”{% endblock %}
 {% block stored %}<script id="stored-runs" type="application/json">{{ runs_json | safe }}</script>{% endblock %}

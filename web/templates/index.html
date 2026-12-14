@@ -70,7 +70,6 @@
           <button type="button" class="chip" data-question="{{ example }}">{{ example }}</button>
           {% endfor %}
         </div>
-        <div class="replay-slot">{% include "_replay.html" ignore missing %}</div>
       </div>
       {% endblock %}
 
@@ -81,6 +80,10 @@
         </div>
         <div class="insights" id="insights"></div>
       </section>
+
+      {% block replay %}{% if source and source.example %}
+      <div class="replay-slot" id="replay-slot">{% include "_replay.html" ignore missing %}</div>
+      {% endif %}{% endblock %}
 
       <div class="stream" id="stream" aria-live="polite"></div>
 

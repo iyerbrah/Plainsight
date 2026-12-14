@@ -451,7 +451,31 @@ def hint_columns(text: str, start: int, end: int, cols) -> list:
     return []
 
 
+STDOUT_NUMBER = re.compile(r"[-−]?\d+(?:,\d{3})*(?:\.\d+)?(?:[eE][-+]?\d+)?")
+
+
 def ground(claim: dict, queries: dict) -> str:
+    """As _ground_result; a python step's claim may also be checked against what the step printed (a stats helper's
+    t, p and n are printed, not returned as a table). Every number must then appear in the printed output."""
+    status = _ground_result(claim, queries)
+    step = queries.get(claim.get("query_id"))
+    if status != "unmatched" or not isinstance(step, PyStep) or not step.stdout:
+        return status
+    printed = []
+    for m in STDOUT_NUMBER.finditer(step.stdout):
+        try:
+            printed.append(float(m.group(0).replace(",", "").replace("−", "-")))
+        except ValueError:
+            continue
+    numbers = _claim_numbers(claim.get("text", ""))
+    if step.df is not None and any(number_found(v, d, u, step.df) for v, d, u, _ in numbers):
+        return status  # a number from the result table in the wrong row or column stays unmatched
+    if numbers and all(_matches(v, d, u, printed) for v, d, u, _ in numbers):
+        return "checked"
+    return status
+
+
+def _ground_result(claim: dict, queries: dict) -> str:
     """'checked': every number sits in the column (and row) the claim points at.
     'unmatched': a number isn't in the cited result, or only in a different column or row than the claim names.
     'unchecked': nothing to pin it to (no numbers, or a number found but nothing says which column or row).

@@ -664,6 +664,8 @@ async function ask(question, { newThread = false } = {}) {
   if (!question || state.busy || !form) return;
   if (newThread) newTopic();
   if (emptyState) emptyState.hidden = true;
+  const replaySlot = $("replay-slot");
+  if (replaySlot) replaySlot.hidden = true;
   const parent = state.parent;
   if (!parent || !state.thread) {
     state.thread = el("div", "thread");
