@@ -15,7 +15,9 @@ one whose upload has expired.
 """
 import io
 import json
+import os
 import re
+import textwrap
 import time
 import warnings
 import zipfile
@@ -35,6 +37,9 @@ from sqlglot import exp  # noqa: E402
 
 ROOT = Path(__file__).parent
 MAX_THREAD = 20
+# Rows per table copied into the notebook's data/. Olist's big tables (orders, order_items, customers,
+# payments, reviews) have 99-113k rows, so at 50k their notebooks are cut and say so.
+MAX_TABLE_ROWS = int(os.environ.get("EXPORT_MAX_TABLE_ROWS", "50000"))
 MAX_ROWS = 1000  # engine.MAX_ROWS: the app's cap on a query's result
 MAX_ZIP_BYTES = 15 * 1024 * 1024
 INK = (23, 33, 58)
@@ -398,19 +403,39 @@ def source_tables(con) -> dict[str, list[str]]:
     return {name: list(cols) for name, cols in rows}
 
 
-def write_tables(con, needed: dict[str, list[str]], folder: Path) -> list[dict]:
-    """Copy each needed table's columns into folder/<name>.parquet. Returns what was written."""
+def write_tables(con, needed: dict[str, list[str]], folder: Path, max_rows: int | None = None) -> list[dict]:
+    """Copy each needed table's columns into folder/<name>.parquet, at most max_rows rows (the first ones,
+    in the table's own order) of each. Returns what was written; "cut" marks a table that lost rows."""
+    max_rows = MAX_TABLE_ROWS if max_rows is None else max_rows
     folder.mkdir(parents=True, exist_ok=True)
     written, taken = [], set()
     for table, cols in needed.items():
         file = _file_name(table, taken)
         select = ", ".join(_quote(c) for c in cols)
-        con.execute(f"COPY (SELECT {select} FROM src.main.{_quote(table)}) TO {_literal(str(folder / file))} "
-                    "(FORMAT parquet, COMPRESSION zstd)")
+        con.execute(f"COPY (SELECT {select} FROM src.main.{_quote(table)} LIMIT {int(max_rows)}) TO "
+                    f"{_literal(str(folder / file))} (FORMAT parquet, COMPRESSION zstd)")
         rows = con.execute(f"SELECT count(*) FROM src.main.{_quote(table)}").fetchone()[0]
-        written.append({"table": table, "file": file, "columns": cols, "rows": rows,
-                        "bytes": (folder / file).stat().st_size})
+        written.append({"table": table, "file": file, "columns": cols, "rows": min(rows, max_rows),
+                        "total_rows": rows, "cut": rows > max_rows, "bytes": (folder / file).stat().st_size})
     return written
+
+
+OLIST_KAGGLE = "https://www.kaggle.com/datasets/olistbr/brazilian-ecommerce"
+
+
+def cut_note(tables: list[dict], example: bool) -> str | None:
+    """Plain text saying which tables were cut to MAX_TABLE_ROWS rows and how to get all of them."""
+    cut = [t for t in tables if t.get("cut")]
+    if not cut:
+        return None
+    names = ", ".join(f"{t['table']} ({t['rows']:,} of {t['total_rows']:,} rows)" for t in cut)
+    text = (f"To keep the download small, each table holds at most {MAX_TABLE_ROWS:,} rows. These were cut: {names}. "
+            "Results that read them may differ from the app's. ")
+    if example:
+        return text + ('For every row, download "Brazilian E-Commerce Public Dataset by Olist" from Kaggle '
+                       f"({OLIST_KAGGLE}) and load each table from its CSV in place of its Parquet file "
+                       "(olist_<table>_dataset.csv; product_category_name_translation.csv for that one).")
+    return text + "For every row, load the file you uploaded in place of its Parquet file."
 
 
 # ---------------------------------------------------------------------------
@@ -490,7 +515,7 @@ def _python_imports(code: str, stats_file: Path | None) -> list[str]:
 
 
 def build_notebook(fs: list[Finding], source_name: str, tables: list[dict], stats_file: Path | None,
-                   exported: str) -> nbformat.NotebookNode:
+                   exported: str, example: bool = True) -> nbformat.NotebookNode:
     nb = nbformat.v4.new_notebook()
     nb.metadata["kernelspec"] = {"name": "python3", "display_name": "Python 3", "language": "python"}
     nb.metadata["language_info"] = {"name": "python"}
@@ -504,6 +529,9 @@ def build_notebook(fs: list[Finding], source_name: str, tables: list[dict], stat
              "**Questions**\n\n" + questions]
     if notes:
         intro.append("**Not every question has an answer**\n\n" + "\n".join(notes))
+    cut = cut_note(tables, example)
+    if cut:
+        intro.append("**Some tables were cut**\n\n" + _md_text(cut))
     intro.append("Every step re-runs from the data in `data/`: run all cells from the top "
                  "(Kernel → Restart & Run All). Each number the app checked is marked *checked* below.")
     cells.append(_md("\n\n".join(intro)))
@@ -520,7 +548,8 @@ def build_notebook(fs: list[Finding], source_name: str, tables: list[dict], stat
         "The tables the queries read, copied from the source into `data/` as Parquet (only the columns the "
         "queries use), and registered in an in-memory DuckDB under their original names, so each query below "
         "runs exactly as it did in Plainsight.\n\n" + "\n".join(
-            f"- `{t['table']}`: {t['rows']:,} rows, {len(t['columns'])} columns" for t in tables)
+            f"- `{t['table']}`: {t['rows']:,} rows" + (f" of {t['total_rows']:,}" if t.get("cut") else "")
+            + f", {len(t['columns'])} columns" for t in tables)
         if tables else "None of these questions read a table, so there is no data to load.")))
     mapping = ",\n".join(f"    {json.dumps(t['table'])}: {json.dumps(t['file'])}" for t in tables)
     cells.append(_code(
@@ -607,14 +636,19 @@ Notes
 {data_note}{status_note}"""
 
 
-def notebook_zip(store, run_id: str, get_source) -> bytes | None:
-    """The thread ending at run_id as a zip, or None if there's no such run.
+def write_notebook_zip(store, run_id: str, get_source, dest: Path) -> bool:
+    """Write the thread ending at run_id to dest as a zip. False if there's no such run.
 
-    get_source(source_id) returns a sources.Source or None (expired upload: raises SourceGone).
+    get_source(source_id) returns a sources.Source or None (expired upload: raises SourceGone). Everything
+    goes through files in the state folder, never one big buffer in memory.
     """
+    import tempfile
+
+    from store import state_dir
+
     run = store.get_run(run_id)
     if run is None:
-        return None
+        return False
     src = get_source(run["source_id"])
     if src is None:
         raise SourceGone(run["source_id"])
@@ -625,8 +659,7 @@ def notebook_zip(store, run_id: str, get_source) -> bytes | None:
     has_stats = stats_file.exists() and bool(code.strip())
     exported = time.strftime("%d %b %Y", time.gmtime())
 
-    import tempfile
-    with tempfile.TemporaryDirectory(prefix="plainsight-export-") as tmp:
+    with tempfile.TemporaryDirectory(prefix="export-", dir=state_dir()) as tmp:
         folder = Path(tmp) / "data"
         con = _attach(src.path)
         try:
@@ -634,29 +667,37 @@ def notebook_zip(store, run_id: str, get_source) -> bytes | None:
             tables = write_tables(con, needed, folder)
         finally:
             con.close()
-        nb = build_notebook(fs, src.name, tables, stats_file if has_stats else None, exported)
-        title = thread_title(fs)
-        total = sum(t["bytes"] for t in tables)
+        nb = build_notebook(fs, src.name, tables, stats_file if has_stats else None, exported, example=src.example)
         data_note = ("  - The data is the cleaned version of your upload: the views Plainsight queried, with the "
                      "fixes you approved.\n" if not src.example else
                      "  - The data is the public Olist e-commerce dataset, published on Kaggle under the terms shown "
-                     "there:\n    https://www.kaggle.com/datasets/olistbr/brazilian-ecommerce\n")
-        if total > MAX_ZIP_BYTES:
-            data_note += f"  - The data files are large ({total / 1e6:.0f} MB) because the queries read big tables.\n"
+                     f"there:\n    {OLIST_KAGGLE}\n")
+        cut = cut_note(tables, src.example)
+        if cut:
+            data_note += "  - " + textwrap.fill(cut, 100, subsequent_indent="    ") + "\n"
         status = [f"  - Question {i}: {f.outcome}\n" for i, f in enumerate(fs, 1) if f.outcome]
         readme = README.format(
-            title=title, source=src.name, exported=exported, data_note=data_note, status_note="".join(status),
+            title=thread_title(fs), source=src.name, exported=exported, data_note=data_note,
+            status_note="".join(status),
             stats_line="\n  stats.py         the statistics helpers the Python steps call" if has_stats else "",
             extra=" scipy statsmodels" if code.strip() else "")
-        buffer = io.BytesIO()
-        with zipfile.ZipFile(buffer, "w", zipfile.ZIP_DEFLATED) as z:
+        with zipfile.ZipFile(dest, "w", zipfile.ZIP_DEFLATED) as z:
             z.writestr("analysis.ipynb", nbformat.writes(nb))
             z.writestr("README.txt", readme)
             for t in tables:
                 z.write(folder / t["file"], f"data/{t['file']}", compress_type=zipfile.ZIP_STORED)
             if has_stats:
                 z.write(stats_file, "stats.py")
-        return buffer.getvalue()
+    return True
+
+
+def notebook_zip(store, run_id: str, get_source) -> bytes | None:
+    """The zip as bytes, or None if there's no such run (for tests and scripts; the site streams a file)."""
+    import tempfile
+
+    with tempfile.TemporaryDirectory() as tmp:
+        dest = Path(tmp) / "notebook.zip"
+        return dest.read_bytes() if write_notebook_zip(store, run_id, get_source, dest) else None
 
 
 # ---------------------------------------------------------------------------

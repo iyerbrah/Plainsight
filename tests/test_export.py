@@ -288,6 +288,7 @@ def test_python_steps_get_the_stats_helpers(tmp_path, monkeypatch):
     (root / "stats.py").write_text("def doubled(df, col):\n    return {'total': float(df[col].sum() * 2)}\n\n\n"
                                    "def _private():\n    pass\n")
     monkeypatch.setattr(export, "ROOT", root)
+    monkeypatch.setattr(export, "MAX_TABLE_ROWS", 10**6)  # every order, for the exact total
     store = Store(tmp_path / "s.db")
     q = query_event("q1", "SELECT order_status, count(*) AS n FROM orders GROUP BY 1", "orders by status")
     py = {"type": "python", "id": "p1", "title": "doubled", "purpose": "double it", "inputs": ["q1"],
@@ -313,6 +314,7 @@ def test_capped_results_stay_capped(tmp_path, monkeypatch):
     import agent
 
     assert export.MAX_ROWS == engine.MAX_ROWS
+    monkeypatch.setattr(export, "MAX_TABLE_ROWS", 10**6)  # every order, so the first 1,000 match the app's
     store = Store(tmp_path / "s.db")
     sql = "SELECT order_id FROM orders ORDER BY order_id"
     q = query_event("q1", sql, "every order")
@@ -324,3 +326,38 @@ def test_capped_results_stay_capped(tmp_path, monkeypatch):
     scope = run_cells(tmp_path / "nb", monkeypatch)
     assert len(scope["q1"]) == 1000 and scope["q1"]["order_id"].iloc[0] == q["rows"][0][0]
     assert scope["q2"]["n"][0] == 99441
+
+
+def test_exports_have_their_own_hourly_limit_and_leave_no_files(client, monkeypatch):
+    from store import state_dir
+    from web import export_routes
+
+    monkeypatch.setattr(export_routes, "EXPORTS_PER_HOUR", 2)
+    build_thread(main.store)
+    assert client.get("/r/r_old/notebook").status_code == 200
+    assert client.get("/r/r_old/report.pdf").status_code == 200
+    third = client.get("/r/r_old/notebook")
+    assert third.status_code == 429 and "exports an hour" in third.json()["error"]
+    assert client.get("/r/nope/notebook").status_code == 404  # unknown runs don't use up the limit
+    assert main.limiter.left("testclient") == 10  # asks are counted apart
+    assert list(state_dir().glob("notebook-*.zip")) == [] and list(state_dir().glob("export-*")) == []
+
+
+def test_big_tables_are_cut_with_a_note(client, tmp_path, monkeypatch):
+    monkeypatch.setattr(export, "MAX_TABLE_ROWS", 5000)
+    build_thread(main.store)
+    names = unzip(client.get("/r/r_old/notebook").content, tmp_path / "nb")
+    assert "data/orders.parquet" in names
+    rows = duckdb.sql(f"SELECT count(*) FROM read_parquet('{tmp_path / 'nb/data/orders.parquet'}')").fetchall()[0][0]
+    assert rows == 5000
+    readme = (tmp_path / "nb" / "README.txt").read_text()
+    first = nbformat.read(tmp_path / "nb" / "analysis.ipynb", as_version=4).cells[0].source
+    for text in (" ".join(readme.split()), first):
+        assert "orders (5,000 of 99,441 rows)" in text and "may differ from the app's" in text
+        assert "Brazilian E-Commerce Public Dataset by Olist" in text
+
+
+def test_uploads_say_to_load_the_uploaded_file_when_cut():
+    note = export.cut_note([{"table": "sales", "rows": 50_000, "total_rows": 80_000, "cut": True}], example=False)
+    assert "sales (50,000 of 80,000 rows)" in note and "load the file you uploaded" in note
+    assert export.cut_note([{"table": "sales", "rows": 10, "total_rows": 10, "cut": False}], example=False) is None
