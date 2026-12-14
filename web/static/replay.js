@@ -81,7 +81,6 @@
       if (best < 0) { p.appendChild(document.createTextNode(rest)); break; }
       p.appendChild(document.createTextNode(rest.slice(0, best)));
       var mk = el("mark", "checked", hit);
-      mk.title = "Checked against its query";
       var tick = el("span", "tick", "\u2713");
       tick.setAttribute("aria-hidden", "true");
       mk.appendChild(tick);

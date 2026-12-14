@@ -137,7 +137,7 @@ function proseHtml(text, claims, categories) {
     const cls = checked.has(key) && !bound ? "checked" : null;
     if (!cls) continue;
     html += escapeHtml(raw.slice(last, m.index));
-    html += `<mark class="checked" title="Checked against its query">${escapeHtml(m[0])}`
+    html += `<mark class="checked">${escapeHtml(m[0])}`
       + `<span class="tick" aria-hidden="true">✓</span><span class="sr-only"> (checked)</span></mark>`;
     last = m.index + m[0].length;
   }
