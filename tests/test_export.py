@@ -237,13 +237,7 @@ def test_odd_table_and_column_names_are_quoted(tmp_path, monkeypatch):
     assert [f.name for f in files] == ["my_odd_table.parquet"]
     assert [c[0] for c in duckdb.sql(f"DESCRIBE SELECT * FROM read_parquet('{files[0]}')").fetchall()] == [
         "unit price", "Région"]
-    # Run the code cells in order, as the notebook would, from the notebook's folder.
-    nb = nbformat.read(tmp_path / "nb" / "analysis.ipynb", as_version=4)
-    monkeypatch.chdir(tmp_path / "nb")
-    scope: dict = {}
-    for cell in nb.cells:
-        if cell.cell_type == "code":
-            exec(cell.source, scope)  # noqa: S102 (the notebook we just built)
+    scope = run_cells(tmp_path / "nb", monkeypatch)
     assert scope["q1"].to_dict("records") == [{"Région": "Nord", "revenue": 5.5}, {"Région": "Sud", "revenue": 2.5}]
 
 
@@ -255,3 +249,31 @@ def test_tables_used():
                               available) == {"orders": ["order_id", "status"], "Items": ["order_id", "price"]}
     assert export.tables_used(["WITH orders AS (SELECT * FROM items) SELECT * FROM orders"], available) == {
         "Items": ["order_id", "price", "qty"]}
+
+
+def run_cells(nb_folder, monkeypatch) -> dict:
+    """Run a notebook's code cells in order, in this process, from the notebook's folder."""
+    nb = nbformat.read(nb_folder / "analysis.ipynb", as_version=4)
+    monkeypatch.chdir(nb_folder)
+    scope: dict = {}
+    for cell in nb.cells:
+        if cell.cell_type == "code":
+            exec(cell.source, scope)  # noqa: S102 (the notebook we just built)
+    return scope
+
+
+def test_upload_exports_its_cleaned_tables(tmp_state, tmp_path, monkeypatch):
+    import sources
+
+    store = Store()
+    src = sources.ingest(store, [("My Sales.csv", b'order id,Amount\n1,"R$ 1.234,50"\n2,N/A\n3,10\n')])
+    src = sources.apply_fixes(store, src, [i["id"] for i in src.issues if i.get("fix") or i.get("action")])
+    sql = "SELECT sum(amount) AS total FROM my_sales"
+    save(store, "u1", "Total sales?", [query_event("q1", sql, "total sales", path=src.path),
+                                       {"type": "answer", "summary": "1,244.50 in total.", "claims": []}],
+         source_id=src.id)
+    unzip(export.notebook_zip(store, "u1", lambda i: sources.get(store, i)), tmp_path / "nb")
+    assert sorted(p.name for p in (tmp_path / "nb" / "data").iterdir()) == ["my_sales.parquet"]
+    assert "cleaned version of your upload" in (tmp_path / "nb" / "README.txt").read_text()
+    scope = run_cells(tmp_path / "nb", monkeypatch)
+    assert float(scope["q1"]["total"][0]) == 1244.5  # the cleaned number, not the raw text
