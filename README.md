@@ -16,7 +16,7 @@ measured on 197 test questions, three times each, and the misses are published n
 [Scorecard](https://plainsight.ramiyer.tech/scorecard) · [Evaluation log](docs/EVAL_LOG.md) · Built by
 [Ram Iyer](https://github.com/iyerbrah)
 
-![Asking a question: the agent's steps, the checked answer and its queries](docs/demo.gif)
+![The workbench: the data on the left, a first look at the data as charted findings, receipts on the right](docs/home.jpg)
 
 | An answer, with its checked numbers | The Scorecard | On a phone |
 |---|---|---|
