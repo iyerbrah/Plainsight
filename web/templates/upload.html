@@ -1,0 +1,35 @@
+{% extends "base.html" %}
+{% block title %}Upload your data · Plainsight{% endblock %}
+{% block description %}Upload CSV, Parquet, SQLite or DuckDB files and ask a data analyst agent about them.{% endblock %}
+{% block body_class %}inner{% endblock %}
+
+{% block hero %}
+<div class="page-hero">
+  <h1>Bring your own data.</h1>
+  <p class="lede">Upload one file or several: CSVs that belong together become tables you can join. Plainsight
+    checks them for messy values, proposes fixes for you to approve, drafts notes on what the data means, and then
+    answers questions about it.</p>
+</div>
+{% endblock %}
+
+{% block content %}
+<div class="page">
+  <section>
+    <form id="upload" class="dropzone" enctype="multipart/form-data">
+      <label for="files" class="drop-label">
+        <strong>Choose files</strong> or drop them here
+        <span class="muted small">CSV, TSV, Parquet, SQLite or DuckDB · up to {{ max_files }} files, {{ max_mb }} MB in total</span>
+      </label>
+      <input id="files" name="files" type="file" multiple
+             accept=".csv,.tsv,.txt,.parquet,.sqlite,.sqlite3,.db,.duckdb">
+      <ul id="file-list" class="file-list"></ul>
+      <button class="button" id="upload-button" type="submit" disabled>Upload and check</button>
+      <p id="upload-status" class="caption" aria-live="polite"></p>
+    </form>
+    <p class="meta">Uploads are public-demo data: they're kept for 24 hours and then deleted, and the agent can only
+      read them. Don't upload anything private. Questions about uploads aren't shown on the <a href="/ops">ops page</a>.</p>
+  </section>
+</div>
+{% endblock %}
+
+{% block scripts %}<script src="/static/upload.js?v={{ asset_version }}"></script>{% endblock %}

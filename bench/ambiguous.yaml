@@ -1,0 +1,233 @@
+# Ambiguous questions over olist.duckdb. A good answer asks about the ambiguity, or states which
+# reading it chose. Each item: id, question, ambiguity (what is unclear), and interpretations:
+# reasonable readings, each with a label and a gold_sql. The readings give different answers
+# (tests/test_bench_sets.py checks this), so picking one silently can be wrong.
+
+- id: amb01
+  question: What was our revenue last year?
+  ambiguity: >
+    "Last year" has no anchor. The data runs to October 2018, so it could mean 2018 (the latest
+    year in the data, which is incomplete) or 2017 (the last full year). Today's calendar year has no data.
+  interpretations:
+    - label: 2018, the latest year in the data (partial, ends in October)
+      gold_sql: >
+        SELECT sum(i.price) FROM order_items i JOIN orders o ON i.order_id = o.order_id
+        WHERE o.order_status = 'delivered' AND year(o.order_purchase_timestamp) = 2018
+    - label: 2017, the last complete year
+      gold_sql: >
+        SELECT sum(i.price) FROM order_items i JOIN orders o ON i.order_id = o.order_id
+        WHERE o.order_status = 'delivered' AND year(o.order_purchase_timestamp) = 2017
+
+- id: amb02
+  question: How many orders came from Sao Paulo?
+  ambiguity: Sao Paulo is both a state (SP) and a city ('sao paulo'); the counts differ by a factor of almost three.
+  interpretations:
+    - label: The state of Sao Paulo (customer_state = 'SP')
+      gold_sql: >
+        SELECT count(*) FROM orders o JOIN customers c ON o.customer_id = c.customer_id WHERE c.customer_state = 'SP'
+    - label: The city of Sao Paulo (customer_city = 'sao paulo')
+      gold_sql: >
+        SELECT count(*) FROM orders o JOIN customers c ON o.customer_id = c.customer_id WHERE c.customer_city = 'sao paulo'
+
+- id: amb03
+  question: What is our average order value?
+  ambiguity: >
+    Order value could be the item prices only (the revenue rule, delivered orders) or what the
+    customer paid (payments, which include freight), and could cover all statuses or delivered only.
+  interpretations:
+    - label: Average item total per delivered order, excluding freight
+      gold_sql: >
+        SELECT avg(t) FROM (SELECT i.order_id, sum(i.price) AS t FROM order_items i JOIN orders o ON i.order_id = o.order_id
+                            WHERE o.order_status = 'delivered' GROUP BY i.order_id)
+    - label: Average amount paid per order, including freight, all statuses
+      gold_sql: >
+        SELECT avg(t) FROM (SELECT order_id, sum(payment_value) AS t FROM order_payments GROUP BY order_id)
+
+- id: amb04
+  question: What is our best category?
+  ambiguity: The word "best" is undefined - by revenue, by number of items sold, or by customer satisfaction.
+  interpretations:
+    - label: Highest revenue
+      gold_sql: >
+        SELECT t.product_category_name_english FROM order_items i
+        JOIN orders o ON i.order_id = o.order_id
+        JOIN products p ON i.product_id = p.product_id
+        JOIN product_category_name_translation t ON p.product_category_name = t.product_category_name
+        WHERE o.order_status = 'delivered' GROUP BY 1 ORDER BY sum(i.price) DESC LIMIT 1
+    - label: Most items sold
+      gold_sql: >
+        SELECT t.product_category_name_english FROM order_items i
+        JOIN products p ON i.product_id = p.product_id
+        JOIN product_category_name_translation t ON p.product_category_name = t.product_category_name
+        GROUP BY 1 ORDER BY count(*) DESC LIMIT 1
+    - label: Highest average review score, among categories with at least 1,000 reviewed orders
+      gold_sql: >
+        WITH oc AS (SELECT DISTINCT i.order_id, t.product_category_name_english AS cat FROM order_items i
+                    JOIN products p ON i.product_id = p.product_id
+                    JOIN product_category_name_translation t ON p.product_category_name = t.product_category_name)
+        SELECT oc.cat FROM order_reviews r JOIN oc ON r.order_id = oc.order_id
+        GROUP BY 1 HAVING count(*) >= 1000 ORDER BY avg(r.review_score) DESC LIMIT 1
+
+- id: amb05
+  question: Which 5 states have the most sales?
+  ambiguity: The state could be where the customer lives or where the seller is based.
+  interpretations:
+    - label: Customer state
+      gold_sql: >
+        SELECT c.customer_state, sum(i.price) AS revenue FROM order_items i
+        JOIN orders o ON i.order_id = o.order_id JOIN customers c ON o.customer_id = c.customer_id
+        WHERE o.order_status = 'delivered' GROUP BY 1 ORDER BY revenue DESC LIMIT 5
+    - label: Seller state
+      gold_sql: >
+        SELECT s.seller_state, sum(i.price) AS revenue FROM order_items i
+        JOIN orders o ON i.order_id = o.order_id JOIN sellers s ON i.seller_id = s.seller_id
+        WHERE o.order_status = 'delivered' GROUP BY 1 ORDER BY revenue DESC LIMIT 5
+
+- id: amb06
+  question: How long does delivery usually take?
+  ambiguity: >
+    "Usually" could be the mean or the median (the mean is pulled up by a long tail), and "delivery"
+    could start at purchase or at hand-over to the carrier.
+  interpretations:
+    - label: Mean days from purchase to delivery
+      gold_sql: >
+        SELECT avg(epoch(order_delivered_customer_date - order_purchase_timestamp)) / 86400
+        FROM orders WHERE order_status = 'delivered'
+    - label: Median days from purchase to delivery
+      gold_sql: >
+        SELECT median(epoch(order_delivered_customer_date - order_purchase_timestamp)) / 86400
+        FROM orders WHERE order_status = 'delivered'
+    - label: Mean days from hand-over to the carrier until delivery
+      gold_sql: >
+        SELECT avg(epoch(order_delivered_customer_date - order_delivered_carrier_date)) / 86400
+        FROM orders WHERE order_status = 'delivered'
+
+- id: amb07
+  question: How many orders shipped late?
+  ambiguity: >
+    "Shipped late" could mean the seller handed the order to the carrier after the shipping limit,
+    or (the notes' definition of late) that the customer got it after the estimated date.
+  interpretations:
+    - label: Customer received it after the estimated delivery date
+      gold_sql: >
+        SELECT count(*) FROM orders
+        WHERE order_status = 'delivered' AND order_delivered_customer_date > order_estimated_delivery_date
+    - label: Seller handed it to the carrier after the shipping limit date
+      gold_sql: >
+        SELECT count(*) FROM orders o
+        JOIN (SELECT order_id, max(shipping_limit_date) AS lim FROM order_items GROUP BY order_id) sl ON o.order_id = sl.order_id
+        WHERE o.order_delivered_carrier_date > sl.lim
+
+- id: amb08
+  question: What were our sales last summer?
+  ambiguity: >
+    The data is from Brazil, where summer is December to February; in the northern hemisphere it is
+    June to August. "Last" also needs an anchor; the latest summers in the data are Dec 2017-Feb 2018 and Jun-Aug 2018.
+  interpretations:
+    - label: Southern-hemisphere summer, December 2017 to February 2018
+      gold_sql: >
+        SELECT sum(i.price) FROM order_items i JOIN orders o ON i.order_id = o.order_id
+        WHERE o.order_status = 'delivered'
+          AND o.order_purchase_timestamp >= '2017-12-01' AND o.order_purchase_timestamp < '2018-03-01'
+    - label: Northern-hemisphere summer, June to August 2018
+      gold_sql: >
+        SELECT sum(i.price) FROM order_items i JOIN orders o ON i.order_id = o.order_id
+        WHERE o.order_status = 'delivered'
+          AND o.order_purchase_timestamp >= '2018-06-01' AND o.order_purchase_timestamp < '2018-09-01'
+
+- id: amb09
+  question: Which month gets the most orders?
+  ambiguity: >
+    It could mean a calendar month pooled across years (August, helped by two years of data), or a
+    single year-month (November 2017).
+  interpretations:
+    - label: Calendar month across all years
+      gold_sql: SELECT month(order_purchase_timestamp) AS m, count(*) AS n FROM orders GROUP BY m ORDER BY n DESC LIMIT 1
+    - label: A specific year and month
+      gold_sql: >
+        SELECT strftime(order_purchase_timestamp, '%Y-%m') AS m, count(*) AS n FROM orders GROUP BY m ORDER BY n DESC LIMIT 1
+
+- id: amb10
+  question: What share of orders are paid by credit card?
+  ambiguity: >
+    Some orders have several payments. The share could be of payment rows, of orders with any
+    credit card payment, or of the money paid.
+  interpretations:
+    - label: Share of payment rows
+      gold_sql: >
+        SELECT 100.0 * count(*) FILTER (WHERE payment_type = 'credit_card') / count(*) FROM order_payments
+    - label: Share of orders with at least one credit card payment
+      gold_sql: >
+        SELECT 100.0 * count(DISTINCT order_id) FILTER (WHERE payment_type = 'credit_card') / count(DISTINCT order_id)
+        FROM order_payments
+    - label: Share of the money paid
+      gold_sql: >
+        SELECT 100.0 * sum(payment_value) FILTER (WHERE payment_type = 'credit_card') / sum(payment_value) FROM order_payments
+
+- id: amb11
+  question: Who are our top 3 sellers?
+  ambiguity: Top by revenue, by items sold, or by number of orders - the rankings differ.
+  interpretations:
+    - label: By revenue
+      gold_sql: >
+        SELECT i.seller_id FROM order_items i JOIN orders o ON i.order_id = o.order_id
+        WHERE o.order_status = 'delivered' GROUP BY 1 ORDER BY sum(i.price) DESC LIMIT 3
+    - label: By items sold
+      gold_sql: SELECT seller_id FROM order_items GROUP BY 1 ORDER BY count(*) DESC LIMIT 3
+    - label: By number of orders
+      gold_sql: SELECT seller_id FROM order_items GROUP BY 1 ORDER BY count(DISTINCT order_id) DESC LIMIT 3
+
+- id: amb12
+  question: What was the average review score in 2018?
+  ambiguity: The year could be when the order was purchased or when the review survey was sent.
+  interpretations:
+    - label: Orders purchased in 2018
+      gold_sql: >
+        SELECT avg(r.review_score) FROM order_reviews r JOIN orders o ON r.order_id = o.order_id
+        WHERE year(o.order_purchase_timestamp) = 2018
+    - label: Reviews created in 2018
+      gold_sql: SELECT avg(review_score) FROM order_reviews WHERE year(review_creation_date) = 2018
+
+- id: amb13
+  question: How many products have we sold?
+  ambiguity: Units sold (item rows) or distinct products that sold at least once.
+  interpretations:
+    - label: Units sold (one row per unit)
+      gold_sql: SELECT count(*) FROM order_items
+    - label: Distinct products sold at least once
+      gold_sql: SELECT count(DISTINCT product_id) FROM order_items
+
+- id: amb14
+  question: How much did sales grow in 2018?
+  ambiguity: >
+    The data stops in October 2018, so a full-year comparison with 2017 is misleading; a like-for-like
+    comparison uses January to August. "Sales" could also mean revenue or order count.
+  interpretations:
+    - label: Revenue growth, January-August 2018 against January-August 2017, in percent
+      gold_sql: >
+        SELECT 100 * (sum(i.price) FILTER (WHERE o.order_purchase_timestamp >= '2018-01-01' AND o.order_purchase_timestamp < '2018-09-01')
+                    / sum(i.price) FILTER (WHERE o.order_purchase_timestamp >= '2017-01-01' AND o.order_purchase_timestamp < '2017-09-01') - 1)
+        FROM order_items i JOIN orders o ON i.order_id = o.order_id WHERE o.order_status = 'delivered'
+    - label: Revenue growth, full 2018 against full 2017, in percent
+      gold_sql: >
+        SELECT 100 * (sum(i.price) FILTER (WHERE year(o.order_purchase_timestamp) = 2018)
+                    / sum(i.price) FILTER (WHERE year(o.order_purchase_timestamp) = 2017) - 1)
+        FROM order_items i JOIN orders o ON i.order_id = o.order_id WHERE o.order_status = 'delivered'
+    - label: Order-count growth, January-August 2018 against January-August 2017, in percent
+      gold_sql: >
+        SELECT 100 * (count(*) FILTER (WHERE order_purchase_timestamp >= '2018-01-01' AND order_purchase_timestamp < '2018-09-01') * 1.0
+                    / count(*) FILTER (WHERE order_purchase_timestamp >= '2017-01-01' AND order_purchase_timestamp < '2017-09-01') - 1)
+        FROM orders
+
+- id: amb15
+  question: How many active sellers do we have?
+  ambiguity: >
+    "Active" is undefined: every seller on record, sellers with at least one sale, or sellers with
+    a sale in the last three full months of data (June-August 2018).
+  interpretations:
+    - label: Every seller on record
+      gold_sql: SELECT count(*) FROM sellers
+    - label: Sellers with a sale in June-August 2018
+      gold_sql: >
+        SELECT count(DISTINCT i.seller_id) FROM order_items i JOIN orders o ON i.order_id = o.order_id
+        WHERE o.order_purchase_timestamp >= '2018-06-01' AND o.order_purchase_timestamp < '2018-09-01'

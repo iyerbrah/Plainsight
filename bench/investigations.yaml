@@ -1,0 +1,945 @@
+# Investigations: multi-step "why" and "what changed" tasks over olist.duckdb.
+#
+# Each item: id, question, findings (2-4). An answer passes when it states every essential finding.
+# A finding marked `essential: false` is a detail the question doesn't ask for: it is reported apart
+# (details_stated) and doesn't decide the pass. The marks were made blind on 14 Dec 2026, from the
+# questions and schema.md only, by a reviewer that never saw a model's answer (see docs/EVAL_LOG.md).
+# Each finding: id, describe, kind, gold_sql, expect, tolerance (numbers only, relative), and optionally
+# also: other readings of the question that count too, each with its own gold_sql and expect.
+#
+# What gold_sql returns, by kind (the first column of the first row is the value):
+#   number    -> a number; matches expect within tolerance * |expect|
+#   entity    -> a text value; equals expect exactly
+#   direction -> a signed number, the later or second value minus the earlier or first one;
+#                its sign gives expect: up (> 0) or down (< 0)
+#
+# Rules from schema.md apply: revenue = SUM(order_items.price) on delivered orders; late =
+# delivered after the estimated date; customers = COUNT(DISTINCT customer_unique_id).
+# Every expect below was checked against olist.duckdb (tests/test_bench_sets.py re-checks it).
+
+- id: inv01
+  question: Why did the number of orders jump in November 2017?
+  findings:
+    - id: inv01.oct
+      essential: false  # Question presupposes the jump; asks why, not how big.
+      describe: Delivered orders purchased in October 2017
+      kind: number
+      gold_sql: >
+        SELECT count(*) FROM orders
+        WHERE order_status = 'delivered' AND strftime(order_purchase_timestamp, '%Y-%m') = '2017-10'
+      expect: 4478
+      tolerance: 0.01
+      also:  # the question says "orders", and the notes have no rule that this means delivered ones
+        - describe: All orders purchased in 2017-10, any status
+          gold_sql: SELECT count(*) FROM orders WHERE strftime(order_purchase_timestamp, '%Y-%m') = '2017-10'
+          expect: 4631
+    - id: inv01.nov
+      essential: false  # Question presupposes the jump; asks why, not how big.
+      describe: Delivered orders purchased in November 2017
+      kind: number
+      gold_sql: >
+        SELECT count(*) FROM orders
+        WHERE order_status = 'delivered' AND strftime(order_purchase_timestamp, '%Y-%m') = '2017-11'
+      expect: 7289
+      tolerance: 0.01
+      also:  # the question says "orders", and the notes have no rule that this means delivered ones
+        - describe: All orders purchased in 2017-11, any status
+          gold_sql: SELECT count(*) FROM orders WHERE strftime(order_purchase_timestamp, '%Y-%m') = '2017-11'
+          expect: 7544
+    - id: inv01.peak_day
+      describe: The busiest purchase day of November 2017 was 24 November (Black Friday)
+      kind: entity
+      gold_sql: >
+        SELECT cast(cast(order_purchase_timestamp AS date) AS varchar) AS d FROM orders
+        WHERE strftime(order_purchase_timestamp, '%Y-%m') = '2017-11'
+        GROUP BY d ORDER BY count(*) DESC LIMIT 1
+      expect: '2017-11-24'
+    - id: inv01.peak_count
+      essential: false  # Sizes the Black Friday spike; naming the day already explains the jump.
+      describe: Orders (all statuses) purchased on 24 November 2017
+      kind: number
+      gold_sql: >
+        SELECT count(*) FROM orders WHERE cast(order_purchase_timestamp AS date) = DATE '2017-11-24'
+      expect: 1176
+      tolerance: 0.01
+
+- id: inv02
+  question: Late deliveries spiked in February and March 2018. What happened, and which part of the delivery got slower?
+  findings:
+    - id: inv02.feb
+      essential: false  # Spike is presupposed; the question asks which delivery leg slowed.
+      describe: Late-delivery rate of delivered orders purchased in February 2018, in percent
+      kind: number
+      gold_sql: >
+        SELECT 100.0 * count(*) FILTER (WHERE order_delivered_customer_date > order_estimated_delivery_date) / count(*)
+        FROM orders WHERE order_status = 'delivered' AND strftime(order_purchase_timestamp, '%Y-%m') = '2018-02'
+      expect: 16.0
+      tolerance: 0.01
+    - id: inv02.mar
+      essential: false  # Spike is presupposed; the question asks which delivery leg slowed.
+      describe: Late-delivery rate of delivered orders purchased in March 2018, in percent
+      kind: number
+      gold_sql: >
+        SELECT 100.0 * count(*) FILTER (WHERE order_delivered_customer_date > order_estimated_delivery_date) / count(*)
+        FROM orders WHERE order_status = 'delivered' AND strftime(order_purchase_timestamp, '%Y-%m') = '2018-03'
+      expect: 21.4
+      tolerance: 0.01
+    - id: inv02.carrier_leg
+      describe: The carrier leg (handed to carrier until delivered) got longer, from about 8.4 days for October 2017 orders to about 13.0 days for March 2018 orders
+      kind: direction
+      gold_sql: >
+        SELECT avg(epoch(order_delivered_customer_date - order_delivered_carrier_date)) FILTER (WHERE strftime(order_purchase_timestamp, '%Y-%m') = '2018-03')
+             - avg(epoch(order_delivered_customer_date - order_delivered_carrier_date)) FILTER (WHERE strftime(order_purchase_timestamp, '%Y-%m') = '2017-10')
+        FROM orders WHERE order_status = 'delivered'
+      expect: up
+    - id: inv02.seller_leg
+      describe: The seller leg (purchase until handed to carrier) did not get longer; it fell slightly, from about 3.45 to 3.33 days
+      kind: direction
+      gold_sql: >
+        SELECT avg(epoch(order_delivered_carrier_date - order_purchase_timestamp)) FILTER (WHERE strftime(order_purchase_timestamp, '%Y-%m') = '2018-03')
+             - avg(epoch(order_delivered_carrier_date - order_purchase_timestamp)) FILTER (WHERE strftime(order_purchase_timestamp, '%Y-%m') = '2017-10')
+        FROM orders WHERE order_status = 'delivered'
+      expect: down
+
+- id: inv03
+  question: Does arriving late hurt review scores, and by how much?
+  findings:
+    - id: inv03.late_score
+      describe: Average review score of late delivered orders
+      kind: number
+      gold_sql: >
+        SELECT avg(r.review_score) FROM order_reviews r JOIN orders o ON r.order_id = o.order_id
+        WHERE o.order_status = 'delivered' AND o.order_delivered_customer_date > o.order_estimated_delivery_date
+      expect: 2.57
+      tolerance: 0.01
+    - id: inv03.ontime_score
+      describe: Average review score of delivered orders that arrived on time
+      kind: number
+      gold_sql: >
+        SELECT avg(r.review_score) FROM order_reviews r JOIN orders o ON r.order_id = o.order_id
+        WHERE o.order_status = 'delivered' AND o.order_delivered_customer_date <= o.order_estimated_delivery_date
+      expect: 4.29
+      tolerance: 0.01
+    - id: inv03.late_one_star
+      essential: false  # Supporting colour; the average gap already answers how much.
+      describe: Share of reviews of late orders that give 1 star, in percent (about 46%, against about 7% on time)
+      kind: number
+      gold_sql: >
+        SELECT 100.0 * count(*) FILTER (WHERE r.review_score = 1) / count(*)
+        FROM order_reviews r JOIN orders o ON r.order_id = o.order_id
+        WHERE o.order_status = 'delivered' AND o.order_delivered_customer_date > o.order_estimated_delivery_date
+      expect: 46.2
+      tolerance: 0.01
+
+- id: inv04
+  question: Orders seem to collapse in September and October 2018. Is the business shrinking?
+  findings:
+    - id: inv04.sep
+      essential: false  # Collapse is presupposed by the question.
+      describe: Orders purchased in September 2018
+      kind: number
+      gold_sql: SELECT count(*) FROM orders WHERE strftime(order_purchase_timestamp, '%Y-%m') = '2018-09'
+      expect: 16
+      tolerance: 0
+    - id: inv04.oct
+      essential: false  # Collapse is presupposed by the question.
+      describe: Orders purchased in October 2018
+      kind: number
+      gold_sql: SELECT count(*) FROM orders WHERE strftime(order_purchase_timestamp, '%Y-%m') = '2018-10'
+      expect: 4
+      tolerance: 0
+    - id: inv04.last_date
+      describe: The data ends on 17 October 2018, the last purchase date
+      kind: entity
+      gold_sql: SELECT cast(cast(max(order_purchase_timestamp) AS date) AS varchar) FROM orders
+      expect: '2018-10-17'
+    - id: inv04.aug
+      essential: false  # Supporting evidence; truncation date alone answers the question.
+      describe: August 2018, the last full month, still had thousands of orders
+      kind: number
+      gold_sql: SELECT count(*) FROM orders WHERE strftime(order_purchase_timestamp, '%Y-%m') = '2018-08'
+      expect: 6512
+      tolerance: 0.01
+
+- id: inv05
+  question: Deliveries got faster in mid-2018, yet the late rate went up in August 2018. Why?
+  findings:
+    - id: inv05.late_aug
+      essential: false  # Rise in late rate is presupposed by the question.
+      describe: Late rate of delivered orders purchased in August 2018, in percent (against about 1.4% in June 2018)
+      kind: number
+      gold_sql: >
+        SELECT 100.0 * count(*) FILTER (WHERE order_delivered_customer_date > order_estimated_delivery_date) / count(*)
+        FROM orders WHERE order_status = 'delivered' AND strftime(order_purchase_timestamp, '%Y-%m') = '2018-08'
+      expect: 10.4
+      tolerance: 0.01
+    - id: inv05.delivery_down
+      essential: false  # Faster deliveries are presupposed by the question.
+      describe: Average delivery time fell from June 2018 (about 9.2 days) to August 2018 (about 7.7 days)
+      kind: direction
+      gold_sql: >
+        SELECT avg(epoch(order_delivered_customer_date - order_purchase_timestamp)) FILTER (WHERE strftime(order_purchase_timestamp, '%Y-%m') = '2018-08')
+             - avg(epoch(order_delivered_customer_date - order_purchase_timestamp)) FILTER (WHERE strftime(order_purchase_timestamp, '%Y-%m') = '2018-06')
+        FROM orders WHERE order_status = 'delivered'
+      expect: down
+    - id: inv05.estimate_aug
+      describe: The promised delivery window shrank, to about 15.2 days on average for August 2018 orders (from about 27.8 in June)
+      kind: number
+      gold_sql: >
+        SELECT avg(epoch(order_estimated_delivery_date - order_purchase_timestamp)) / 86400
+        FROM orders WHERE order_status = 'delivered' AND strftime(order_purchase_timestamp, '%Y-%m') = '2018-08'
+      expect: 15.19
+      tolerance: 0.01
+
+- id: inv06
+  question: Customers in Amazonas (AM) wait far longer for deliveries than customers in Sao Paulo, yet their late rate is lower. How can that be?
+  findings:
+    - id: inv06.am_late
+      essential: false  # Lower late rate is presupposed by the question.
+      describe: Late rate of delivered orders to AM, in percent (SP is about 5.9%)
+      kind: number
+      gold_sql: >
+        SELECT 100.0 * count(*) FILTER (WHERE o.order_delivered_customer_date > o.order_estimated_delivery_date) / count(*)
+        FROM orders o JOIN customers c ON o.customer_id = c.customer_id
+        WHERE o.order_status = 'delivered' AND c.customer_state = 'AM'
+      expect: 4.14
+      tolerance: 0.01
+    - id: inv06.am_delivery
+      essential: false  # Longer wait is presupposed by the question.
+      describe: Average delivery time to AM, in days (SP is about 8.8)
+      kind: number
+      gold_sql: >
+        SELECT avg(epoch(o.order_delivered_customer_date - o.order_purchase_timestamp)) / 86400
+        FROM orders o JOIN customers c ON o.customer_id = c.customer_id
+        WHERE o.order_status = 'delivered' AND c.customer_state = 'AM'
+      expect: 26.43
+      tolerance: 0.01
+    - id: inv06.am_estimate
+      describe: Average promised delivery window for AM, in days; far longer than SP's 19.1, so the padding absorbs the slow delivery
+      kind: number
+      gold_sql: >
+        SELECT avg(epoch(o.order_estimated_delivery_date - o.order_purchase_timestamp)) / 86400
+        FROM orders o JOIN customers c ON o.customer_id = c.customer_id
+        WHERE o.order_status = 'delivered' AND c.customer_state = 'AM'
+      expect: 45.28
+      tolerance: 0.01
+
+- id: inv07
+  question: Which customer state has the worst late-delivery rate, and is it because deliveries there are slow?
+  findings:
+    - id: inv07.state
+      describe: The state with the highest late rate among delivered orders
+      kind: entity
+      gold_sql: >
+        SELECT c.customer_state FROM orders o JOIN customers c ON o.customer_id = c.customer_id
+        WHERE o.order_status = 'delivered'
+        GROUP BY 1
+        ORDER BY count(*) FILTER (WHERE o.order_delivered_customer_date > o.order_estimated_delivery_date) * 1.0 / count(*) DESC
+        LIMIT 1
+      expect: AL
+    - id: inv07.rate
+      essential: false  # Value behind the entity; naming AL answers 'which state'.
+      describe: AL's late rate, in percent
+      kind: number
+      gold_sql: >
+        SELECT 100.0 * count(*) FILTER (WHERE o.order_delivered_customer_date > o.order_estimated_delivery_date) / count(*)
+        FROM orders o JOIN customers c ON o.customer_id = c.customer_id
+        WHERE o.order_status = 'delivered' AND c.customer_state = 'AL'
+      expect: 23.93
+      tolerance: 0.01
+    - id: inv07.delivery
+      describe: AL's average delivery time in days, about 24.5, against a promised window of about 32.6
+      kind: number
+      gold_sql: >
+        SELECT avg(epoch(o.order_delivered_customer_date - o.order_purchase_timestamp)) / 86400
+        FROM orders o JOIN customers c ON o.customer_id = c.customer_id
+        WHERE o.order_status = 'delivered' AND c.customer_state = 'AL'
+      expect: 24.54
+      tolerance: 0.01
+
+- id: inv08
+  question: In March 2018, which of the big states (SP, RJ, MG) was hit hardest by late deliveries?
+  findings:
+    - id: inv08.state
+      describe: RJ had the highest late rate of the three in March 2018
+      kind: entity
+      gold_sql: >
+        SELECT c.customer_state FROM orders o JOIN customers c ON o.customer_id = c.customer_id
+        WHERE o.order_status = 'delivered' AND strftime(o.order_purchase_timestamp, '%Y-%m') = '2018-03'
+          AND c.customer_state IN ('SP', 'RJ', 'MG')
+        GROUP BY 1
+        ORDER BY count(*) FILTER (WHERE o.order_delivered_customer_date > o.order_estimated_delivery_date) * 1.0 / count(*) DESC
+        LIMIT 1
+      expect: RJ
+    - id: inv08.rj
+      essential: false  # Supporting value; naming RJ answers which was hit hardest.
+      describe: RJ's late rate in March 2018, in percent
+      kind: number
+      gold_sql: >
+        SELECT 100.0 * count(*) FILTER (WHERE o.order_delivered_customer_date > o.order_estimated_delivery_date) / count(*)
+        FROM orders o JOIN customers c ON o.customer_id = c.customer_id
+        WHERE o.order_status = 'delivered' AND strftime(o.order_purchase_timestamp, '%Y-%m') = '2018-03' AND c.customer_state = 'RJ'
+      expect: 36.9
+      tolerance: 0.01
+    - id: inv08.sp
+      essential: false  # Supporting comparison value; question asks only which state.
+      describe: SP's late rate in March 2018, in percent
+      kind: number
+      gold_sql: >
+        SELECT 100.0 * count(*) FILTER (WHERE o.order_delivered_customer_date > o.order_estimated_delivery_date) / count(*)
+        FROM orders o JOIN customers c ON o.customer_id = c.customer_id
+        WHERE o.order_status = 'delivered' AND strftime(o.order_purchase_timestamp, '%Y-%m') = '2018-03' AND c.customer_state = 'SP'
+      expect: 11.7
+      tolerance: 0.01
+
+- id: inv09
+  question: Average review scores dropped in March 2018. Was it lateness, or did customers turn harsher overall?
+  findings:
+    - id: inv09.mar_avg
+      essential: false  # The drop is presupposed by the question.
+      describe: Average review score for orders purchased in March 2018 (against about 4.04 in January 2018)
+      kind: number
+      gold_sql: >
+        SELECT avg(r.review_score) FROM order_reviews r JOIN orders o ON r.order_id = o.order_id
+        WHERE strftime(o.order_purchase_timestamp, '%Y-%m') = '2018-03'
+      expect: 3.75
+      tolerance: 0.01
+    - id: inv09.ontime
+      describe: On-time delivered orders from March 2018 still averaged about 4.22, close to normal
+      kind: number
+      gold_sql: >
+        SELECT avg(r.review_score) FROM order_reviews r JOIN orders o ON r.order_id = o.order_id
+        WHERE o.order_status = 'delivered' AND strftime(o.order_purchase_timestamp, '%Y-%m') = '2018-03'
+          AND o.order_delivered_customer_date <= o.order_estimated_delivery_date
+      expect: 4.22
+      tolerance: 0.01
+    - id: inv09.late
+      describe: Late delivered orders from March 2018 averaged about 2.28
+      kind: number
+      gold_sql: >
+        SELECT avg(r.review_score) FROM order_reviews r JOIN orders o ON r.order_id = o.order_id
+        WHERE o.order_status = 'delivered' AND strftime(o.order_purchase_timestamp, '%Y-%m') = '2018-03'
+          AND o.order_delivered_customer_date > o.order_estimated_delivery_date
+      expect: 2.28
+      tolerance: 0.01
+
+- id: inv10
+  question: Do orders that involve more than one seller get worse reviews?
+  findings:
+    - id: inv10.one
+      describe: Average review score of orders with items from exactly one seller
+      kind: number
+      gold_sql: >
+        SELECT avg(r.review_score) FROM order_reviews r
+        JOIN (SELECT order_id FROM order_items GROUP BY order_id HAVING count(DISTINCT seller_id) = 1) s ON r.order_id = s.order_id
+      expect: 4.12
+      tolerance: 0.01
+    - id: inv10.two
+      describe: Average review score of orders with items from exactly two sellers
+      kind: number
+      gold_sql: >
+        SELECT avg(r.review_score) FROM order_reviews r
+        JOIN (SELECT order_id FROM order_items GROUP BY order_id HAVING count(DISTINCT seller_id) = 2) s ON r.order_id = s.order_id
+      expect: 2.88
+      tolerance: 0.01
+    - id: inv10.how_many
+      essential: false  # Group size is context, not part of whether reviews are worse.
+      describe: Orders with items from more than one seller
+      kind: number
+      gold_sql: >
+        SELECT count(*) FROM (SELECT order_id FROM order_items GROUP BY order_id HAVING count(DISTINCT seller_id) > 1)
+      expect: 1278
+      tolerance: 0.01
+
+- id: inv11
+  question: Are bigger orders (more items) reviewed worse than single-item orders?
+  findings:
+    - id: inv11.one
+      describe: Average review score of orders with exactly one item
+      kind: number
+      gold_sql: >
+        SELECT avg(r.review_score) FROM order_reviews r
+        JOIN (SELECT order_id FROM order_items GROUP BY order_id HAVING count(*) = 1) s ON r.order_id = s.order_id
+      expect: 4.16
+      tolerance: 0.01
+    - id: inv11.two
+      describe: Average review score of orders with exactly two items
+      kind: number
+      gold_sql: >
+        SELECT avg(r.review_score) FROM order_reviews r
+        JOIN (SELECT order_id FROM order_items GROUP BY order_id HAVING count(*) = 2) s ON r.order_id = s.order_id
+      expect: 3.65
+      tolerance: 0.01
+
+- id: inv12
+  question: Why is the overall average review score lower than the average for delivered orders?
+  findings:
+    - id: inv12.delivered
+      essential: false  # Presupposed baseline; the question asks why overall is lower.
+      describe: Average review score of delivered orders
+      kind: number
+      gold_sql: >
+        SELECT avg(r.review_score) FROM order_reviews r JOIN orders o ON r.order_id = o.order_id
+        WHERE o.order_status = 'delivered'
+      expect: 4.16
+      tolerance: 0.01
+    - id: inv12.canceled
+      describe: Average review score of canceled orders
+      kind: number
+      gold_sql: >
+        SELECT avg(r.review_score) FROM order_reviews r JOIN orders o ON r.order_id = o.order_id
+        WHERE o.order_status = 'canceled'
+      expect: 1.81
+      tolerance: 0.01
+    - id: inv12.shipped
+      describe: Average review score of orders still shipped (not yet delivered)
+      kind: number
+      gold_sql: >
+        SELECT avg(r.review_score) FROM order_reviews r JOIN orders o ON r.order_id = o.order_id
+        WHERE o.order_status = 'shipped'
+      expect: 2.01
+      tolerance: 0.01
+
+- id: inv13
+  question: When an order arrives late, is it the seller's fault or the carrier's? Check orders where the seller missed the shipping limit.
+  findings:
+    - id: inv13.seller_late_rate
+      describe: Late rate, in percent, of delivered orders the seller handed to the carrier after the latest shipping limit date
+      kind: number
+      gold_sql: >
+        WITH sl AS (SELECT order_id, max(shipping_limit_date) AS lim FROM order_items GROUP BY order_id)
+        SELECT 100.0 * count(*) FILTER (WHERE o.order_delivered_customer_date > o.order_estimated_delivery_date) / count(*)
+        FROM orders o JOIN sl ON o.order_id = sl.order_id
+        WHERE o.order_status = 'delivered' AND o.order_delivered_carrier_date > sl.lim
+      expect: 24.4
+      tolerance: 0.01
+    - id: inv13.seller_ontime_rate
+      describe: Late rate, in percent, of delivered orders the seller handed over on time
+      kind: number
+      gold_sql: >
+        WITH sl AS (SELECT order_id, max(shipping_limit_date) AS lim FROM order_items GROUP BY order_id)
+        SELECT 100.0 * count(*) FILTER (WHERE o.order_delivered_customer_date > o.order_estimated_delivery_date) / count(*)
+        FROM orders o JOIN sl ON o.order_id = sl.order_id
+        WHERE o.order_status = 'delivered' AND o.order_delivered_carrier_date <= sl.lim
+      expect: 6.5
+      tolerance: 0.01
+    - id: inv13.seller_late_count
+      essential: false  # Group size is context; the rates answer the question.
+      describe: Delivered orders handed to the carrier after the shipping limit
+      kind: number
+      gold_sql: >
+        WITH sl AS (SELECT order_id, max(shipping_limit_date) AS lim FROM order_items GROUP BY order_id)
+        SELECT count(*) FROM orders o JOIN sl ON o.order_id = sl.order_id
+        WHERE o.order_status = 'delivered' AND o.order_delivered_carrier_date > sl.lim
+      expect: 8712
+      tolerance: 0.01
+
+- id: inv14
+  question: Revenue for January to August 2018 is far above the same months of 2017. Which categories drove the growth?
+  findings:
+    - id: inv14.top
+      describe: The category with the largest revenue increase, Jan-Aug 2018 against Jan-Aug 2017
+      kind: entity
+      gold_sql: >
+        SELECT t.product_category_name_english FROM order_items i
+        JOIN orders o ON i.order_id = o.order_id
+        JOIN products p ON i.product_id = p.product_id
+        JOIN product_category_name_translation t ON p.product_category_name = t.product_category_name
+        WHERE o.order_status = 'delivered'
+        GROUP BY 1
+        ORDER BY coalesce(sum(i.price) FILTER (WHERE o.order_purchase_timestamp >= '2018-01-01' AND o.order_purchase_timestamp < '2018-09-01'), 0)
+               - coalesce(sum(i.price) FILTER (WHERE o.order_purchase_timestamp >= '2017-01-01' AND o.order_purchase_timestamp < '2017-09-01'), 0) DESC
+        LIMIT 1
+      expect: health_beauty
+    - id: inv14.top_increase
+      essential: false  # Sizes the top category's gain; naming it answers the question.
+      describe: health_beauty's revenue increase, in reais
+      kind: number
+      gold_sql: >
+        SELECT sum(i.price) FILTER (WHERE o.order_purchase_timestamp >= '2018-01-01' AND o.order_purchase_timestamp < '2018-09-01')
+             - sum(i.price) FILTER (WHERE o.order_purchase_timestamp >= '2017-01-01' AND o.order_purchase_timestamp < '2017-09-01')
+        FROM order_items i
+        JOIN orders o ON i.order_id = o.order_id
+        JOIN products p ON i.product_id = p.product_id
+        JOIN product_category_name_translation t ON p.product_category_name = t.product_category_name
+        WHERE o.order_status = 'delivered' AND t.product_category_name_english = 'health_beauty'
+      expect: 512203
+      tolerance: 0.01
+    - id: inv14.second
+      describe: The category with the second-largest increase
+      kind: entity
+      gold_sql: >
+        SELECT t.product_category_name_english FROM order_items i
+        JOIN orders o ON i.order_id = o.order_id
+        JOIN products p ON i.product_id = p.product_id
+        JOIN product_category_name_translation t ON p.product_category_name = t.product_category_name
+        WHERE o.order_status = 'delivered'
+        GROUP BY 1
+        ORDER BY coalesce(sum(i.price) FILTER (WHERE o.order_purchase_timestamp >= '2018-01-01' AND o.order_purchase_timestamp < '2018-09-01'), 0)
+               - coalesce(sum(i.price) FILTER (WHERE o.order_purchase_timestamp >= '2017-01-01' AND o.order_purchase_timestamp < '2017-09-01'), 0) DESC
+        LIMIT 1 OFFSET 1
+      expect: watches_gifts
+
+- id: inv15
+  question: How much did order volume grow from 2017 to 2018, comparing like with like?
+  findings:
+    - id: inv15.y17
+      describe: Orders purchased January to August 2017
+      kind: number
+      gold_sql: >
+        SELECT count(*) FROM orders WHERE order_purchase_timestamp >= '2017-01-01' AND order_purchase_timestamp < '2017-09-01'
+      expect: 22968
+      tolerance: 0.01
+    - id: inv15.y18
+      describe: Orders purchased January to August 2018
+      kind: number
+      gold_sql: >
+        SELECT count(*) FROM orders WHERE order_purchase_timestamp >= '2018-01-01' AND order_purchase_timestamp < '2018-09-01'
+      expect: 53991
+      tolerance: 0.01
+    - id: inv15.full_year_trap
+      essential: false  # Justifies the window; using Jan-Aug numbers already compares like with like.
+      describe: 2018 has no data after mid-October, so comparing full years understates it; last full month is August 2018
+      kind: entity
+      gold_sql: >
+        SELECT m FROM (SELECT strftime(order_purchase_timestamp, '%Y-%m') AS m, count(*) AS n FROM orders GROUP BY m)
+        WHERE n > 1000 ORDER BY m DESC LIMIT 1
+      expect: '2018-08'
+
+- id: inv16
+  question: What happened to revenue between November and December 2017?
+  findings:
+    - id: inv16.nov
+      describe: Revenue from orders purchased in November 2017, the highest month in the data
+      kind: number
+      gold_sql: >
+        SELECT sum(i.price) FROM order_items i JOIN orders o ON i.order_id = o.order_id
+        WHERE o.order_status = 'delivered' AND strftime(o.order_purchase_timestamp, '%Y-%m') = '2017-11'
+      expect: 987765
+      tolerance: 0.01
+    - id: inv16.dec
+      describe: Revenue from orders purchased in December 2017
+      kind: number
+      gold_sql: >
+        SELECT sum(i.price) FROM order_items i JOIN orders o ON i.order_id = o.order_id
+        WHERE o.order_status = 'delivered' AND strftime(o.order_purchase_timestamp, '%Y-%m') = '2017-12'
+      expect: 726033
+      tolerance: 0.01
+    - id: inv16.best_month
+      essential: false  # Extra context that November was the peak month.
+      describe: November 2017 is the single highest revenue month
+      kind: entity
+      gold_sql: >
+        SELECT strftime(o.order_purchase_timestamp, '%Y-%m') AS m FROM order_items i JOIN orders o ON i.order_id = o.order_id
+        WHERE o.order_status = 'delivered' GROUP BY m ORDER BY sum(i.price) DESC LIMIT 1
+      expect: '2017-11'
+
+- id: inv17
+  question: Where does freight eat the biggest share of what customers spend, and where the smallest?
+  findings:
+    - id: inv17.highest
+      describe: Customer state with the highest freight as a share of item price (delivered orders)
+      kind: entity
+      gold_sql: >
+        SELECT c.customer_state FROM order_items i
+        JOIN orders o ON i.order_id = o.order_id JOIN customers c ON o.customer_id = c.customer_id
+        WHERE o.order_status = 'delivered' GROUP BY 1 ORDER BY sum(i.freight_value) / sum(i.price) DESC LIMIT 1
+      expect: RR
+    - id: inv17.highest_pct
+      essential: false  # Value behind the entity; question asks where.
+      describe: RR's freight as a percent of item price
+      kind: number
+      gold_sql: >
+        SELECT 100 * sum(i.freight_value) / sum(i.price) FROM order_items i
+        JOIN orders o ON i.order_id = o.order_id JOIN customers c ON o.customer_id = c.customer_id
+        WHERE o.order_status = 'delivered' AND c.customer_state = 'RR'
+      expect: 28.1
+      tolerance: 0.01
+    - id: inv17.lowest
+      describe: Customer state with the lowest freight share
+      kind: entity
+      gold_sql: >
+        SELECT c.customer_state FROM order_items i
+        JOIN orders o ON i.order_id = o.order_id JOIN customers c ON o.customer_id = c.customer_id
+        WHERE o.order_status = 'delivered' GROUP BY 1 ORDER BY sum(i.freight_value) / sum(i.price) LIMIT 1
+      expect: SP
+    - id: inv17.lowest_pct
+      essential: false  # Value behind the entity; question asks where.
+      describe: SP's freight as a percent of item price
+      kind: number
+      gold_sql: >
+        SELECT 100 * sum(i.freight_value) / sum(i.price) FROM order_items i
+        JOIN orders o ON i.order_id = o.order_id JOIN customers c ON o.customer_id = c.customer_id
+        WHERE o.order_status = 'delivered' AND c.customer_state = 'SP'
+      expect: 13.9
+      tolerance: 0.01
+
+- id: inv18
+  question: Why is delivery so much faster for Sao Paulo customers? Look at where the sellers are.
+  findings:
+    - id: inv18.sp_share
+      describe: Share of revenue sold by sellers based in SP, in percent
+      kind: number
+      gold_sql: >
+        SELECT 100 * sum(i.price) FILTER (WHERE s.seller_state = 'SP') / sum(i.price)
+        FROM order_items i JOIN orders o ON i.order_id = o.order_id JOIN sellers s ON i.seller_id = s.seller_id
+        WHERE o.order_status = 'delivered'
+      expect: 64.4
+      tolerance: 0.01
+    - id: inv18.sp_sellers
+      essential: false  # Seller count is supporting; revenue share already shows concentration.
+      describe: Sellers based in SP that sold on delivered orders
+      kind: number
+      gold_sql: >
+        SELECT count(DISTINCT i.seller_id) FROM order_items i
+        JOIN orders o ON i.order_id = o.order_id JOIN sellers s ON i.seller_id = s.seller_id
+        WHERE o.order_status = 'delivered' AND s.seller_state = 'SP'
+      expect: 1769
+      tolerance: 0.01
+    - id: inv18.sp_delivery
+      essential: false  # Faster SP delivery is presupposed by the question.
+      describe: Average delivery time to SP customers in days (the lowest of all states)
+      kind: number
+      gold_sql: >
+        SELECT avg(epoch(o.order_delivered_customer_date - o.order_purchase_timestamp)) / 86400
+        FROM orders o JOIN customers c ON o.customer_id = c.customer_id
+        WHERE o.order_status = 'delivered' AND c.customer_state = 'SP'
+      expect: 8.76
+      tolerance: 0.01
+
+- id: inv19
+  question: How concentrated is revenue among sellers?
+  findings:
+    - id: inv19.sellers
+      describe: Sellers with revenue (on delivered orders)
+      kind: number
+      gold_sql: >
+        SELECT count(DISTINCT i.seller_id) FROM order_items i JOIN orders o ON i.order_id = o.order_id
+        WHERE o.order_status = 'delivered'
+      expect: 2970
+      tolerance: 0.01
+    - id: inv19.top100
+      describe: Share of revenue from the top 100 sellers, in percent
+      kind: number
+      gold_sql: >
+        WITH r AS (SELECT i.seller_id, sum(i.price) AS rev FROM order_items i JOIN orders o ON i.order_id = o.order_id
+                   WHERE o.order_status = 'delivered' GROUP BY 1)
+        SELECT 100 * sum(rev) FILTER (WHERE rk <= 100) / sum(rev)
+        FROM (SELECT rev, row_number() OVER (ORDER BY rev DESC) AS rk FROM r)
+      expect: 45.52
+      tolerance: 0.01
+
+- id: inv20
+  question: Is growth coming from loyal repeat customers?
+  findings:
+    - id: inv20.customers
+      essential: false  # Denominator; the repeat share carries the answer.
+      describe: Distinct customers (customer_unique_id)
+      kind: number
+      gold_sql: SELECT count(DISTINCT customer_unique_id) FROM customers
+      expect: 96096
+      tolerance: 0.01
+    - id: inv20.repeaters
+      essential: false  # Equivalent detail to the repeat share, which carries the answer.
+      describe: Customers with more than one order
+      kind: number
+      gold_sql: >
+        SELECT count(*) FROM (SELECT c.customer_unique_id FROM orders o JOIN customers c ON o.customer_id = c.customer_id
+                              GROUP BY 1 HAVING count(*) > 1)
+      expect: 2997
+      tolerance: 0.01
+    - id: inv20.pct
+      describe: Share of customers with more than one order, in percent; growth is almost all new customers
+      kind: number
+      gold_sql: >
+        SELECT 100.0 * count(*) FILTER (WHERE n > 1) / count(*)
+        FROM (SELECT c.customer_unique_id, count(*) AS n FROM orders o JOIN customers c ON o.customer_id = c.customer_id GROUP BY 1)
+      expect: 3.12
+      tolerance: 0.01
+
+- id: inv21
+  question: Why do some credit card payments use many installments? Is it tied to order size?
+  findings:
+    - id: inv21.one
+      essential: false  # Illustrates the relationship; the correlation direction answers it.
+      describe: Average credit card payment with 0 or 1 installments
+      kind: number
+      gold_sql: >
+        SELECT avg(payment_value) FROM order_payments WHERE payment_type = 'credit_card' AND payment_installments <= 1
+      expect: 95.87
+      tolerance: 0.01
+    - id: inv21.six_ten
+      essential: false  # Illustrates the relationship; the correlation direction answers it.
+      describe: Average credit card payment with 6 to 10 installments
+      kind: number
+      gold_sql: >
+        SELECT avg(payment_value) FROM order_payments
+        WHERE payment_type = 'credit_card' AND payment_installments BETWEEN 6 AND 10
+      expect: 303.04
+      tolerance: 0.01
+    - id: inv21.corr
+      describe: Payment value rises with the number of installments (positive correlation)
+      kind: direction
+      gold_sql: >
+        SELECT corr(payment_installments, payment_value) FROM order_payments WHERE payment_type = 'credit_card'
+      expect: up
+
+- id: inv22
+  question: Did the payment mix change between 2017 and 2018?
+  findings:
+    - id: inv22.debit_up
+      describe: Debit card share of payment rows rose, from about 0.9% in 2017 to about 2.0% in 2018
+      kind: direction
+      gold_sql: >
+        SELECT avg((p.payment_type = 'debit_card')::int) FILTER (WHERE year(o.order_purchase_timestamp) = 2018)
+             - avg((p.payment_type = 'debit_card')::int) FILTER (WHERE year(o.order_purchase_timestamp) = 2017)
+        FROM order_payments p JOIN orders o ON p.order_id = o.order_id
+      expect: up
+    - id: inv22.boleto_down
+      describe: Boleto share of payment rows fell, from about 20.0% to about 18.2%
+      kind: direction
+      gold_sql: >
+        SELECT avg((p.payment_type = 'boleto')::int) FILTER (WHERE year(o.order_purchase_timestamp) = 2018)
+             - avg((p.payment_type = 'boleto')::int) FILTER (WHERE year(o.order_purchase_timestamp) = 2017)
+        FROM order_payments p JOIN orders o ON p.order_id = o.order_id
+      expect: down
+    - id: inv22.credit_2018
+      essential: false  # Level of the stable dominant method, not a change.
+      describe: Credit card share of payment rows in 2018, in percent
+      kind: number
+      gold_sql: >
+        SELECT 100.0 * count(*) FILTER (WHERE p.payment_type = 'credit_card') / count(*)
+        FROM order_payments p JOIN orders o ON p.order_id = o.order_id WHERE year(o.order_purchase_timestamp) = 2018
+      expect: 74.9
+      tolerance: 0.01
+
+- id: inv23
+  question: bed_bath_table sells the most items, so why isn't it the top category by revenue?
+  findings:
+    - id: inv23.top_rev
+      describe: The top category by revenue
+      kind: entity
+      gold_sql: >
+        SELECT t.product_category_name_english FROM order_items i
+        JOIN orders o ON i.order_id = o.order_id
+        JOIN products p ON i.product_id = p.product_id
+        JOIN product_category_name_translation t ON p.product_category_name = t.product_category_name
+        WHERE o.order_status = 'delivered' GROUP BY 1 ORDER BY sum(i.price) DESC LIMIT 1
+      expect: health_beauty
+    - id: inv23.bbt_price
+      describe: Average item price in bed_bath_table (delivered orders)
+      kind: number
+      gold_sql: >
+        SELECT avg(i.price) FROM order_items i
+        JOIN orders o ON i.order_id = o.order_id
+        JOIN products p ON i.product_id = p.product_id
+        JOIN product_category_name_translation t ON p.product_category_name = t.product_category_name
+        WHERE o.order_status = 'delivered' AND t.product_category_name_english = 'bed_bath_table'
+      expect: 93.44
+      tolerance: 0.01
+    - id: inv23.hb_price
+      describe: Average item price in health_beauty (delivered orders)
+      kind: number
+      gold_sql: >
+        SELECT avg(i.price) FROM order_items i
+        JOIN orders o ON i.order_id = o.order_id
+        JOIN products p ON i.product_id = p.product_id
+        JOIN product_category_name_translation t ON p.product_category_name = t.product_category_name
+        WHERE o.order_status = 'delivered' AND t.product_category_name_english = 'health_beauty'
+      expect: 130.28
+      tolerance: 0.01
+
+- id: inv24
+  question: Why does 2016 look so small, and can 2016 be compared with 2017?
+  findings:
+    - id: inv24.total
+      essential: false  # Smallness is presupposed by the question.
+      describe: Orders purchased in 2016
+      kind: number
+      gold_sql: SELECT count(*) FROM orders WHERE year(order_purchase_timestamp) = 2016
+      expect: 329
+      tolerance: 0
+    - id: inv24.oct
+      describe: Almost all of 2016 is October 2016
+      kind: number
+      gold_sql: SELECT count(*) FROM orders WHERE strftime(order_purchase_timestamp, '%Y-%m') = '2016-10'
+      expect: 324
+      tolerance: 0
+    - id: inv24.nov
+      essential: false  # Gap is supporting colour for the partial-coverage explanation.
+      describe: November 2016 has no orders at all (a gap in the data)
+      kind: number
+      gold_sql: SELECT count(*) FROM orders WHERE strftime(order_purchase_timestamp, '%Y-%m') = '2016-11'
+      expect: 0
+      tolerance: 0
+
+- id: inv25
+  question: Some orders have no items. Which ones, and why?
+  findings:
+    - id: inv25.total
+      essential: false  # Existence is presupposed; question asks which and why.
+      describe: Orders with no rows in order_items
+      kind: number
+      gold_sql: SELECT count(*) FROM orders WHERE order_id NOT IN (SELECT order_id FROM order_items)
+      expect: 775
+      tolerance: 0
+    - id: inv25.status
+      describe: The most common status among them is unavailable
+      kind: entity
+      gold_sql: >
+        SELECT order_status FROM orders WHERE order_id NOT IN (SELECT order_id FROM order_items)
+        GROUP BY 1 ORDER BY count(*) DESC LIMIT 1
+      expect: unavailable
+    - id: inv25.unavailable
+      essential: false  # Count behind the status entity, which already answers which.
+      describe: Unavailable orders with no items
+      kind: number
+      gold_sql: >
+        SELECT count(*) FROM orders WHERE order_status = 'unavailable' AND order_id NOT IN (SELECT order_id FROM order_items)
+      expect: 603
+      tolerance: 0
+    - id: inv25.canceled
+      describe: Canceled orders with no items
+      kind: number
+      gold_sql: >
+        SELECT count(*) FROM orders WHERE order_status = 'canceled' AND order_id NOT IN (SELECT order_id FROM order_items)
+      expect: 164
+      tolerance: 0
+
+- id: inv26
+  question: Which weekday is busiest and which is quietest for orders, and how big is the gap?
+  findings:
+    - id: inv26.busiest
+      describe: The busiest weekday
+      kind: entity
+      gold_sql: SELECT dayname(order_purchase_timestamp) AS d FROM orders GROUP BY d ORDER BY count(*) DESC LIMIT 1
+      expect: Monday
+    - id: inv26.quietest
+      describe: The quietest weekday
+      kind: entity
+      gold_sql: SELECT dayname(order_purchase_timestamp) AS d FROM orders GROUP BY d ORDER BY count(*) LIMIT 1
+      expect: Saturday
+    - id: inv26.monday
+      describe: Orders on Mondays
+      kind: number
+      gold_sql: SELECT count(*) FROM orders WHERE dayname(order_purchase_timestamp) = 'Monday'
+      expect: 16196
+      tolerance: 0.01
+    - id: inv26.saturday
+      describe: Orders on Saturdays
+      kind: number
+      gold_sql: SELECT count(*) FROM orders WHERE dayname(order_purchase_timestamp) = 'Saturday'
+      expect: 10887
+      tolerance: 0.01
+
+- id: inv27
+  question: What drives freight cost? Is it weight, distance, or both?
+  findings:
+    - id: inv27.weight
+      describe: Correlation between product weight and freight value per item (about 0.61)
+      kind: number
+      gold_sql: >
+        SELECT corr(p.product_weight_g, i.freight_value) FROM order_items i JOIN products p ON i.product_id = p.product_id
+      expect: 0.61
+      tolerance: 0.02
+    - id: inv27.sp
+      describe: Average freight per item for SP customers (delivered orders)
+      kind: number
+      gold_sql: >
+        SELECT avg(i.freight_value) FROM order_items i
+        JOIN orders o ON i.order_id = o.order_id JOIN customers c ON o.customer_id = c.customer_id
+        WHERE o.order_status = 'delivered' AND c.customer_state = 'SP'
+      expect: 15.12
+      tolerance: 0.01
+    - id: inv27.rr
+      describe: Average freight per item for RR customers, almost three times SP's
+      kind: number
+      gold_sql: >
+        SELECT avg(i.freight_value) FROM order_items i
+        JOIN orders o ON i.order_id = o.order_id JOIN customers c ON o.customer_id = c.customer_id
+        WHERE o.order_status = 'delivered' AND c.customer_state = 'RR'
+      expect: 43.09
+      tolerance: 0.01
+
+- id: inv28
+  question: Who bothers to write a review comment - happy or unhappy customers?
+  findings:
+    - id: inv28.one_star
+      describe: Share of 1-star reviews with a written comment message, in percent
+      kind: number
+      gold_sql: >
+        SELECT 100.0 * count(review_comment_message) / count(*) FROM order_reviews WHERE review_score = 1
+      expect: 76.5
+      tolerance: 0.01
+    - id: inv28.five_star
+      describe: Share of 5-star reviews with a written comment message, in percent
+      kind: number
+      gold_sql: >
+        SELECT 100.0 * count(review_comment_message) / count(*) FROM order_reviews WHERE review_score = 5
+      expect: 35.9
+      tolerance: 0.01
+
+- id: inv29
+  question: Did the November 2017 surge bring in new customers or existing ones ordering more?
+  findings:
+    - id: inv29.new_oct
+      essential: false  # Prior-month baseline; not needed to say new vs existing.
+      describe: Customers whose first purchase was in October 2017
+      kind: number
+      gold_sql: >
+        SELECT count(*) FROM (SELECT c.customer_unique_id, min(o.order_purchase_timestamp) AS first
+                              FROM orders o JOIN customers c ON o.customer_id = c.customer_id GROUP BY 1)
+        WHERE strftime(first, '%Y-%m') = '2017-10'
+      expect: 4470
+      tolerance: 0.01
+    - id: inv29.new_nov
+      describe: Customers whose first purchase was in November 2017
+      kind: number
+      gold_sql: >
+        SELECT count(*) FROM (SELECT c.customer_unique_id, min(o.order_purchase_timestamp) AS first
+                              FROM orders o JOIN customers c ON o.customer_id = c.customer_id GROUP BY 1)
+        WHERE strftime(first, '%Y-%m') = '2017-11'
+      expect: 7304
+      tolerance: 0.01
+    - id: inv29.nov_orders
+      describe: All orders purchased in November 2017; nearly every one came from a first-time customer
+      kind: number
+      gold_sql: SELECT count(*) FROM orders WHERE strftime(order_purchase_timestamp, '%Y-%m') = '2017-11'
+      expect: 7544
+      tolerance: 0.01
+
+- id: inv30
+  question: In November 2017 revenue rose less than the number of items sold. Why?
+  findings:
+    - id: inv30.avg_price_nov
+      essential: false  # Level supporting the price fall; the direction carries the answer.
+      describe: Average item price on delivered orders in November 2017
+      kind: number
+      gold_sql: >
+        SELECT avg(i.price) FROM order_items i JOIN orders o ON i.order_id = o.order_id
+        WHERE o.order_status = 'delivered' AND strftime(o.order_purchase_timestamp, '%Y-%m') = '2017-11'
+      expect: 116.55
+      tolerance: 0.01
+    - id: inv30.price_down
+      describe: The average item price fell from October 2017 (about 124.33) to November 2017
+      kind: direction
+      gold_sql: >
+        SELECT avg(i.price) FILTER (WHERE strftime(o.order_purchase_timestamp, '%Y-%m') = '2017-11')
+             - avg(i.price) FILTER (WHERE strftime(o.order_purchase_timestamp, '%Y-%m') = '2017-10')
+        FROM order_items i JOIN orders o ON i.order_id = o.order_id WHERE o.order_status = 'delivered'
+      expect: down
+    - id: inv30.top_category_gain
+      essential: false  # Deeper colour on the mix shift; price fall already explains it.
+      describe: The category that added the most items from October to November 2017
+      kind: entity
+      gold_sql: >
+        SELECT t.product_category_name_english FROM order_items i
+        JOIN orders o ON i.order_id = o.order_id
+        JOIN products p ON i.product_id = p.product_id
+        JOIN product_category_name_translation t ON p.product_category_name = t.product_category_name
+        WHERE o.order_status = 'delivered'
+        GROUP BY 1
+        ORDER BY count(*) FILTER (WHERE strftime(o.order_purchase_timestamp, '%Y-%m') = '2017-11')
+               - count(*) FILTER (WHERE strftime(o.order_purchase_timestamp, '%Y-%m') = '2017-10') DESC
+        LIMIT 1
+      expect: bed_bath_table

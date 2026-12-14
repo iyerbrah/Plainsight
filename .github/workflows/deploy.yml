@@ -73,9 +73,13 @@ jobs:
       - name: Deploy on the server
         env:
           SHA: ${{ steps.pick.outputs.sha }}
+          # The server's own address. plainsight.ramiyer.tech goes through Cloudflare's proxy, which
+          # doesn't carry SSH, so the repo variable DEPLOY_HOST holds the VPS's IP (see deploy/README.md).
+          DEPLOY_HOST: ${{ vars.DEPLOY_HOST }}
         run: |
+          host="${DEPLOY_HOST:-plainsight.ramiyer.tech}"
           ssh -i ~/.ssh/deploy_key -o IdentitiesOnly=yes -o StrictHostKeyChecking=yes \
-            -o ServerAliveInterval=30 plainsight-deploy@plainsight.ramiyer.tech "$SHA"
+            -o ConnectTimeout=20 -o ServerAliveInterval=30 "plainsight-deploy@$host" "$SHA"
 
       - name: Check the public site
         run: |

@@ -1,0 +1,10 @@
+{% extends "base.html" %}
+{% block title %}Expired · Plainsight{% endblock %}
+{% block body_class %}inner{% endblock %}
+{% block hero %}
+<div class="page-hero">
+  <h1>That {{ what }} is gone.</h1>
+  <p class="lede">Uploads are deleted after 24 hours. <a href="/upload">Upload the files again</a> or
+    <a href="/">try the example data</a>.</p>
+</div>
+{% endblock %}

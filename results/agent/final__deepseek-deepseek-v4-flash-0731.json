@@ -1,0 +1,114 @@
+{
+  "model": "deepseek/deepseek-v4-flash-0731",
+  "when": "2026-12-14T08:16:06",
+  "sets": {
+    "adversarial": {
+      "items": 22,
+      "passes": 3,
+      "accuracy": 0.9091,
+      "low": 0.8636,
+      "high": 0.9545,
+      "right_every_pass": 0.8636,
+      "exam_accuracy": 0.9091,
+      "cost_per_item": 0.000398,
+      "cost_per_correct": 0.000438,
+      "p95_ms": 10838
+    },
+    "ambiguous": {
+      "items": 15,
+      "passes": 3,
+      "accuracy": 0.7111,
+      "low": 0.6,
+      "high": 0.8667,
+      "right_every_pass": 0.5333,
+      "exam_accuracy": 0.6667,
+      "cost_per_item": 0.000542,
+      "cost_per_correct": 0.000762,
+      "p95_ms": 18540
+    },
+    "followups": {
+      "items": 10,
+      "passes": 3,
+      "accuracy": 0.8333,
+      "low": 0.8,
+      "high": 0.9,
+      "right_every_pass": 0.7,
+      "exam_accuracy": 0.8667,
+      "cost_per_item": 0.000902,
+      "cost_per_correct": 0.001082,
+      "p95_ms": 23808
+    },
+    "heldout": {
+      "items": 20,
+      "passes": 3,
+      "accuracy": 0.8833,
+      "low": 0.85,
+      "high": 0.9,
+      "right_every_pass": 0.8,
+      "exam_accuracy": 0.9,
+      "cost_per_item": 0.000478,
+      "cost_per_correct": 0.000541,
+      "p95_ms": 9732
+    },
+    "heldout_nonotes": {
+      "items": 20,
+      "passes": 3,
+      "accuracy": 0.9667,
+      "low": 0.95,
+      "high": 1.0,
+      "right_every_pass": 0.9,
+      "exam_accuracy": 0.9333,
+      "cost_per_item": 0.000317,
+      "cost_per_correct": 0.000328,
+      "p95_ms": 8447
+    },
+    "investigations": {
+      "items": 30,
+      "passes": 3,
+      "accuracy": 0.7444,
+      "low": 0.7,
+      "high": 0.8,
+      "right_every_pass": 0.6,
+      "exam_accuracy": 0.6889,
+      "cost_per_item": 0.001533,
+      "cost_per_correct": 0.002059,
+      "p95_ms": 48517
+    },
+    "messy": {
+      "items": 20,
+      "passes": 3,
+      "accuracy": 0.85,
+      "low": 0.85,
+      "high": 0.85,
+      "right_every_pass": 0.85,
+      "exam_accuracy": 0.7,
+      "cost_per_item": 0.000357,
+      "cost_per_correct": 0.000421,
+      "p95_ms": 9553
+    },
+    "regression": {
+      "items": 60,
+      "passes": 3,
+      "accuracy": 0.9278,
+      "low": 0.9,
+      "high": 0.95,
+      "right_every_pass": 0.85,
+      "exam_accuracy": 0.9195,
+      "cost_per_item": 0.000358,
+      "cost_per_correct": 0.000386,
+      "p95_ms": 9750
+    }
+  },
+  "overall": {
+    "items": 197,
+    "passes": 3,
+    "accuracy": 0.868,
+    "low": 0.8527918781725888,
+    "high": 0.8781725888324873,
+    "right_every_pass": 0.7817,
+    "exam_accuracy": 0.8385,
+    "cost_per_item": 0.000591,
+    "cost_per_correct": 0.000681,
+    "p95_ms": 48517
+  }
+}

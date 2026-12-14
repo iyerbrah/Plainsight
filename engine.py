@@ -74,10 +74,9 @@ def make_client():
     return OpenAI(api_key=api_key())
 
 
-def connect():
-    con = duckdb.connect(DB_PATH, read_only=True)
-    con.execute("SET enable_external_access = false")  # no reading files or URLs from SQL
-    return con
+def connect(path=None):
+    """A read-only connection that can't read files or web addresses from SQL."""
+    return duckdb.connect(str(path or DB_PATH), read_only=True, config={"enable_external_access": False})
 
 
 def names_only_schema():
@@ -132,15 +131,18 @@ def check(sql):
         raise ValueError("Only a single SELECT query is allowed.")
 
 
-def run(sql):
-    con = connect()
+def run(sql, path=None, con=None):
+    """Run one checked query with the timeout and the row cap. Reuses `con` when given."""
+    own = con is None
+    con = con or connect(path)
     timer = threading.Timer(QUERY_TIMEOUT_S, con.interrupt)
     timer.start()
     try:
         return con.execute(f"SELECT * FROM ({sql}) LIMIT {MAX_ROWS}").df()
     finally:
         timer.cancel()
-        con.close()
+        if own:
+            con.close()
 
 
 def answer(question, setup="full", model=DEFAULT_MODEL, client=None):

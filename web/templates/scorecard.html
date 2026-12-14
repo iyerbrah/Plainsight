@@ -6,14 +6,96 @@
 {% block hero %}
 <div class="page-hero">
   <h1>How often is it right?</h1>
-  <p class="lede">{{ headline.questions if headline else 60 }} test questions, each with a checked reference query.
-    A generated answer counts as right only if it returns the same result. Each run adds one thing to what the
-    model is given.</p>
+  <p class="lede">Every question has a checked reference query, and an answer counts as right only if its result
+    matches. First the agent, over eight kinds of task; then the single-call baseline it replaced.</p>
 </div>
 {% endblock %}
 
 {% block content %}
 <div class="page">
+  <section id="agent">
+    <h2>The agent</h2>
+    {% if not agent or not agent.models %}
+    <p class="meta">No agent results yet. They come from <code>python evaluate_agent.py --set full --passes 3</code>,
+      and nothing here is filled in by hand.</p>
+    {% else %}
+    {% for name, sets in agent.models.items() %}
+    <p class="meta">Measured on <strong>{{ name }}</strong>{% if name == benchmarked_model %}, the pinned model{% endif %}.
+      {% if model != name and name == benchmarked_model %}<strong>This site answers with {{ model }} right now, which
+      is not the model measured here.</strong>{% endif %}
+      Right means the same result as the reference query; the range is over separate passes.</p>
+    {% set fin = agent.finals.get(name) %}
+    {% if fin %}{% set o = fin.overall %}
+    <dl class="tiles">
+      <div><dt>Right</dt><dd>{{ o.accuracy | pct }}</dd><dd class="sub">{{ o['items'] }} questions × {{ o.passes }} passes</dd></div>
+      <div><dt>Right in every pass</dt><dd>{{ o.right_every_pass | pct }}</dd><dd class="sub">of the items</dd></div>
+      <div><dt>Exam half only</dt><dd>{{ o.exam_accuracy | pct }}</dd><dd class="sub">never used for tuning</dd></div>
+      <div><dt>Cost per right answer</dt><dd>{{ o.cost_per_correct | usd }}</dd><dd class="sub">as OpenRouter billed it</dd></div>
+      <div><dt>p95 latency</dt><dd>{{ "%.0f" | format(o.p95_ms / 1000) }} s</dd><dd class="sub">slowest set</dd></div>
+    </dl>
+    {% endif %}
+    <div class="table-wrap">
+      <table class="ops">
+        <thead><tr><th>Task</th><th class="num">Items</th><th class="num">Right</th><th class="num">Range</th>
+          <th class="num">Right every pass</th><th class="num">Exam half</th>
+          <th class="num">Passes</th><th class="num">Cost per item</th><th class="num">p50</th><th class="num">p95</th></tr></thead>
+        <tbody>
+          {% for key in agent.order if key in sets %}{% set c = sets[key] %}{% set f = fin.sets.get(key, {}) if fin else {} %}
+          <tr><td>{{ c.label }}</td><td class="num">{{ c.n }}</td><td class="num">{{ c.mean | pct }}</td>
+            <td class="num">{{ c.low | pct }}–{{ c.high | pct }}</td>
+            <td class="num">{{ f.right_every_pass | pct if f.right_every_pass is not none else "–" }}</td>
+            <td class="num">{{ f.exam_accuracy | pct if f.exam_accuracy is not none else "–" }}</td>
+            <td class="num">{{ c.runs }}</td>
+            <td class="num">{{ c.cost_per_item | usd }}</td><td class="num">{{ "%.1f" | format(c.p50_ms / 1000) }} s</td>
+            <td class="num">{{ "%.1f" | format(c.p95_ms / 1000) }} s</td></tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+    {% if "messy" in sets and sets.messy.extra.detection_recall is defined %}
+    <p class="caption">Cleaning, scored in code on the messy files: {{ sets.messy.extra.detection_recall | pct }} of the
+      planted problems detected and {{ sets.messy.extra.fix_fidelity | pct }} of cleaned values equal to the clean data.
+      The planted problems and the detectors were written together, so treat this as a check, not a measure.</p>
+    {% endif %}
+    {% endfor %}
+    {% endif %}
+  </section>
+
+  {% if agent and agent.screening %}
+  <section id="screening">
+    <h2>Choosing the model</h2>
+    <p class="section-lede">Every candidate answered the same 60 practice questions. The bar was fixed before any run:
+      90% of regression, 80% of investigations, 2 in 3 ambiguous, every adversarial item, under 5% malformed tool calls.
+      The pick is the cheapest model that clears it and is within 5 points of the best. Every scoring change made after
+      the run is in <code>docs/EVAL_LOG.md</code>, applied to all models alike.</p>
+    <div class="table-wrap">
+      <table class="ops">
+        <thead><tr><th>Model</th><th class="num">Regression</th><th class="num">Why</th><th class="num">Ambiguous</th>
+          <th class="num">Adversarial</th><th class="num">All 60</th><th class="num">Malformed</th>
+          <th class="num">Cost per item</th><th>Cleared</th></tr></thead>
+        <tbody>
+          {% for r in agent.screening %}{% set b = r.summary.by_set %}
+          <tr><td>{{ r.model }}</td>
+            {% for key in ["regression", "investigations", "ambiguous", "adversarial"] %}
+            <td class="num">{{ b[key].passed if key in b else "–" }}{% if key in b %} of {{ b[key].n }}{% endif %}</td>
+            {% endfor %}
+            <td class="num">{{ r.summary.passed }} of {{ r.summary.n }}</td>
+            <td class="num">{{ r.summary.malformed_rate | pct(1) }}</td><td class="num">{{ r.summary.cost_per_item | usd }}</td>
+            <td>{{ "yes" if r.summary.cleared else "no" }}</td></tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+    {% if agent.choice and agent.choice.model %}
+    <p class="caption">Picked: <strong>{{ agent.choice.model }}</strong>, the {{ agent.choice.why }}.</p>
+    {% endif %}
+    {% for x in agent.excluded %}
+    <p class="caption">Not screened: {{ x.model }}. {{ x.why }}</p>
+    {% endfor %}
+  </section>
+  {% endif %}
+
+  <h2 class="part">Before the agent: one model call per question</h2>
   {% if not runs %}
     <p class="meta">No results yet. Run <code>python evaluate.py --setup all</code> first.</p>
   {% else %}

@@ -1,35 +1,36 @@
 {% extends "base.html" %}
-{% block title %}Plainsight: ask a database in plain English{% endblock %}
+{% block title %}Plainsight: a data analyst agent you can audit{% endblock %}
 {% block body_class %}home{% endblock %}
 
 {% block hero %}
 <div class="hero">
   <div class="hero-copy">
     <h1>What do you want to know?</h1>
-    <p class="lede">Ask a business question about 100,000 real orders. Plainsight writes the SQL, checks it can
-      only read, runs it and shows you the answer with the query behind it.</p>
-    <form id="ask" class="ask">
+    <p class="lede">Ask a question, even a “why” question. Plainsight looks at the data, runs several read-only
+      queries, checks its own results and answers with every number linked to the query behind it.</p>
+    <form id="ask" class="ask" data-source="{{ source.id }}">
       <label class="sr-only" for="question">Your question</label>
       <input id="question" name="question" type="text" maxlength="{{ max_chars }}" autocomplete="off" required
-             placeholder="Which 5 states have the most customers?">
+             placeholder="{{ 'Why did orders jump in November 2017?' if source.example else 'Ask about your data' }}">
       <button id="ask-button" type="submit">Ask</button>
     </form>
   </div>
 
-  <figure class="sheets" aria-label="Example: a question goes in, checked SQL and an answer come out">
+  <figure class="sheets" aria-label="Example: a why question goes in, checked queries and a finding come out">
     <div class="sheet sheet-back" aria-hidden="true"></div>
     <div class="sheet sheet-mid" aria-hidden="true"></div>
     <div class="sheet sheet-front">
-      <p class="sheet-label">One question in</p>
-      <p class="sheet-quote">“What percentage of delivered orders were late?”</p>
-      <p class="sheet-label">SQL written</p>
-      <pre class="sheet-sql"><b>SELECT</b> avg(order_delivered_customer_date
-         &gt; order_estimated_delivery_date)
-<b>FROM</b> orders
-<b>WHERE</b> order_status = 'delivered'</pre>
-      <p class="sheet-label">Answer out</p>
-      <p class="sheet-answer"><mark>8.1%</mark> <small>of 96,470 orders</small></p>
-      <p class="stamp" aria-hidden="true">Read only</p>
+      <p class="sheet-label">A why question in</p>
+      <p class="sheet-quote">“Why did orders jump in November 2017?”</p>
+      <p class="sheet-label">Queries run and checked</p>
+      <ol class="sheet-steps">
+        <li>Orders per month</li>
+        <li>November by day</li>
+        <li>November by category</li>
+      </ol>
+      <p class="sheet-label">A finding out</p>
+      <p class="sheet-answer"><mark>7,289</mark> <small>delivered orders, against 4,478 in October</small></p>
+      <p class="stamp" aria-hidden="true">Checked</p>
     </div>
   </figure>
 </div>
@@ -38,36 +39,37 @@
 {% block content %}
 <section class="below">
   <div class="below-inner">
+    <p class="source-line">Asking about <strong>{{ source.name }}</strong>
+      {% if source.example %}· <a href="/upload">upload your own files</a>
+      {% else %}· <a href="/sources/{{ source.id }}">cleaning and notes</a> · <a href="/">use the example</a>{% endif %}</p>
+    {% if examples %}
     <div class="chips" id="examples" aria-label="Example questions">
       {% for example in examples %}
         <button type="button" class="chip" data-question="{{ example }}">{{ example }}</button>
       {% endfor %}
     </div>
-    <p class="left"><span id="left-count" aria-live="polite">{{ left }} question{{ "" if left == 1 else "s" }} left
-      this hour</span> · answered by {{ model }}</p>
-    {% if proof %}
-      <p class="proof">Tested on <a href="/scorecard">{{ proof.questions }} questions with checked answers</a>:
-        {{ proof.before | pct }} right with table names alone, {{ proof.after | pct }} once the model is given
-        written notes about the data{% if main_model != model %} (measured on {{ main_model | model_name }}){% endif %}.</p>
     {% endif %}
+    <p class="left"><span id="left-count" aria-live="polite">{{ left }} question{{ "" if left == 1 else "s" }} left
+      this hour</span> · answered by {{ model }} · questions on the example data are shown on the public
+      <a href="/ops">ops page</a></p>
 
     <div id="results" class="results" aria-live="polite"></div>
 
     <section class="how" id="how" aria-labelledby="how-title">
       <h2 id="how-title">How an answer is made</h2>
       <ol class="steps">
-        <li><h3>The model writes one query</h3>
-          <p>It gets your question, written notes about the tables and their traps, and six worked examples.
-            If the data can't answer the question, it says so instead of guessing.</p></li>
-        <li><h3>Code checks it</h3>
-          <p>The query is parsed, and anything other than a single <code>SELECT</code> is refused before it
-            reaches the database.</p></li>
-        <li><h3>It runs read-only</h3>
-          <p>The database is opened read-only, can't read files or web addresses, and stops after 15 seconds
-            or 1,000 rows.</p></li>
-        <li><h3>One second try</h3>
-          <p>If the query fails, the error goes back to the model once for a fix. You always see the SQL that
-            produced the answer.</p></li>
+        <li><h3>It looks first</h3>
+          <p>The agent reads the notes about the data, lists tables, describes columns and samples rows when it
+            needs to. If your question could mean two things, it asks.</p></li>
+        <li><h3>It runs checked queries</h3>
+          <p>Every query is parsed, and anything other than a single <code>SELECT</code> is refused. The data is
+            opened read-only, can't reach files or the web, and stops at 15 seconds or 1,000 rows.</p></li>
+        <li><h3>It checks its results</h3>
+          <p>Each result comes back with row counts, nulls, ranges and warnings: no rows, a percentage over 100,
+            a join that multiplies rows. The agent fixes what looks wrong.</p></li>
+        <li><h3>Every number is checked</h3>
+          <p>Before you see the answer, code confirms each number appears in the result of the query it cites.
+            Anything that doesn't is marked “not checked”.</p></li>
       </ol>
     </section>
   </div>

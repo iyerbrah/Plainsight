@@ -1,0 +1,69 @@
+{% extends "base.html" %}
+{% block title %}{{ source.name }} · Plainsight{% endblock %}
+{% block body_class %}inner{% endblock %}
+
+{% block hero %}
+<div class="page-hero">
+  <h1>Check the data, then ask.</h1>
+  <p class="lede">{{ source.tables | length }} table{{ "" if source.tables | length == 1 else "s" }} from
+    {{ source.name }}. Approve the fixes you agree with: your files are never changed, the agent just reads a cleaned
+    view of them. Then draft the notes, edit them, and start asking.</p>
+</div>
+{% endblock %}
+
+{% block content %}
+<div class="page" id="source" data-source="{{ source.id }}">
+  <section>
+    <h2>Tables</h2>
+    <div class="scroll">
+      <table>
+        <thead><tr><th>Table</th><th class="num">Rows</th><th>Columns</th><th>From</th></tr></thead>
+        <tbody>
+        {% for t in source.tables %}
+          <tr><td><code>{{ t.name }}</code></td><td class="num">{{ "{:,}".format(t.rows) }}</td>
+              <td class="small">{{ t.columns | join(", ") }}</td><td class="small muted">{{ t.file }}</td></tr>
+        {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </section>
+
+  <section>
+    <h2>Cleaning</h2>
+    {% if source.issues %}
+    <p class="section-lede">Found by code, not by the model. Each fix is one expression in the view the agent reads;
+      the numbers show what it changes.</p>
+    <div class="fix-actions">
+      <button type="button" class="copy" id="approve-all">Tick every fix</button>
+    </div>
+    <ul class="issues" id="issues"></ul>
+    <button class="button" id="save-fixes" type="button">Apply the ticked fixes</button>
+    <p id="fix-status" class="caption" aria-live="polite"></p>
+    {% else %}
+    <p class="section-lede">Nothing to clean: every column loaded with a clear type.</p>
+    {% endif %}
+  </section>
+
+  <section>
+    <h2>Notes about the data</h2>
+    <p class="section-lede">The agent reads these before every question: what the tables are, what the columns mean,
+      the rules (what counts as revenue, which id is a person). They make the biggest difference to accuracy.
+      Draft them from a profile of the data, then fix anything that's wrong.</p>
+    <div class="fix-actions">
+      <button type="button" class="copy" id="draft-notes">Draft notes with the agent</button>
+    </div>
+    <label class="sr-only" for="notes">Notes</label>
+    <textarea id="notes" class="notes" maxlength="{{ max_notes }}" rows="18"
+              placeholder="No notes yet. Draft them, or write your own.">{{ source.notes }}</textarea>
+    <div class="fix-actions">
+      <button class="button" id="save-notes" type="button">Save notes</button>
+      <a class="button ghost" href="/?source={{ source.id }}">Ask questions →</a>
+    </div>
+    <p id="notes-status" class="caption" aria-live="polite"></p>
+  </section>
+</div>
+<script id="issues-data" type="application/json">{{ issues_json | safe }}</script>
+<script id="approved-data" type="application/json">{{ source.approved | tojson }}</script>
+{% endblock %}
+
+{% block scripts %}<script src="/static/source.js?v={{ asset_version }}"></script>{% endblock %}

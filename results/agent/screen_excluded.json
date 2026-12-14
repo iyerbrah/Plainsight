@@ -1,0 +1,7 @@
+{
+  "model": "google/gemini-2.5-flash-lite",
+  "when": "2026-12-14",
+  "excluded": true,
+  "why": "Returns an empty response (OpenRouter 502 'Provider returned an empty response') on the agent's second call, once a tool result follows the agent's full system prompt. Reproduced on every attempt: 2 regression items in a connection check, then 2 direct runs on the default route and 1 pinned to Google AI Studio. The same conversation with a one-line system prompt works, so the request format is fine; the model fails on the real prompt. It was left out of the 60-item screen rather than paid to fail 60 times.",
+  "spent_usd": 0.0012
+}

@@ -4,11 +4,12 @@ Plainsight runs at **https://plainsight.ramiyer.tech** on the Hostinger VPS that
 
 ```
 Browser ──HTTPS──▶ nginx (ports 80/443, Let's Encrypt certificate; also serves Jhola and QuoteRunner)
-                     │  sets X-Real-IP, caps /api/ask per address
+                     │  sets X-Real-IP, caps /api/runs and uploads per address, streams answers unbuffered
                      ▼
-                   FastAPI (uvicorn) on 127.0.0.1:8100 (systemd service "plainsight", user "plainsight")
-                     ├──▶ OpenAI API (gpt-5.4-mini)
-                     └──▶ olist.duckdb in /opt/plainsight (opened read-only, ships with the code)
+                   FastAPI (uvicorn, 2 workers) on 127.0.0.1:8100 (systemd service "plainsight", user "plainsight")
+                     ├──▶ OpenRouter (the model pinned in models.py)
+                     ├──▶ olist.duckdb in /opt/plainsight (the example data, opened read-only, ships with the code)
+                     └──▶ /var/lib/plainsight: plainsight.db (runs, limits) and sources/ (uploads, deleted after a day)
 ```
 
 | What | Where |
@@ -119,7 +120,14 @@ Save with Ctrl+O, Enter, Ctrl+X, then:
 sudo systemctl restart plainsight
 ```
 
-The file holds `LLM_PROVIDER`, `OPENAI_API_KEY`, `OPENAI_MODEL`, `OPENROUTER_API_KEY`, `OPENROUTER_MODEL`, `REASONING_EFFORT`, `RATE_LIMIT_PER_HOUR` and `DAILY_QUESTION_CAP`. Values go without quote marks. [.env.example](../.env.example) explains each one.
+The file holds `OPENROUTER_API_KEY` (the agent's key), optionally `PLAINSIGHT_MODEL`, `RATE_LIMIT_PER_HOUR` and `DAILY_SPEND_CAP_USD`, plus the single-call baseline's `LLM_PROVIDER`, `OPENAI_API_KEY`, `OPENAI_MODEL`, `OPENROUTER_MODEL` and `REASONING_EFFORT`. Values go without quote marks. [.env.example](../.env.example) explains each one.
+
+### Moving to the agent (once, after the agent PR merges)
+
+1. **Secrets:** in `/opt/plainsight/.env.production`, set `RATE_LIMIT_PER_HOUR=10` and add `DAILY_SPEND_CAP_USD=0.5` (one answer costs well under a cent, so this is hundreds of answers a day); `DAILY_QUESTION_CAP` is no longer read. The OpenRouter account needs credit for the pinned (paid) model.
+2. **nginx:** add the `plainsight_upload` zone and the `/api/runs`, `/api/sources` and `draft-notes` locations from [nginx/plainsight.conf](nginx/plainsight.conf) to the live file, as in "Apply an nginx change" above. Without them uploads over 16 KB fail with 413 and answers arrive all at once instead of step by step.
+3. **Service:** run `deploy/deploy.sh` once from your Mac, which installs the new service file (2 workers).
+4. Check `https://plainsight.ramiyer.tech/healthz` names the pinned model, then ask one question and upload one CSV.
 
 ### Rotate the OpenAI key
 
@@ -205,8 +213,8 @@ OPENAI_MODEL=gpt-5.4-mini
 OPENROUTER_API_KEY=
 OPENROUTER_MODEL=nvidia/nemotron-3.5-super-vl:free
 REASONING_EFFORT=low
-RATE_LIMIT_PER_HOUR=20
-DAILY_QUESTION_CAP=300
+RATE_LIMIT_PER_HOUR=10
+DAILY_SPEND_CAP_USD=0.5
 ```
 
 Paste the key for the provider in `LLM_PROVIDER` after its `=` sign (`OPENROUTER_API_KEY` or `OPENAI_API_KEY`), with no quote marks. Use Plainsight's own key, not Jhola's or QuoteRunner's, so the sites' spend and limits stay apart. Then lock the file down:
@@ -276,25 +284,29 @@ ssh -t ram@jhola.ramiyer.tech 'sudo bash setup-github-deploy.sh plainsight_deplo
 It ends with `✓ GitHub deploy access is set up`. Test the key by deploying the latest `main` with it. This is a real deploy, ending with `✓ Deployed` and the commit:
 
 ```bash
-git fetch origin && ssh -i ~/.ssh/plainsight_deploy -o IdentitiesOnly=yes plainsight-deploy@plainsight.ramiyer.tech "$(git rev-parse origin/main)"
+git fetch origin && ssh -i ~/.ssh/plainsight_deploy -o IdentitiesOnly=yes plainsight-deploy@189.72.147.30 "$(git rev-parse origin/main)"
 ```
 
-The first time, SSH asks you to confirm the fingerprint of `plainsight.ramiyer.tech`. It's the same machine as Jhola, so it must be Jhola's: `SHA256:9W6wUY9u/Vz2AgOMXvGUT4WYyrr/fQJkbK0MglgeUCI`. Type `yes` only if it matches.
+SSH goes to the server's IP, `189.72.147.30`: the `ramiyer.tech` names go through Cloudflare's proxy, which doesn't carry SSH. The first time, SSH asks you to confirm the server's fingerprint. It's the same machine as Jhola, so it must be Jhola's: `SHA256:9W6wUY9u/Vz2AgOMXvGUT4WYyrr/fQJkbK0MglgeUCI`. Type `yes` only if it matches.
 
-Then give GitHub the private key and the server's host key:
+Then give GitHub the private key, the server's address and its host key:
 
 ```bash
 gh secret set DEPLOY_SSH_KEY --repo iyerbrah/Plainsight < ~/.ssh/plainsight_deploy
 ```
 
 ```bash
-ssh-keyscan -t ed25519 plainsight.ramiyer.tech 2>/dev/null | gh variable set DEPLOY_KNOWN_HOSTS --repo iyerbrah/Plainsight
+gh variable set DEPLOY_HOST --repo iyerbrah/Plainsight --body 189.72.147.30
+```
+
+```bash
+ssh-keyscan -t ed25519 189.72.147.30 2>/dev/null | gh variable set DEPLOY_KNOWN_HOSTS --repo iyerbrah/Plainsight
 ```
 
 Check the host key's fingerprint is Jhola's too:
 
 ```bash
-ssh-keyscan -t ed25519 plainsight.ramiyer.tech 2>/dev/null | ssh-keygen -lf -
+ssh-keyscan -t ed25519 189.72.147.30 2>/dev/null | ssh-keygen -lf -
 ```
 
 ### 9. Cap the OpenAI spend
