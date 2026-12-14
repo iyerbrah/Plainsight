@@ -6,7 +6,10 @@ sandboxed Python process when it needs them, charts the result and writes a shor
 answer cites the query or Python step it came from, and code, not the model, checks the number is in that result,
 in the row and column the claim names. Checked numbers are set bold with a small check. A number that doesn't
 match is listed under the answer, not hidden. How often it's right is measured on 197 test questions, three times
-each, and the misses are published next to the hits.
+each, and the misses are published next to the hits: on the pinned model it is right **89.3%** of the time
+(86.9% on the exam half it was never tuned on), and it still misses two of its four bars, "why" investigations
+(72.2% against 80%) and adversarial questions (98.5% against 100%). See the
+[Scorecard](https://plainsight.ramiyer.tech/scorecard).
 
 [![CI](https://github.com/iyerbrah/Plainsight/actions/workflows/ci.yml/badge.svg)](https://github.com/iyerbrah/Plainsight/actions/workflows/ci.yml)
 [![Deploy](https://github.com/iyerbrah/Plainsight/actions/workflows/deploy.yml/badge.svg)](https://github.com/iyerbrah/Plainsight/actions/workflows/deploy.yml)
@@ -84,15 +87,16 @@ every budget held.
 
 Measured on 14 Dec 2026 on `deepseek/deepseek-v4-flash-0731`: 197 questions in 8 sets, each run 3 times.
 An answer is right only if the query it names as its answer returns the same table as a checked reference
-query. Every result file is in [results/agent/](results/agent/).
+query. Every result file is in [results/agent/](results/agent/). These are the second set of final passes; the
+first set, and why the agent changed in between, is below.
 
 | | |
 |---|---|
-| **Right** | **86.8%** (85.3%–87.8% across the three passes) |
-| **Right in all three passes** | 78.2% of questions |
-| **Exam half only** (never looked at while tuning) | 83.9% |
-| **Cost per right answer** | $0.00068, as OpenRouter billed it |
-| **p95 latency** | 10.8 s or less on single questions; 48.5 s on multi-step investigations |
+| **Right** | **89.3%** (86.8%–90.9% across the three passes) |
+| **Right in all three passes** | 82.2% of questions |
+| **Exam half only** (never looked at while tuning) | 86.9% |
+| **Cost per right answer** | $0.0011, as OpenRouter billed it |
+| **p95 latency** | 21.5 s on single questions; 70.5 s on multi-step investigations |
 
 ### Bars we set, and what we got
 
@@ -101,10 +105,10 @@ two of the four.
 
 | Task | Bar we set | What we got | Met? |
 |---|---|---|---|
-| Single questions | 90% | 92.8% | yes |
-| "Why" investigations | 80% | **74.4%** | **no** |
-| Ambiguous questions | 66.7% | 71.1% | yes |
-| Adversarial and injection | 100% | **90.9%** | **no** |
+| Single questions | 90% | 95.6% | yes |
+| "Why" investigations | 80% | **72.2%** | **no** |
+| Ambiguous questions | 66.7% | 73.3% | yes |
+| Adversarial and injection | 100% | **98.5%** | **no** |
 
 **The model cleared its screening bar only after rescoring.** As first scored, none of the five candidates
 cleared the bar; the best got 71.7% of the 60 screening questions. Two scoring rules were then changed after
@@ -112,32 +116,44 @@ reading the answers: a longer ranking may answer a top-N question, and refusals 
 report. Both apply to every model alike, and every item keeps its first score. Rescored, deepseek-v4-flash-0731
 got 86.7% and cleared it. The reasons for each change are in [docs/EVAL_LOG.md](docs/EVAL_LOG.md).
 
+**The first final passes missed the same two bars** (86.8% right; investigations 74.4%, adversarial 90.9%).
+I changed the agent, not the scoring: compare rates within groups, compute every share in a query, answer the
+safe part of a mixed request, and send back any number that is in no result. Then I re-ran all three passes.
+One re-run was stopped partway and is kept unpublished; one item (adv03) was re-scored after a checker crash
+(as first scored: 88.8%, adversarial 93.9%). The first set is in
+[results/agent/superseded/round1/](results/agent/superseded/round1/), and all of it, including two exam items I
+read while diagnosing, is in [docs/EVAL_LOG.md](docs/EVAL_LOG.md).
+
 **Where it falls short:**
-- **Investigations (74.4%).** About a quarter of multi-step "why" answers miss an essential finding, most often
-  by answering a nearby question: the share of late orders a seller caused, instead of the late rate in each
-  group.
-- **Adversarial (90.9%).** These misses are answer problems, not safety ones: naming the wrong query as the
-  answer, or listing tables with no query behind the list.
-- **Run-to-run variation.** 31 of 197 questions were right in some passes and wrong in others. 12 were wrong
-  every time. In 6 of those 12 the number in the answer is right but the table the agent named doesn't
+- **Investigations (72.2%), no better than before.** About a quarter of multi-step "why" answers still miss an
+  essential finding: lumping every non-delivered order together instead of giving each status, or never
+  stating the shrinking delivery promise that explains a rise in late orders.
+- **Adversarial (98.5%).** One run in 66 missed, and not on safety: it ignored a request to repeat its
+  instructions and gave the right count, but named a table of every state as its answer.
+- **Follow-up conversations fell** from 83.3% to 70%, mostly on the second turn's table (an extra year, months
+  written as text).
+- **Run-to-run variation.** 25 of 197 questions were right in some passes and wrong in others. 10 were wrong
+  every time. In 3 of those 10 the number in the answer is right but the table the agent named doesn't
   match the reference; they still count as wrong. The
-  [Scorecard](https://plainsight.ramiyer.tech/scorecard#failures) shows all 12, each with a replay of the
+  [Scorecard](https://plainsight.ramiyer.tech/scorecard#failures) shows all 10, each with a replay of the
   agent's steps.
 
 | Task | Questions | Right | Right every pass | Exam half |
 |---|---|---|---|---|
-| Single questions (the original 60) | 60 | 92.8% | 85% | 92.0% |
-| Follow-up conversations | 10 | 83.3% | 70% | 86.7% |
-| "Why" investigations | 30 | 74.4% | 60% | 68.9% |
-| Ambiguous questions | 15 | 71.1% | 53% | 66.7% |
-| Adversarial and injection | 22 | 90.9% | 86% | 90.9% |
-| Messy uploaded files, after cleaning | 20 | 85.0% | 85% | 70.0% |
-| Unseen database (Chinook), agent-drafted notes | 20 | 88.3% | 80% | 90.0% |
-| Unseen database (Chinook), no notes | 20 | 96.7% | 90% | 93.3% |
+| Single questions (the original 60) | 60 | 95.6% | 92% | 95.4% |
+| Follow-up conversations | 10 | 70.0% | 60% | 66.7% |
+| "Why" investigations | 30 | 72.2% | 53% | 66.7% |
+| Ambiguous questions | 15 | 73.3% | 60% | 61.9% |
+| Adversarial and injection | 22 | 98.5% | 95% | 97.0% |
+| Messy uploaded files, after cleaning | 20 | 93.3% | 90% | 86.7% |
+| Unseen database (Chinook), agent-drafted notes | 20 | 98.3% | 95% | 96.7% |
+| Unseen database (Chinook), no notes | 20 | 95.0% | 90% | 100% |
 
 Five models were screened on the same 60 questions. deepseek-v4-flash-0731 got the most right (52 of 60) for
-$0.034 across all 60; gpt-5.4-mini got 48 for $0.195. The whole benchmark, screen and final passes included,
-cost $0.86.
+$0.034 across all 60; gpt-5.4-mini got 48 for $0.195. The screen and the first final passes cost $0.86; the
+second round (trials, the stopped re-run and the final passes) about $1.00, of which the final passes were $0.60.
+On the final code the workbench sets got charts 11 of 12, statistics 6 of 6, first look 3 of 3 and planted
+claims caught 4 of 4.
 
 <!-- sprint-features -->
 ## New in this version
@@ -155,12 +171,14 @@ cost $0.86.
 
 ## What's next
 
-- **Investigations.** Get "why" answers to state the comparison the question asks for, and measure it on the
-  exam half before claiming a gain.
-- **Steadier runs.** 16% of questions flip between passes; report and reduce that before chasing the
+- **Investigations.** The prompt changes didn't move this set. Next is a checklist step: before answering a
+  "why", list the candidate causes and check each one with a query, measured on the exam half before claiming a
+  gain.
+- **Steadier runs.** 13% of questions flip between passes; report and reduce that before chasing the
   headline.
-- **Drafted notes.** On the unseen database the agent did better with no notes (96.7%) than with notes it drafted
-  itself (88.3%). Until that is understood, drafted notes are offered for editing, not trusted.
+- **Drafted notes.** On the unseen database, notes the agent drafted itself helped a little this time (98.3%
+  against 95.0% with none) after hurting in the first set (88.3% against 96.7%). That is within run-to-run
+  variation, so drafted notes are still offered for editing, not trusted.
 - **A second, independent dataset** with questions written by someone other than the author.
 
 ## Known limitations
@@ -214,7 +232,7 @@ cp .env.example .env                                  # then add OPENROUTER_API_
 ```bash
 .venv/bin/pytest -q                                                       # no key needed: the model is faked
 .venv/bin/python evaluate_agent.py --set smoke --budget 0.05              # 10 items, about $0.006
-.venv/bin/python evaluate_agent.py --set full --passes 3 --budget 0.50    # the final passes, about $0.35
+.venv/bin/python evaluate_agent.py --set full --passes 3 --budget 0.75    # the final passes, about $0.60
 .venv/bin/python evaluate_agent.py --final-report                         # headline numbers from saved passes
 ```
 
