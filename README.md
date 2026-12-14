@@ -1,10 +1,12 @@
-# Plainsight: an analyst agent that checks its own numbers
+# Plainsight: a data analyst agent that checks its own numbers
 
-Ask a question about your data in plain English. Plainsight looks at the tables, runs read-only queries over
-several steps, and writes an answer in which every number is matched, in code, to the query result it came from.
-Checked numbers wear a lime highlighter; a number that can't be matched is marked, not hidden. Use the built-in
-example (100,000 real orders from a Brazilian marketplace) or upload your own files. How often it's right is
-measured on 197 test questions, three times each, and the misses are published next to the hits.
+Plainsight is a data analyst agent. Ask a question about a database or your own files (CSV, Excel, JSON, Parquet,
+SQLite) in plain English. It looks at the tables, runs read-only SQL over several steps, runs statistics in a
+sandboxed Python process when it needs them, charts the result and writes a short answer. Every number in that
+answer cites the query or Python step it came from, and code, not the model, checks the number is in that result,
+in the row and column the claim names. Checked numbers are set bold with a small check. A number that doesn't
+match is listed under the answer, not hidden. How often it's right is measured on 197 test questions, three times
+each, and the misses are published next to the hits.
 
 [![CI](https://github.com/iyerbrah/Plainsight/actions/workflows/ci.yml/badge.svg)](https://github.com/iyerbrah/Plainsight/actions/workflows/ci.yml)
 [![Deploy](https://github.com/iyerbrah/Plainsight/actions/workflows/deploy.yml/badge.svg)](https://github.com/iyerbrah/Plainsight/actions/workflows/deploy.yml)
@@ -15,6 +17,10 @@ measured on 197 test questions, three times each, and the misses are published n
 **[Try the live demo →](https://plainsight.ramiyer.tech/)** · [How it's built](https://plainsight.ramiyer.tech/how) ·
 [Scorecard](https://plainsight.ramiyer.tech/scorecard) · [Evaluation log](docs/EVAL_LOG.md) · Built by
 [Ram Iyer](https://github.com/iyerbrah)
+
+![A recorded run played back: the question, two read-only queries, a chart, and the answer with each number checked against its query](docs/demo.gif)
+
+*A real run from the benchmark, played back with no model call. The same loop plays on the [home page](https://plainsight.ramiyer.tech/).*
 
 ![The workbench: the data on the left, a first look at the data as charted findings, receipts on the right](docs/home.jpg)
 
@@ -47,8 +53,9 @@ flowchart TB
    truncation, nulls, min/max, and flags for zero rows, percentages above 100, negative money and joins
    that multiply rows.
 2. **Grounding.** Every claim in the answer cites a query, and code checks that each number in the claim
-   appears in that query's result. In the final passes, 85% of claims were checked this way; the rest are
-   shown as not checked.
+   appears in that query's result, in the row and column the claim names. Before an answer is shown, any number
+   it states that is in no result (a share worked out "in its head") is sent back once to be computed in SQL or
+   Python, so it can be checked. What still doesn't match is listed, not hidden.
 3. **Streaming and replay.** Each step is streamed to the page as it happens and stored, so any run can be
    reopened later with its SQL.
 
@@ -143,7 +150,7 @@ cost $0.86.
   start from.
 - **Excel and JSON uploads,** alongside CSV, SQLite, DuckDB and Parquet.
 - **Take it home.** Download a thread as a notebook that re-runs every step, or as a PDF report.
-- **Watch it work.** The landing page plays back a recorded run, step by step, with no model call.
+- **Watch it work.** The landing page loops a recorded run (video, no model call) and can play it back step by step.
 <!-- /sprint-features -->
 
 ## What's next
