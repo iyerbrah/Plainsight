@@ -126,7 +126,8 @@ TOOLS = [
     {"type": "function", "function": {
         "name": "final_answer", "description": "Finish with the answer.",
         "parameters": {"type": "object", "properties": {
-            "title": {"type": "string", "description": "The finding in at most 8 words."},
+            "title": {"type": "string", "description": "The finding as a short, complete phrase (about 8 words), "
+                                                     "e.g. 'Late deliveries score 1.7 stars lower'."},
             "summary": {"type": "string", "description": "The answer in 1-4 plain sentences."},
             "claims": {"type": "array", "items": {"type": "object", "properties": {
                 "text": {"type": "string"}, "query_id": {"type": "string"},
@@ -153,6 +154,7 @@ class Query:
     error: str | None = None
     ms: int = 0
     title: str = ""
+    full: pd.DataFrame | None = None  # every row, for charts, when df was cut off at engine.MAX_ROWS
 
 
 @dataclass
@@ -588,6 +590,17 @@ def short_title(purpose: str, fallback: str = "result") -> str:
     return " ".join(words).strip() or fallback
 
 
+DANGLING = re.compile(r"(\s+(?:with|of|to|and|or|the|a|an|for|by|in|on|than|vs\.?|versus|from|at|as|is|are))+$", re.I)
+
+
+def finding_title(text) -> str:
+    """The model's finding title, never cut mid-phrase ("Late deliveries are strongly associated with")."""
+    title = plain(text or "").strip().rstrip(".:;,")
+    if len(title) > 90:
+        title = title[:90].rsplit(" ", 1)[0]
+    return DANGLING.sub("", title).strip()
+
+
 def plain(text) -> str:
     """The page shows answers as plain text: drop markdown emphasis and code marks the model adds."""
     text = re.sub(r"(\*\*|__)(.+?)\1", r"\2", str(text))
@@ -826,13 +839,25 @@ class Agent:
             reply["caveat"] = out["caveat"]
         return reply
 
+    def chart_frame(self, step) -> pd.DataFrame:
+        """A chart counts every row: a query cut off at engine.MAX_ROWS is re-run in full (up to PYTHON_ROWS) so a
+        histogram of review scores shows all 96,000 orders, not the first 1,000."""
+        if isinstance(step, Query) and step.df is not None and len(step.df) >= engine.MAX_ROWS:
+            if step.full is None:
+                try:
+                    step.full = engine.run(step.sql, con=self.con, limit=PYTHON_ROWS)
+                except Exception:
+                    step.full = step.df
+            return step.full
+        return step.df
+
     def chart(self, args: dict) -> dict:
         rid = args.get("query_id") or args.get("python_id")
         source = self.results().get(rid)
         if source is None or source.df is None:
             raise ValueError("chart needs the query_id (or python id) of a step that ran successfully.")
         y = args.get("y") or []
-        spec = charts.build(source.df, args.get("type") if args.get("type") in charts.TYPES else "bar",
+        spec = charts.build(self.chart_frame(source), args.get("type") if args.get("type") in charts.TYPES else "bar",
                             args.get("x"), y, series=args.get("series") or None, title=args.get("title") or "",
                             source_id=source.id, x_title=args.get("x_title") or None,
                             y_title=args.get("y_title") or None)
@@ -848,7 +873,7 @@ class Agent:
             if r.id != preferred]
         for rid in order:
             step = results[rid]
-            spec = charts.auto(step.df, rid, title="")
+            spec = charts.auto(self.chart_frame(step) if step.df is not None else None, rid, title="")
             if spec:
                 self.charts.append(spec)
                 self.emit_chart(spec)
@@ -882,7 +907,7 @@ class Agent:
         # the chart of the answer's own result leads, if the model drew one
         answer_charts.sort(key=lambda c: c.get("query_id", c.get("python_id")) != answer_qid)
         summary = plain(args.get("summary", ""))
-        title = plain(args.get("title") or "")[:80] or short_title(summary.split(".")[0], "Answer")
+        title = finding_title(args.get("title")) or short_title(summary.split(".")[0], "Answer")
         self.answer = {
             "title": title, "summary": summary, "claims": claims,
             "answer_query_id": None if cannot else answer_qid,
