@@ -9,3 +9,6 @@ __pycache__/
 
 # Runtime state: the SQLite store and uploads (on the server: /var/lib/plainsight)
 state/
+
+# Sprint status notes for the coordinator
+.sprint/
