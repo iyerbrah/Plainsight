@@ -102,7 +102,10 @@ def test_sqlite_parquet_and_duckdb_files(store, tmp_path):
 
 @pytest.mark.parametrize("files, message", [
     ([], "at least one file"),
-    ([("a.xlsx", b"x")], "upload CSV"),
+    ([("a.pdf", b"x")], "upload CSV"),
+    ([("a.xls", b"x")], "Save it as .xlsx"),
+    ([("a.xlsx", b"x")], "readable Excel"),
+    ([("a.json", b"{oops")], "valid JSON"),
     ([("a.csv", b"")], "empty"),
     ([(f"f{i}.csv", b"a\n1\n") for i in range(16)], "at most 15"),
     ([("wide.csv", (",".join(f"c{i}" for i in range(51)) + "\n" + ",".join("1" * 51)).encode())], "51 columns"),
@@ -223,3 +226,118 @@ def test_sqlite_column_with_mixed_types_is_stored_as_text(store, tmp_path):
     raw = engine.run("SELECT price FROM raw_prices ORDER BY id", path=src.path)["price"].tolist()
     assert raw[:3] == ["10.5", "free", "7"] and pd.isna(raw[3])
     assert any(i["column"] == "price" and i["kind"] == "mixed_types" for i in src.issues)
+
+
+# ---------- Excel and JSON ----------
+
+def _xlsx(sheets: dict) -> bytes:
+    import io
+
+    import openpyxl
+    book = openpyxl.Workbook()
+    book.remove(book.active)
+    for title, rows in sheets.items():
+        sheet = book.create_sheet(title)
+        for r in rows:
+            sheet.append(r)
+    buffer = io.BytesIO()
+    book.save(buffer)
+    return buffer.getvalue()
+
+
+def test_excel_sheets_become_joinable_tables(store):
+    import datetime
+
+    import profiler
+    data = _xlsx({
+        "Orders": [["Shop export"], [], ["Order ID", "Customer ID", "Ordered", "Price"]]
+        + [[100 + i, f"C{i % 5}", datetime.datetime(2026, 1, 1 + i), f"₹{1000 + i:,}"] for i in range(12)],
+        "Customers": [["customer_id", "name"]] + [[f"C{i}", f"Person {i}"] for i in range(5)],
+        "Empty": [],
+    })
+    src = sources.ingest(store, [("Shop.xlsx", data)])
+    assert src.table_names() == ["shop_orders", "shop_customers"]
+    orders = src.tables[0]
+    assert orders["columns"] == ["order_id", "customer_id", "ordered", "price"] and orders["rows"] == 12
+    assert orders["file"] == "Shop.xlsx · Orders" and src.name == "Shop.xlsx"
+    src = sources.apply_fixes(store, src, [i["id"] for i in src.issues])
+    con = src.connect()
+    try:
+        assert con.execute("SELECT min(ordered), sum(price) FROM shop_orders").fetchone() == (
+            datetime.date(2026, 1, 1), sum(1000 + i for i in range(12)))
+    finally:
+        con.close()
+    joins = profiler.profile(src)["joins"]
+    assert {"left": "shop_orders.customer_id", "right": "shop_customers.customer_id", "overlap": 1.0} in joins
+
+
+def test_single_sheet_excel_is_named_after_the_file(store):
+    src = sources.ingest(store, [("sales.xlsx", _xlsx({"Sheet1": [["a", "b"], [1, "x"], [2, "y"]]}))])
+    assert src.table_names() == ["sales"]
+
+
+@pytest.mark.parametrize("payload, tables", [
+    (b'[{"id": 1, "city": "Delhi", "price": {"amount": 10, "currency": "INR"}}, {"id": 2, "city": "Pune"}]',
+     {"shop": ["id", "city", "price_amount", "price_currency"]}),
+    (b'{"orders": [{"id": 1, "customer": "a"}], "customers": [{"customer": "a", "tags": ["x", "y"]}], "version": 3}',
+     {"shop_orders": ["id", "customer"], "shop_customers": ["customer", "tags"]}),
+    (b'{"id": 1, "city": "Delhi"}\n{"id": 2, "city": "Pune", "extra": true}\n',
+     {"shop": ["id", "city", "extra"]}),
+])
+def test_json_shapes(store, payload, tables):
+    src = sources.ingest(store, [("shop.json", payload)])
+    assert {t["name"]: t["columns"] for t in src.tables} == tables
+
+
+def test_json_values_stay_readable(store):
+    src = sources.ingest(store, [("shop.jsonl", b'{"id": 1, "tags": ["a"], "ok": true}\n{"id": 2, "tags": [], "ok": false}\n')])
+    con = src.connect()
+    try:
+        assert con.execute('SELECT tags, ok FROM shop ORDER BY id').fetchall() == [('["a"]', "true"), ("[]", "false")]
+    finally:
+        con.close()
+
+
+def test_demo_workbook_uploads_and_flags_its_problems(store):
+    from pathlib import Path
+    path = Path("bench/messy/demo_shop.xlsx")
+    src = sources.ingest(store, [(path.name, path.read_bytes())])
+    assert src.table_names() == ["demo_shop_orders", "demo_shop_customers"]
+    flags = {(i["table"], i["column"], i["kind"]) for i in src.issues if i.get("flag_only")}
+    assert flags == {("demo_shop_orders", "units_sold", "impossible_value"),
+                     ("demo_shop_orders", "order_id", "near_duplicate"),
+                     ("demo_shop_customers", "rating", "impossible_value")}
+    assert all(i["plain"] for i in src.issues)
+    dates = next(i for i in src.issues if i["column"] == "order_date")
+    assert dates["examples"] and all(e["before"] != e["after"] for e in dates["examples"])
+    # Flags can't be "approved" away: they stay unfixed, so the agent's caveats keep mentioning them.
+    src = sources.apply_fixes(store, src, [i["id"] for i in src.issues])
+    assert not any(i.get("flag_only") and i["id"] in src.approved for i in src.issues)
+
+
+def test_upload_page_offers_one_limit_and_the_new_formats(tmp_state, monkeypatch):
+    from web import main
+
+    monkeypatch.setattr(main, "store", Store())
+    page = TestClient(main.app).get("/upload").text
+    assert f'data-max-files="{sources.MAX_FILES}"' in page and ".xlsx" in page and ".json" in page
+    assert 'href="/">Or use the example data' in page and "/static/intake.css" in page
+
+
+def test_flags_reach_the_agent_as_caveats(store):
+    """agent.cleaning_caveats lists unapproved issues with a fix or an action; flags carry action "flag" and
+    can't be approved, so an answer that uses the column always mentions them."""
+    from pathlib import Path
+
+    import agent
+
+    path = Path("bench/messy/demo_shop.xlsx")
+    src = sources.ingest(store, [(path.name, path.read_bytes())])
+    src = sources.apply_fixes(store, src, [i["id"] for i in src.issues])
+    run = agent.Agent(src, "units by city", client=object())
+    run.con = src.connect()
+    try:
+        run.run_sql("SELECT city, sum(units_sold) AS units FROM demo_shop_orders GROUP BY 1", "units by city")
+        assert any("units_sold" in c for c in run.cleaning_caveats("q1"))
+    finally:
+        run.con.close()

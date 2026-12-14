@@ -17,9 +17,12 @@ Wiring notes:
 """
 from __future__ import annotations
 
+import math
 import re
 import unicodedata
 from dataclasses import dataclass, field
+from datetime import date, datetime
+from decimal import Decimal
 
 import duckdb
 import pandas as pd
@@ -80,9 +83,12 @@ class Issue:
     detail: str  # plain English
     rows_affected: int
     fix: Fix | None = None
-    action: str | None = None  # "dedupe", "drop_empty_rows" or "drop_column"; see the module notes
-    examples: list[str] = field(default_factory=list)
+    action: str | None = None  # "dedupe", "drop_empty_rows", "drop_column" or "flag"; see the module notes
+    samples: list[str] = field(default_factory=list)  # raw values that show the problem
     routine: bool = False  # the fix only sets a type: every value already reads cleanly, nothing is lost
+    plain: str = ""  # one plain sentence for people: what the fix does, or what the flag means
+    examples: list[dict] = field(default_factory=list)  # up to 3 {"before", "after"} pairs from real values
+    flag_only: bool = False  # nothing to fix: the rows are kept and flagged (impossible_value, near_duplicate)
 
 
 # ---------- headers ----------
@@ -228,6 +234,16 @@ def _as_text(s: pd.Series) -> pd.Series:
     if pd.api.types.is_string_dtype(s) and not s.dtype == object:
         return s.astype(object).where(s.notna(), None)
     return s.map(lambda v: None if v is None or (not isinstance(v, str) and pd.isna(v)) else str(v)).astype(object)
+
+
+def _n(count: int, noun: str) -> str:
+    """'1 row', '1,204 rows'."""
+    return f"{count:,} {noun}{'' if count == 1 else 's'}"
+
+
+def _and(items) -> str:
+    items = list(items)
+    return items[0] if len(items) == 1 else ", ".join(items[:-1]) + " and " + items[-1]
 
 
 def _examples(values, n: int = 5) -> list[str]:
@@ -389,12 +405,36 @@ class _Checker:
         ).fetchall()]
         return changed, failed, converted, bad
 
+    def before_after(self, col: str, expr: str, n: int = 3) -> list[dict]:
+        """Up to n real values the fix changes, as {"before", "after"}, one per way of writing them."""
+        c = quote(col)
+        rows = self.con.execute(
+            f"SELECT b, a FROM (SELECT {c} AS b, {expr} AS a, count(*) AS k FROM t WHERE {c} IS NOT NULL GROUP BY 1, 2)"
+            " WHERE b IS DISTINCT FROM CAST(a AS VARCHAR) ORDER BY k DESC, b LIMIT 200").fetchall()
+        out, shapes = [], set()
+        for pick_new_shape in (True, False):
+            for before, after in rows:
+                shape = re.sub(r"\d+", "9", re.sub(r"[^\W\d_]+", "a", before))
+                pair = {"before": show_value(before), "after": show_value(after)}
+                if len(out) == n or pair in out or pair["before"] == pair["after"] or (pick_new_shape and shape in shapes):
+                    continue
+                shapes.add(shape)
+                out.append(pair)
+        return out
+
+    def values(self, expr: str) -> pd.Series:
+        return self.con.execute(f"SELECT {expr} AS v FROM t").df()["v"]
+
     def close(self):
         self.con.close()
 
 
-def detect(df: pd.DataFrame, table: str) -> list[Issue]:
-    """Every problem found in one table, in column order with table-level issues first."""
+def detect(df: pd.DataFrame, table: str, today: date | None = None) -> list[Issue]:
+    """Every problem found in one table: table-level issues, then each column's, then the flags.
+
+    Flags (``flag_only``) change nothing: impossible values (a negative quantity, a 1-5 rating of 7, a date
+    in the future) and near-duplicate rows are kept and explained, so answers can mention them.
+    """
     issues: list[Issue] = []
     original = ["" if c is None else str(c) for c in df.columns]
     names = clean_header(df.columns)
@@ -403,7 +443,11 @@ def detect(df: pd.DataFrame, table: str) -> list[Issue]:
         issues.append(Issue(table, None, "messy_headers",
                             f"{len(renames)} column names were blank, repeated or hard to type, so they were renamed: "
                             + ", ".join(renames[:8]) + (" ..." if len(renames) > 8 else "") + ".",
-                            0, examples=renames[:5]))
+                            0, samples=renames[:5],
+                            plain=f"Renamed {_n(len(renames), 'column')} so "
+                                  f"{'they are' if len(renames) > 1 else 'it is'} easy to use in questions.",
+                            examples=[{"before": o or "(blank)", "after": n} for o, n in zip(original, names, strict=True)
+                                      if o != n][:3]))
     df = df.set_axis(names, axis=1)
     n_rows = len(df)
     if n_rows == 0:
@@ -419,8 +463,9 @@ def detect(df: pd.DataFrame, table: str) -> list[Issue]:
         blank[c] = raw[c].isna() | (raw[c].fillna("").str.strip(WS) == "")
     empty_rows = blank.all(axis=1)
     if empty_rows.any():
-        issues.append(Issue(table, None, "empty_rows", f"{int(empty_rows.sum())} rows have no values at all.",
-                            int(empty_rows.sum()), action="drop_empty_rows"))
+        n = int(empty_rows.sum())
+        issues.append(Issue(table, None, "empty_rows", f"{n} rows have no values at all.", n,
+                            action="drop_empty_rows", plain=f"Leaves out {_n(n, 'row')} with no values at all."))
 
     # Exact duplicate rows, not counting empty rows (reported above).
     full = df[~empty_rows]
@@ -428,17 +473,30 @@ def detect(df: pd.DataFrame, table: str) -> list[Issue]:
     if dup_mask.any():
         issues.append(Issue(table, None, "duplicate_rows",
                             f"{int(dup_mask.sum())} rows are exact copies of an earlier row.",
-                            int(dup_mask.sum()), action="dedupe"))
+                            int(dup_mask.sum()), action="dedupe",
+                            plain=f"Leaves out {_n(int(dup_mask.sum()), 'row')} that "
+                                  f"{'are exact copies' if dup_mask.sum() > 1 else 'is an exact copy'} of an earlier row."))
     distinct_rows = full[~dup_mask] if len(full) else full
 
     frame = pd.DataFrame({c: raw[c] for c in text_cols}) if text_cols else None
     checker = _Checker(frame) if frame is not None else None
+    values: dict[str, pd.Series] = {}
     try:
         for name in names:
             issues.extend(_column_issues(table, name, df[name], cols.get(name), distinct_rows, checker, name == names[0]))
+        for issue in issues:
+            if issue.fix and checker and not issue.examples:
+                issue.examples = checker.before_after(issue.fix.column, issue.fix.sql_expr)
+        values = _typed_values(df, names, issues, checker)
     finally:
         if checker:
             checker.close()
+    for name, vals in values.items():
+        issues.extend(_impossible_values(table, name, vals, df[name], today))
+    keep = ~empty_rows
+    if dup_mask.any():
+        keep[dup_mask[dup_mask].index] = False
+    issues.extend(_near_duplicates(table, df[keep], names, raw))
     return issues
 
 
@@ -446,14 +504,15 @@ def _column_issues(table, name, series, col: _Column | None, distinct_rows, chec
     out: list[Issue] = []
     if col is None:  # typed column (numbers, dates, booleans)
         if series.isna().all():
-            out.append(Issue(table, name, "empty_column", f"Column {name} has no values.", len(series), action="drop_column"))
+            out.append(Issue(table, name, "empty_column", f"Column {name} has no values.", len(series), action="drop_column",
+                             plain=f"Leaves out {name}, which has no values."))
         else:
             out.extend(_duplicate_ids(table, name, distinct_rows, first))
         return out
     if col.values.empty:
         out.append(Issue(table, name, "empty_column",
                          f"Column {name} has no values" + (" except null markers." if len(col.markers) else "."),
-                         len(series), action="drop_column"))
+                         len(series), action="drop_column", plain=f"Leaves out {name}, which has no values."))
         return out
 
     markers = col.markers
@@ -461,12 +520,14 @@ def _column_issues(table, name, series, col: _Column | None, distinct_rows, chec
         found = sorted(set(markers))
         shown = ", ".join(repr(m) for m in found)
         expr = f"CASE WHEN {_marker_test(quote(name), found)} THEN NULL ELSE {quote(name)} END"
+        spelled = ", ".join(sorted({v.strip(WS) for v in col.raw.dropna() if v.strip(WS).lower() in found})[:4])
         validate_expr(expr, name)
         out.append(Issue(table, name, "null_markers",
                          f"{len(markers)} values in {name} are placeholders for a missing value ({shown}); "
                          "the fix makes them empty (NULL).",
                          len(markers), Fix(name, expr, "VARCHAR", 0, "null_markers"),
-                         examples=_examples(repr(v) for v in col.raw.dropna() if v.strip(WS).lower() in found)))
+                         samples=_examples(repr(v) for v in col.raw.dropna() if v.strip(WS).lower() in found),
+                         plain=f"Treats {_n(len(markers), 'placeholder value')} in {name} ({spelled}) as empty."))
 
     converted = False
     formats, date_share, ambiguous = _date_plan(col.values)
@@ -489,8 +550,17 @@ def _column_issues(table, name, series, col: _Column | None, distinct_rows, chec
         if failed:
             detail += f" {failed} values still don't read as dates."
         odd = col.values[~col.values.str.fullmatch(r"\d{4}-\d{2}-\d{2}([ T][\d:.]+)?")]
+        if routine:
+            plain = f"Reads {name} as dates; every value already reads cleanly."
+        else:
+            plain = (f"Reads {_n(changed, 'date')} in {name} written as text"
+                     + (f" in {len(formats)} different formats." if len(formats) > 1 else "."))
+            if ambiguous:
+                plain += " Day and month could be either way round; day first was assumed."
+            if failed:
+                plain += f" {_n(failed, 'value')} still {'don' if failed > 1 else 'doesn'}'t read as a date and become empty."
         out.append(Issue(table, name, kind, detail, changed, Fix(name, expr, out_type, failed, kind),
-                         examples=_examples(odd if len(odd) else col.values), routine=routine))
+                         samples=_examples(odd if len(odd) else col.values), routine=routine, plain=plain))
         converted = True
         out.extend(_leftovers(table, name, failed, bad, "dates"))
     elif number is not None:
@@ -509,8 +579,16 @@ def _column_issues(table, name, series, col: _Column | None, distinct_rows, chec
         if failed:
             detail += f" {failed} values still don't read as numbers."
         examples = col.values[col.values.str.contains(r"[^\d.\-+]", regex=True)] if variants else col.values
+        if routine:
+            plain = f"Reads {name} as numbers; every value already reads cleanly."
+        else:
+            plain = f"Reads {_n(changed, 'number')} in {name} written as text" + (
+                f" with {_and(variants)}." if variants else ".")
+            if failed:
+                plain += f" {_n(failed, 'value')} still {'don' if failed > 1 else 'doesn'}'t read as a number and become empty."
         out.append(Issue(table, name, "number_as_text", detail, changed,
-                         Fix(name, expr, out_type, failed, "number_as_text"), examples=_examples(examples), routine=routine))
+                         Fix(name, expr, out_type, failed, "number_as_text"), samples=_examples(examples), routine=routine,
+                         plain=plain))
         converted = True
         out.extend(_leftovers(table, name, failed, bad, "numbers"))
     else:
@@ -521,7 +599,9 @@ def _column_issues(table, name, series, col: _Column | None, distinct_rows, chec
             minority = int(round(len(col.values) * (1 - ranked[0][1])))
             out.append(Issue(table, name, "mixed_types",
                              f"{name} mixes kinds of values ({mix}), so it can't be read as one type; "
-                             "answers using it need care.", minority, examples=_examples(col.values)))
+                             "answers using it need care.", minority, samples=_examples(col.values),
+                             plain=f"{name} mixes kinds of values ({mix}), so it can't be read as one type. "
+                                   "Kept as text; answers using it need care."))
 
     if not converted:
         out.extend(_text_issues(table, name, col))
@@ -535,7 +615,10 @@ def _leftovers(table, name, failed, bad, what) -> list[Issue]:
     shown = ", ".join(repr(b) for b in bad)
     return [Issue(table, name, "mixed_types",
                   f"{failed} values in {name} aren't {what} (such as {shown}); after the fix they are empty (NULL).",
-                  failed, examples=bad)]
+                  failed, samples=bad,
+                  plain=f"{_n(failed, 'value')} in {name} {'are' if failed > 1 else 'is'}n't {what} "
+                        f"(such as {', '.join(bad[:2])}); the fix leaves {'them' if failed > 1 else 'it'} empty.",
+                  examples=[{"before": b, "after": "empty"} for b in bad[:3]])]
 
 
 def _text_issues(table, name, col: _Column) -> list[Issue]:
@@ -549,7 +632,8 @@ def _text_issues(table, name, col: _Column) -> list[Issue]:
         out.append(Issue(table, name, "whitespace",
                          f"{len(padded)} values in {name} have spaces before or after them; the fix trims them.",
                          len(padded), Fix(name, expr, "VARCHAR", 0, "whitespace"),
-                         examples=_examples(padded.map(repr))))
+                         samples=_examples(padded.map(repr)),
+                         plain=f"Trims stray spaces around {_n(len(padded), 'value')} in {name}."))
 
     values = col.values
     if values.str.len().mean() > 40:
@@ -577,7 +661,13 @@ def _text_issues(table, name, col: _Column) -> list[Issue]:
         detail += " The fix uses the most common spelling of each."
     else:
         detail += " There are too many to fix one by one."
-    out.append(Issue(table, name, "case_variants", detail, affected, fix, examples=examples))
+    if fix:
+        plain = (f"Writes {name} one way: {_n(affected, 'value')} with different capitals"
+                 " change to the most common spelling.")
+    else:
+        plain = (f"{_n(affected, 'value')} in {name} use a less common capitalisation; "
+                 "there are too many to fix one by one.")
+    out.append(Issue(table, name, "case_variants", detail, affected, fix, samples=examples, plain=plain))
     return out
 
 
@@ -615,4 +705,236 @@ def _duplicate_ids(table, name, distinct_rows, first: bool) -> list[Issue]:
     return [Issue(table, name, "duplicate_ids",
                   f"{name} looks like an id but {extra} rows repeat an id used by a different row; "
                   "counts should use COUNT(DISTINCT ...) or the duplicates need checking.",
-                  extra, examples=_examples(repeated.astype(str)))]
+                  extra, samples=_examples(repeated.astype(str)),
+                  plain=f"{_n(extra, 'row')} reuse an {name} that another row already has. Kept as is; "
+                        "counts should count distinct ids.")]
+
+
+# ---------- examples for people ----------
+
+MONTHS = ("Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec")
+
+
+def show_value(v) -> str:
+    """A value the way a person would write it: 3 Jan 2026, 1200, 12.5, "delhi " (spaces made visible), empty."""
+    if v is None or (isinstance(v, float) and math.isnan(v)) or v is pd.NaT:
+        return "empty"
+    if isinstance(v, (datetime, pd.Timestamp)):
+        day = f"{v.day} {MONTHS[v.month - 1]} {v.year}"
+        if (v.hour, v.minute, v.second) == (0, 0, 0):
+            return day
+        return day + (f" {v:%H:%M}" if v.second == 0 else f" {v:%H:%M:%S}")
+    if isinstance(v, date):
+        return f"{v.day} {MONTHS[v.month - 1]} {v.year}"
+    if isinstance(v, (float, Decimal)):
+        text = f"{v:f}"
+        if "." in text:
+            text = text.rstrip("0").rstrip(".")
+        return text.replace("-", "−")
+    if isinstance(v, int):
+        return str(v).replace("-", "−")
+    text = str(v)
+    if text != text.strip(WS) or text == "":
+        return f"“{text}”"
+    return text
+
+
+# ---------- flags: impossible values and near-duplicate rows ----------
+
+# Columns that can't go below zero, unless they're a change, balance or the like.
+NEVER_NEGATIVE = re.compile(r"(^|_)(units?|qty|quantity|quantities|count|counts|price|prices|amount|amounts|sold|"
+                            r"cost|costs|stock|items?|pieces|age|weight|height|length|duration)(_|$)")
+CAN_BE_NEGATIVE = re.compile(r"(^|_)(change|delta|diff|difference|balance|net|profit|loss|margin|adjust\w*|"
+                             r"return\w*|refund\w*|discount\w*|growth|variance|temp\w*|lat|lng|lon|latitude|longitude)(_|$)")
+SCORE_NAME = re.compile(r"(^|_)(rating|ratings|score|scores|stars|grade|nps)(_|$)")
+SCALES = ((1, 5), (0, 5), (1, 10), (0, 10), (0, 100))
+PERCENT_NAME = re.compile(r"(^|_)(pct|percent|percentage|share)(_|$)|_pct$|pct_")
+FUTURE_OK = re.compile(r"(due|expir|estimat|planned|scheduled|deadline|forecast|target|until|end|valid|next|renew)")
+NUMBER_FIX_KINDS = ("number_as_text",)
+DATE_FIX_KINDS = ("date_as_text", "mixed_date_formats")
+
+
+def _typed_values(df: pd.DataFrame, names, issues: list[Issue], checker) -> dict[str, pd.Series]:
+    """Each number or date column as the cleaned view will read it (floats or Timestamps), row for row."""
+    fixes = {i.fix.column: i.fix for i in issues if i.fix and i.kind in NUMBER_FIX_KINDS + DATE_FIX_KINDS}
+    out = {}
+    for name in names:
+        s = df[name]
+        t = pd.api.types
+        if name in fixes and checker is not None:
+            v = checker.values(fixes[name].sql_expr)
+            if fixes[name].kind in DATE_FIX_KINDS:
+                out[name] = pd.to_datetime(v, errors="coerce")
+            else:
+                out[name] = pd.to_numeric(v.astype(object).map(lambda x: None if x is None or pd.isna(x) else float(x)),
+                                          errors="coerce")
+        elif t.is_bool_dtype(s):
+            continue
+        elif t.is_numeric_dtype(s):
+            out[name] = s.astype(float).reset_index(drop=True)
+        elif t.is_datetime64_any_dtype(s):
+            out[name] = pd.to_datetime(s, errors="coerce").reset_index(drop=True)
+    return out
+
+
+def _label(name: str) -> str:
+    return name.replace("_", " ")
+
+
+def _flag(table, name, kind, plain, rows, raw_values, after="kept, flagged") -> Issue:
+    shown = _examples(show_value(v) if not isinstance(v, str) else show_value(v) for v in raw_values)
+    return Issue(table, name, kind, plain, rows, action="flag", flag_only=True, plain=plain,
+                 samples=shown, examples=[{"before": v, "after": after} for v in shown[:3]])
+
+
+def _impossible_values(table, name, vals: pd.Series, raw: pd.Series, today: date | None) -> list[Issue]:
+    """At most one flag per column: values its name or its other values say can't be right."""
+    raw = raw.reset_index(drop=True)
+    v = vals.dropna()
+    if len(v) < 5:
+        return []
+    label = _label(name)
+    if pd.api.types.is_datetime64_any_dtype(vals):
+        today = pd.Timestamp(today or date.today())
+        parts, mask = [], pd.Series(False, index=vals.index)
+        old = vals < pd.Timestamp(1900, 1, 1)
+        if old.any():
+            parts.append(f"{_n(int(old.sum()), 'row')} {'have' if old.sum() > 1 else 'has'} a {label} before 1900 "
+                         f"(earliest: {show_value(vals[old].min())}).")
+            mask |= old
+        future = vals > today + pd.Timedelta(days=1)
+        if future.any() and not FUTURE_OK.search(name) and future.sum() <= 0.1 * len(v):
+            parts.append(f"{_n(int(future.sum()), 'row')} {'have' if future.sum() > 1 else 'has'} a {label} in the future "
+                         f"(latest: {show_value(vals[future].max())}).")
+            mask |= future
+        if not parts:
+            return []
+        return [_flag(table, name, "impossible_value", " ".join(parts) + " Kept, but flagged.", int(mask.sum()),
+                      raw[mask.fillna(False)].dropna())]
+    if NEVER_NEGATIVE.search(name) and not CAN_BE_NEGATIVE.search(name):
+        neg = vals < 0
+        if neg.any() and neg.sum() <= 0.25 * len(v):
+            n = int(neg.sum())
+            return [_flag(table, name, "impossible_value",
+                          f"{_n(n, 'row')} {'have' if n > 1 else 'has'} a negative {label} "
+                          f"(lowest: {show_value(vals[neg].min())}). Kept, but flagged.", n, raw[neg])]
+    if SCORE_NAME.search(name) and len(v) >= 20:
+        for lo, hi in SCALES:
+            inside = v.between(lo, hi)
+            if inside.mean() >= 0.95:
+                break
+        else:
+            return []
+        if inside.all() or not ((v[inside] % 1 == 0).mean() > 0.95 or hi == 100):
+            return []
+        out = (vals < lo) | (vals > hi)
+        n = int(out.sum())
+        odd = sorted(set(vals[out].tolist()))
+        return [_flag(table, name, "impossible_value",
+                      f"{_n(n, 'row')} {'have' if n > 1 else 'has'} a {label} outside its {lo}–{hi} range "
+                      f"({', '.join(show_value(x) for x in odd[:3])}). Kept, but flagged.", n, raw[out])]
+    if PERCENT_NAME.search(name):
+        bad = (vals > 100) | (vals < 0)
+        if bad.any() and bad.sum() <= 0.05 * len(v):
+            n = int(bad.sum())
+            worst = vals[bad].max() if (vals[bad] > 100).any() else vals[bad].min()
+            return [_flag(table, name, "impossible_value",
+                          f"{_n(n, 'row')} {'have' if n > 1 else 'has'} a {label} outside 0–100% "
+                          f"(such as {show_value(worst)}). Kept, but flagged.", n, raw[bad])]
+    return []
+
+
+NEAR_DUP_MAX_ROWS = 200_000
+CHANCE_PAIRS = 0.05  # expected number of row pairs that would match by chance
+
+
+def _near_duplicates(table, rows: pd.DataFrame, names, raw: dict[str, pd.Series]) -> list[Issue]:
+    """Rows that copy an earlier row once spaces and capitals are ignored and a unique id is set aside, or
+    that match an earlier row in every column but one. Exact copies are reported as duplicate_rows instead."""
+    n = len(rows)
+    if n < 4 or n > NEAR_DUP_MAX_ROWS or len(names) < 3:
+        return []
+    codes = {}
+    for c in names:
+        if c in raw:
+            s = raw[c].loc[rows.index].map(lambda x: None if x is None else x.strip(WS).lower() or None)
+            s = s.where(~s.isin(NULL_MARKERS), None)
+        else:
+            s = rows[c]
+        codes[c] = pd.Series(pd.factorize(s, use_na_sentinel=True)[0], index=rows.index)
+    frame = pd.DataFrame(codes)
+    unique = {c: frame[c].nunique() for c in names}
+    # The table's own id, which a re-entered row gets anew: "id", an id named after the table, or a unique first column.
+    ids = [c for c in names if unique[c] >= 0.95 * n and (_looks_like_key(table, c) or c == names[0])][:1]
+    rest = [c for c in names if c not in ids]
+    if len(rest) < 2:
+        return []
+    key = frame[rest]
+    # Chance that two different records agree on a column: the sum of squared value shares. Matches are only
+    # called copies when the columns compared would almost never all agree by chance.
+    agree = {c: float(((frame[c].value_counts() / n) ** 2).sum()) for c in rest}
+
+    def by_chance(cols) -> float:
+        return n * (n - 1) / 2 * math.prod(agree[c] for c in cols)
+
+    copies = key.duplicated(keep="first")
+    if copies.sum() > 0.05 * n or by_chance(rest) > CHANCE_PAIRS:
+        copies[:] = False
+    parts, flagged, pairs, differs = [], copies.copy(), [], None
+    if copies.any():
+        first = key.duplicated(keep=False) & ~copies
+        k = int(copies.sum())
+        aside = f" and {_and(ids)} {'is' if len(ids) == 1 else 'are'} set aside" if ids else ""
+        parts.append(f"{_n(k, 'row')} {'look' if k > 1 else 'looks'} like a copy of an earlier row once spaces and "
+                     f"capitals are ignored{aside}.")
+        pairs += _pairs(key, copies, first)
+    if ids and len(rest) >= 4:  # a re-entered record with one value changed: only when rows have their own id
+        counts = {}
+        for c in rest:
+            if ID_NAME.search(c) or by_chance([o for o in rest if o != c]) > CHANCE_PAIRS:
+                continue  # a different customer or order is a different record; common values match by chance
+            others = key.drop(columns=c)
+            m = others.duplicated(keep="first") & ~flagged
+            if m.any() and m.sum() <= 0.02 * n:
+                counts[c] = m
+        if counts:
+            differs = max(counts, key=lambda c: int(counts[c].sum()))
+            m = counts[differs]
+            for c in counts:
+                m = m | counts[c]
+            k = int(m.sum())
+            parts.append(f"{_n(k, 'row')} {'match' if k > 1 else 'matches'} an earlier row in every column but one "
+                         f"(most often {differs}).")
+            m_first = key.drop(columns=differs).duplicated(keep=False) & ~counts[differs]
+            pairs += _pairs(key.drop(columns=differs), counts[differs], m_first)
+            flagged = flagged | m
+    if not parts:
+        return []
+    column = differs or (ids[0] if ids else None)
+    examples = []
+    positions = {ix: i for i, ix in enumerate(rows.index)}
+    for dup_ix, orig_ix in pairs[:3]:
+        examples.append({"before": f"row {positions[dup_ix] + 1}: " + _row_text(rows, names, dup_ix),
+                         "after": f"like row {positions[orig_ix] + 1}; kept, flagged"})
+    plain = " ".join(parts) + " Kept, but flagged."
+    return [Issue(table, column, "near_duplicate", plain, int(flagged.sum()), action="flag", flag_only=True,
+                  plain=plain, examples=examples, samples=[e["before"] for e in examples])]
+
+
+def _pairs(key: pd.DataFrame, copies: pd.Series, firsts: pd.Series) -> list[tuple]:
+    """(copy's index, earlier row's index) for the first few copies."""
+    tuples = key.apply(tuple, axis=1) if len(key) <= 20_000 else None
+    out = []
+    for ix in copies[copies].index[:3]:
+        if tuples is None:
+            break
+        match = tuples[(tuples == tuples[ix]) & firsts]
+        if len(match):
+            out.append((ix, match.index[0]))
+    return out
+
+
+def _row_text(rows: pd.DataFrame, names, ix) -> str:
+    text = " · ".join("empty" if v is None or (not isinstance(v, str) and pd.isna(v)) else show_value(v)
+                      for v in rows.loc[ix, names].tolist())
+    return text if len(text) <= 90 else text[:89] + "…"

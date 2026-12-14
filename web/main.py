@@ -390,7 +390,7 @@ async def upload(request: Request, files: list[UploadFile] = File(...)):  # noqa
         return error(400, str(e))
     except Exception:
         log.exception("Upload failed")
-        return error(400, "Couldn't read those files. Check they're CSV, Parquet, SQLite or DuckDB.")
+        return error(400, "Couldn't read those files. Check they're CSV, Excel, JSON, Parquet, SQLite or DuckDB.")
     return {"id": src.id, "url": f"/sources/{src.id}"}
 
 
