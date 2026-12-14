@@ -313,3 +313,31 @@ def test_demo_workbook_uploads_and_flags_its_problems(store):
     # Flags can't be "approved" away: they stay unfixed, so the agent's caveats keep mentioning them.
     src = sources.apply_fixes(store, src, [i["id"] for i in src.issues])
     assert not any(i.get("flag_only") and i["id"] in src.approved for i in src.issues)
+
+
+def test_upload_page_offers_one_limit_and_the_new_formats(tmp_state, monkeypatch):
+    from web import main
+
+    monkeypatch.setattr(main, "store", Store())
+    page = TestClient(main.app).get("/upload").text
+    assert f'data-max-files="{sources.MAX_FILES}"' in page and ".xlsx" in page and ".json" in page
+    assert 'href="/">Or use the example data' in page and "/static/intake.css" in page
+
+
+def test_flags_reach_the_agent_as_caveats(store):
+    """agent.cleaning_caveats lists unapproved issues with a fix or an action; flags carry action "flag" and
+    can't be approved, so an answer that uses the column always mentions them."""
+    from pathlib import Path
+
+    import agent
+
+    path = Path("bench/messy/demo_shop.xlsx")
+    src = sources.ingest(store, [(path.name, path.read_bytes())])
+    src = sources.apply_fixes(store, src, [i["id"] for i in src.issues])
+    run = agent.Agent(src, "units by city", client=object())
+    run.con = src.connect()
+    try:
+        run.run_sql("SELECT city, sum(units_sold) AS units FROM demo_shop_orders GROUP BY 1", "units by city")
+        assert any("units_sold" in c for c in run.cleaning_caveats("q1"))
+    finally:
+        run.con.close()
