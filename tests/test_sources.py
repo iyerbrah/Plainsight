@@ -341,3 +341,80 @@ def test_flags_reach_the_agent_as_caveats(store):
         assert any("units_sold" in c for c in run.cleaning_caveats("q1"))
     finally:
         run.con.close()
+
+
+def test_csv_title_lines_above_the_header_are_skipped(store):
+    data = b'"Shop export, March 2026"\n\nOrder ID,City,Units\n1,Delhi,3\n2,Pune,4\n3,Goa,5\n'
+    src = sources.ingest(store, [("shop.csv", data)])
+    assert src.tables[0]["columns"] == ["order_id", "city", "units"] and src.tables[0]["rows"] == 3
+    # A header with a blank name is still the header.
+    src = sources.ingest(store, [("blank.csv", b"a,,c,d\n1,2,3,4\n5,6,7,8\n")])
+    assert src.tables[0]["rows"] == 2 and src.tables[0]["columns"][0] == "a"
+
+
+def test_excel_date_cells_and_day_numbers_become_dates(store):
+    import datetime
+    data = _xlsx({"Sheet1": [["order_date", "units"],
+                             [datetime.datetime(2026, 1, 2), 3],
+                             [46024, 4],  # an Excel day number in a cell not formatted as a date: 2 Jan 2026
+                             ["2026-01-05", 5],
+                             [datetime.datetime(2026, 3, 1, 14, 30), 6]]})
+    src = sources.ingest(store, [("days.xlsx", data)])
+    src = sources.apply_fixes(store, src, [i["id"] for i in src.issues])
+    con = src.connect()
+    try:
+        got = [r[0] for r in con.execute("SELECT order_date FROM days").fetchall()]
+    finally:
+        con.close()
+    assert [g.date() if isinstance(g, datetime.datetime) else g for g in got] == [
+        datetime.date(2026, 1, 2), datetime.date(2026, 1, 2), datetime.date(2026, 1, 5), datetime.date(2026, 3, 1)]
+    # Numbers in a column that isn't about dates stay numbers.
+    src = sources.ingest(store, [("n.xlsx", _xlsx({"S": [["amount"], [46025], [30000], [41000]]}))])
+    con = src.connect()
+    try:
+        assert con.execute("SELECT sum(amount) FROM n").fetchone()[0] == 46025 + 30000 + 41000
+    finally:
+        con.close()
+
+
+def test_demo_workbook_end_to_end_over_http(tmp_state, monkeypatch):
+    """Upload demo_shop.xlsx through the API, read the cleaning page, approve the fixes, preview the cleaned rows."""
+    import json
+    import re
+    from pathlib import Path
+
+    from web import main
+
+    store = Store()
+    monkeypatch.setattr(main, "store", store)
+    monkeypatch.setattr(main, "limiter", Limiter(store, per_hour=10, daily_usd=2))
+    client = TestClient(main.app)
+    path = Path("bench/messy/demo_shop.xlsx")
+    response = client.post("/api/sources", files=[("files", (path.name, path.read_bytes(), "application/octet-stream"))])
+    assert response.status_code == 200, response.text
+    source_id = response.json()["id"]
+
+    page = client.get(f"/sources/{source_id}").text
+    assert "2 tables, 240 rows. 4 fixes to review, 3 applied on upload. 3 things flagged." in page
+    # The cleaning list is drawn by source.js from the issues embedded in the page.
+    embedded = re.search(r'<script id="issues-data" type="application/json">(.*?)</script>', page, re.S).group(1)
+    shown = json.loads(embedded)
+    plain = [i["plain"] for i in shown]
+    assert "1 row has a negative units sold (lowest: −5). Kept, but flagged." in plain
+    assert any("looks like a copy of an earlier row" in p for p in plain)
+    assert any("outside its 1–5 range (7)" in p for p in plain)
+    dates = next(i for i in shown if i["column"] == "order_date")
+    assert dates["plain"].startswith("Reads ") and {"before": "21/11/2026", "after": "21 Nov 2026"} in dates["examples"]
+
+    src = sources.get(store, source_id)
+    approve = [i["id"] for i in src.issues if (i.get("fix") or i.get("action")) and not i.get("flag_only")]
+    saved = client.post(f"/api/sources/{source_id}/fixes", json={"approved": [i["id"] for i in src.issues]})
+    assert saved.status_code == 200 and sorted(saved.json()["approved"]) == sorted(approve)
+
+    preview = client.get(f"/api/sources/{source_id}/preview", params={"table": "demo_shop_orders"}).json()
+    rows = [dict(zip(preview["columns"], r, strict=True)) for r in preview["rows"]]
+    assert preview["total"] == 180
+    assert all(r["order_date"][:4] == "2026" and r["order_date"][4] == "-" for r in rows)  # every format read as a date
+    assert {r["city"] for r in rows} <= {"Delhi", "Mumbai", "Bengaluru", "Chennai", "Pune", "Kolkata"}
+    raw = client.get(f"/api/sources/{source_id}/preview", params={"table": "demo_shop_orders", "raw": "1"}).json()
+    assert any(r[raw["columns"].index("city")] != r[raw["columns"].index("city")].strip().title() for r in raw["rows"])
