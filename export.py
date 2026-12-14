@@ -56,22 +56,35 @@ plt.rcParams.update({"axes.prop_cycle": plt.cycler(color=SERIES), "axes.spines.t
                      "figure.dpi": 110})
 
 
+def _flat(d, prefix=""):
+    out = {}
+    for k, v in d.items():
+        key = f"{prefix}{k}"
+        if isinstance(v, dict):
+            out.update(_flat(v, key + "_"))
+        elif isinstance(v, (list, tuple)) and len(v) <= 20 and all(not isinstance(x, (dict, list)) for x in v):
+            for i, x in enumerate(v):
+                out[f"{key}_{i + 1}"] = x
+        else:
+            out[key] = v
+    return out
+
+
 def as_frame(value):
-    """A Python step's `result` as a table, the way the app showed it."""
-    if value is None or isinstance(value, pd.DataFrame):
-        return value
+    """A Python step's `result` as the table the app showed: a DataFrame as is, a dict or a single value
+    as name/value rows."""
+    if value is None:
+        return None
     if isinstance(value, pd.Series):
-        return value.reset_index() if value.index.name or not isinstance(value.index, pd.RangeIndex) \
+        value = value.reset_index() if value.index.name or not isinstance(value.index, pd.RangeIndex) \
             else value.to_frame()
+    if isinstance(value, pd.DataFrame):
+        if not isinstance(value.index, pd.RangeIndex) or value.index.name:
+            value = value.reset_index()
+        return value.set_axis([str(c) for c in value.columns], axis=1)
     if isinstance(value, dict):
-        if set(value) >= {"columns", "rows"}:
-            return pd.DataFrame(value["rows"], columns=value["columns"])
-        if all(not isinstance(v, (list, tuple, dict)) for v in value.values()):
-            return pd.DataFrame([value])
-        return pd.DataFrame(value)
-    if isinstance(value, (list, tuple)):
-        return pd.DataFrame(value)
-    return pd.DataFrame({"result": [value]})
+        return pd.DataFrame([[str(k), v] for k, v in _flat(value).items()], columns=["name", "value"])
+    return pd.DataFrame([["result", value]], columns=["name", "value"])
 
 
 def _num(v):
@@ -440,18 +453,29 @@ def _answer_md(f: Finding) -> str:
     return "\n\n".join(p for p in parts if p)
 
 
-def _python_imports(code: str, has_stats: bool) -> list[str]:
-    lines = []
-    if "scipy" in code:
-        lines.append("import scipy\nimport scipy.stats")
+def stats_names(path: Path) -> list[str]:
+    """The public functions in stats.py, which Python steps can call by bare name, as in the app."""
+    import ast
+
+    tree = ast.parse(path.read_text(encoding="utf-8"))
+    return [n.name for n in tree.body if isinstance(n, ast.FunctionDef) and not n.name.startswith("_")]
+
+
+def _python_imports(code: str, stats_file: Path | None) -> list[str]:
+    """What the app's Python sandbox gives every step: numpy, pandas, scipy.stats and the stats helpers."""
+    if not code.strip():
+        return []
+    lines = ["import scipy\nimport scipy.stats"]
     if "statsmodels" in code or re.search(r"\bsm\.|\bsmf\.", code):
         lines.append("import statsmodels.api as sm\nimport statsmodels.formula.api as smf")
-    if has_stats:
-        lines.append("import stats  # Plainsight's statistics helpers, in stats.py beside this notebook")
+    if stats_file:
+        names = stats_names(stats_file)
+        lines.append("import stats  # Plainsight's statistics helpers, in stats.py beside this notebook"
+                     + (f"\nfrom stats import {', '.join(names)}" if names else ""))
     return lines
 
 
-def build_notebook(fs: list[Finding], source_name: str, tables: list[dict], has_stats: bool,
+def build_notebook(fs: list[Finding], source_name: str, tables: list[dict], stats_file: Path | None,
                    exported: str) -> nbformat.NotebookNode:
     nb = nbformat.v4.new_notebook()
     nb.metadata["kernelspec"] = {"name": "python3", "display_name": "Python 3", "language": "python"}
@@ -471,7 +495,7 @@ def build_notebook(fs: list[Finding], source_name: str, tables: list[dict], has_
 
     all_code = "\n".join(p.get("code") or "" for f in fs for p in f.pythons)
     setup = ["import duckdb", "import matplotlib.pyplot as plt", "import numpy as np", "import pandas as pd",
-             "from pathlib import Path", *_python_imports(all_code, has_stats)]
+             "from pathlib import Path", *_python_imports(all_code, stats_file)]
     cells.append(_md("## Setup"))
     cells.append(_code("\n".join(setup)))
     cells.append(_md("Chart helpers: the same code Plainsight uses to draw its PDF charts."))
@@ -577,7 +601,8 @@ def notebook_zip(store, run_id: str, get_source) -> bytes | None:
     fs = findings(thread(store, run))
     sqls = [q["sql"] for f in fs for q in f.queries if q.get("sql") and not q.get("error")]
     stats_file = ROOT / "stats.py"
-    has_stats = stats_file.exists() and any(re.search(r"\bstats\.", p.get("code") or "") for f in fs for p in f.pythons)
+    code = "\n".join(p.get("code") or "" for f in fs for p in f.pythons)
+    has_stats = stats_file.exists() and bool(code.strip())
     exported = time.strftime("%d %b %Y", time.gmtime())
 
     import tempfile
@@ -589,7 +614,7 @@ def notebook_zip(store, run_id: str, get_source) -> bytes | None:
             tables = write_tables(con, needed, folder)
         finally:
             con.close()
-        nb = build_notebook(fs, src.name, tables, has_stats, exported)
+        nb = build_notebook(fs, src.name, tables, stats_file if has_stats else None, exported)
         title = thread_title(fs)
         total = sum(t["bytes"] for t in tables)
         data_note = ("  - The data is the cleaned version of your upload: the views Plainsight queried, with the "
@@ -602,8 +627,7 @@ def notebook_zip(store, run_id: str, get_source) -> bytes | None:
         readme = README.format(
             title=title, source=src.name, exported=exported, data_note=data_note, status_note="".join(status),
             stats_line="\n  stats.py         the statistics helpers the Python steps call" if has_stats else "",
-            extra=" scipy statsmodels" if re.search(r"scipy|statsmodels|\bsm\.|\bsmf\.", "".join(
-                p.get("code") or "" for f in fs for p in f.pythons)) or has_stats else "")
+            extra=" scipy statsmodels" if code.strip() else "")
         buffer = io.BytesIO()
         with zipfile.ZipFile(buffer, "w", zipfile.ZIP_DEFLATED) as z:
             z.writestr("analysis.ipynb", nbformat.writes(nb))

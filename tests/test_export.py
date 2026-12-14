@@ -277,3 +277,32 @@ def test_upload_exports_its_cleaned_tables(tmp_state, tmp_path, monkeypatch):
     assert "cleaned version of your upload" in (tmp_path / "nb" / "README.txt").read_text()
     scope = run_cells(tmp_path / "nb", monkeypatch)
     assert float(scope["q1"]["total"][0]) == 1244.5  # the cleaned number, not the raw text
+
+
+def test_python_steps_get_the_stats_helpers(tmp_path, monkeypatch):
+    """Like the app's sandbox, a step can call the stats.py helpers by bare name; stats.py ships in the zip."""
+    from nbclient import NotebookClient
+
+    root = tmp_path / "repo"
+    root.mkdir()
+    (root / "stats.py").write_text("def doubled(df, col):\n    return {'total': float(df[col].sum() * 2)}\n\n\n"
+                                   "def _private():\n    pass\n")
+    monkeypatch.setattr(export, "ROOT", root)
+    store = Store(tmp_path / "s.db")
+    q = query_event("q1", "SELECT order_status, count(*) AS n FROM orders GROUP BY 1", "orders by status")
+    py = {"type": "python", "id": "p1", "title": "doubled", "purpose": "double it", "inputs": ["q1"],
+          "code": "result = doubled(q1, 'n')\nprint(scipy.stats.norm.cdf(0))", "error": None, "t_ms": 5,
+          "result": {"columns": ["name", "value"], "rows": [["total", 198882.0]]}}
+    chart = {"type": "kpi", "python_id": "p1", "x": None, "y": ["value"], "title": "Doubled"}
+    save(store, "s1", "Double the orders?", [q, py, chart_event(chart),
+                                             {"type": "answer", "summary": "198,882.", "claims": [], "charts": [chart]}])
+    names = unzip(export.notebook_zip(store, "s1", lambda _id: main.get_source("olist")), tmp_path / "nb")
+    assert "stats.py" in names
+    nb = nbformat.read(tmp_path / "nb" / "analysis.ipynb", as_version=4)
+    assert "from stats import doubled\n" in nb.cells[2].source + "\n"
+    NotebookClient(nb, kernel_name="python3", timeout=120, resources={"metadata": {"path": str(tmp_path / "nb")}}).execute()
+    outputs = [o for c in nb.cells if c.cell_type == "code" for o in c.get("outputs", [])]
+    assert [o for o in outputs if o.output_type == "error"] == []
+    assert "0.5" in "".join(o.get("text", "") for o in outputs if o.output_type == "stream")
+    p1 = next(c for c in nb.cells if c.cell_type == "code" and "p1 = as_frame(result)" in c.source)
+    assert "198882" in json.dumps(p1.outputs)
