@@ -10,6 +10,7 @@ The website around the agent.
   GET  /sources/<id>            review the cleaning fixes and edit the notes
   POST /api/sources/<id>/fixes, /api/sources/<id>/draft-notes, PUT /api/sources/<id>/notes
   POST /api/runs/<id>/correction   a correction in; a proposed edit to the notes out
+  POST /api/sources/<id>/first-look   3-5 insight cards streamed as NDJSON (cached per source); GET: the cache
   GET  /ops                     every run's tokens, cost, latency and outcome
   GET  /scorecard               the benchmark results
   GET  /healthz                 liveness, and the model serving
@@ -38,6 +39,7 @@ from starlette.exceptions import HTTPException
 
 import agent
 import engine
+import firstlook
 import models
 import profiler
 import sources
@@ -259,6 +261,11 @@ def history_for(parent: dict) -> list[dict]:
         turn = {"question": r["question"]}
         if answer:
             turn["summary"] = answer.get("summary", "")
+            turn["title"] = answer.get("title", "")
+            turn["python"] = [{"title": e.get("title"), "code": e.get("code"),
+                               "result": {"columns": (e.get("result") or {}).get("columns"),
+                                          "rows": (e.get("result") or {}).get("rows", [])[:8]}}
+                              for e in r["events"] if e["type"] == "python" and not e.get("error")]
             qid = answer.get("answer_query_id")
             query = next((e for e in r["events"] if e["type"] == "query" and e.get("id") == qid), None)
             if query:
@@ -475,6 +482,101 @@ class CorrectionRequest(BaseModel):
     model_config = ConfigDict(str_strip_whitespace=True)
 
     correction: str = Field(min_length=3, max_length=500)
+
+
+# --------------------------------------------------------------------------- first look
+FIRST_LOOKS_RUNNING: set[str] = set()
+FIRST_LOOK_LOCK = threading.Lock()
+
+
+def save_agent_run(result: dict, src, question: str, created: float, parent_id=None, cache_key=None, hidden=None):
+    store.save_run({
+        "id": result["id"], "created": created, "source_id": src.id, "parent_id": parent_id,
+        "question": question, "cache_key": cache_key, "hidden": int(src.hidden if hidden is None else hidden),
+        "model": result["model"], "status": result["status"], "steps": result["steps"],
+        "input_tokens": result["input_tokens"], "cached_tokens": result["cached_tokens"],
+        "output_tokens": result["output_tokens"], "cost_usd": result["cost_usd"], "latency_ms": result["latency_ms"],
+        "grounded": result["grounded"], "claims": result["claims"], "events": result["events"],
+    })
+
+
+def draft_notes_in_background(src):
+    """Uploads with no notes get a draft (for the user to review); it never replaces their notes."""
+    def work():
+        created = time.time()
+        try:
+            notes, usage = profiler.draft_notes(src)
+            store.save_draft_notes(src.id, notes[:MAX_NOTES_CHARS])
+            record_side_call(src, "notes", usage, created)
+        except Exception:
+            log.exception("Drafting notes for %s failed", src.id)
+    threading.Thread(target=work, daemon=True).start()
+
+
+@app.get("/api/sources/{source_id}/first-look")
+def get_first_look(source_id: str):
+    cached = store.get_first_look(source_id)
+    if get_source(source_id) is None or not cached or cached["insights"] is None:
+        return error(404, "No first look for this data yet.")
+    return {"insights": cached["insights"], "draft_notes": cached["draft_notes"]}
+
+
+@app.post("/api/sources/{source_id}/first-look")
+def first_look(source_id: str, request: Request):
+    src = get_source(source_id)
+    if src is None:
+        return error(404, "That upload has expired or doesn't exist. Please upload the files again.")
+    cached = store.get_first_look(src.id)
+    if cached and cached["insights"] is not None:
+        def replay():
+            yield ndjson({"type": "start", "source": src.id, "cached": True})
+            for insight in cached["insights"]:
+                yield ndjson({"type": "insight", **insight})
+            yield ndjson({"type": "done", "status": "answered", "cached": True})
+        return StreamingResponse(replay(), media_type="application/x-ndjson", headers=STREAM_HEADERS)
+    with FIRST_LOOK_LOCK:
+        if src.id in FIRST_LOOKS_RUNNING:
+            return error(409, "A first look at this data is already running.")
+        hit = limiter.take(visitor(request))
+        if hit:
+            return error(429, limit_message(hit))
+        FIRST_LOOKS_RUNNING.add(src.id)
+    events: queue.Queue = queue.Queue()
+
+    def work():
+        created = time.time()
+        try:
+            events.put({"type": "progress", "text": f"Profiling {len(src.tables)} tables, "
+                                                    f"{sum(t['rows'] for t in src.tables):,} rows"})
+            profile = profiler.profile(src)
+            if not src.example and not src.notes.strip() and not (cached and cached["draft_notes"]):
+                draft_notes_in_background(src)
+            out = firstlook.run_first_look(src, emit=events.put, profile=profile)
+            save_agent_run(out["run"], src, "first look", created, hidden=1)
+            if out["insights"]:
+                store.save_first_look(src.id, out["insights"])
+        except Exception:
+            log.exception("First look at %s failed", src.id)
+            events.put({"type": "error", "message": "Something went wrong on our side. Please try again."})
+        finally:
+            with FIRST_LOOK_LOCK:
+                FIRST_LOOKS_RUNNING.discard(src.id)
+            events.put(None)
+
+    threading.Thread(target=work, daemon=True).start()
+
+    def stream():
+        while True:
+            try:
+                event = events.get(timeout=20)
+            except queue.Empty:
+                yield ndjson({"type": "ping"})
+                continue
+            if event is None:
+                break
+            yield ndjson(event)
+
+    return StreamingResponse(stream(), media_type="application/x-ndjson", headers=STREAM_HEADERS)
 
 
 @app.post("/api/runs/{run_id}/correction")

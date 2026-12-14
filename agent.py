@@ -549,6 +549,9 @@ class Agent:
         self.charts = []
         self.answer = None
         self.deadline = MAX_SECONDS
+        self.max_calls = MAX_TOOL_CALLS
+        self.tools = TOOLS
+        self.final_tool = "final_answer"
 
     # ----------------------------------------------------------- events
     def emit(self, type_, **data):
@@ -558,9 +561,10 @@ class Agent:
 
     # ------------------------------------------------------------ model
     def call_model(self, force_final=False):
-        kwargs = dict(model=self.model, messages=self.messages, tools=TOOLS, max_completion_tokens=MAX_TOKENS_PER_CALL)
+        kwargs = dict(model=self.model, messages=self.messages, tools=self.tools,
+                      max_completion_tokens=MAX_TOKENS_PER_CALL)
         if force_final:
-            kwargs["tool_choice"] = {"type": "function", "function": {"name": "final_answer"}}
+            kwargs["tool_choice"] = {"type": "function", "function": {"name": self.final_tool}}
         if models.via_openrouter(self.model):
             kwargs["extra_body"] = models.extra_body(self.model)
         response = self.client.chat.completions.create(**kwargs)
@@ -587,10 +591,10 @@ class Agent:
         return priced if priced is not None else t.reported_cost
 
     def over_budget(self) -> str | None:
-        if self.trace.tool_calls >= MAX_TOOL_CALLS:
-            return f"{MAX_TOOL_CALLS} tool calls"
-        if self.clock() - self.started > MAX_SECONDS:
-            return f"{MAX_SECONDS} seconds"
+        if self.trace.tool_calls >= self.max_calls:
+            return f"{self.max_calls} tool calls"
+        if self.clock() - self.started > self.deadline:
+            return f"{self.deadline} seconds"
         if self.trace.input_tokens > MAX_INPUT_TOKENS:
             return "the token budget"
         return None
@@ -810,7 +814,7 @@ class Agent:
             while self.trace.status == "running":
                 reason = self.over_budget()
                 if reason:
-                    self.messages.append({"role": "user", "content": f"Budget reached ({reason}). Call final_answer now "
+                    self.messages.append({"role": "user", "content": f"Budget reached ({reason}). Call {self.final_tool} now "
                                           "with what you have, and say in caveats that the investigation was cut short."})
                 message = self.call_model(force_final=bool(reason))
                 calls = message.tool_calls or []
@@ -821,7 +825,7 @@ class Agent:
                         self.finish({"summary": text or "I couldn't finish this one.", "claims": []})
                         break
                     nudged = True
-                    self.messages.append({"role": "user", "content": "Use the tools: finish with final_answer."})
+                    self.messages.append({"role": "user", "content": f"Use the tools: finish with {self.final_tool}."})
                     continue
                 for call in calls:
                     self.handle_call(call, forced=bool(reason))
@@ -850,11 +854,11 @@ class Agent:
             self.trace.malformed += 1
             self.messages.append({"role": "tool", "tool_call_id": call.id, "content": "Error: arguments must be a JSON object."})
             return
-        if name not in TOOL_NAMES:
+        if name not in {t["function"]["name"] for t in self.tools}:
             self.trace.malformed += 1
             self.messages.append({"role": "tool", "tool_call_id": call.id, "content": f"Error: no tool called {name}."})
             return
-        if name == "final_answer":
+        if name == self.final_tool:
             self.messages.append({"role": "tool", "tool_call_id": call.id, "content": "ok"})
             self.finish(args)
             return
