@@ -1,0 +1,1442 @@
+{
+ "insights": [
+  {
+   "title": "99,441 orders over two years",
+   "text": "The dataset covers 99,441 marketplace orders from 2016-09-04 to 2018-10-17, with essentially all activity between January 2017 and August 2018.",
+   "chart": {
+    "type": "kpi",
+    "query_id": "q1",
+    "x": null,
+    "y": [
+     "total_orders"
+    ],
+    "series": null,
+    "title": "99,441 orders over two years",
+    "x_title": "",
+    "y_title": "Total orders",
+    "auto": true,
+    "data": {
+     "columns": [
+      "label",
+      "value"
+     ],
+     "rows": [
+      [
+       "Total orders",
+       99441
+      ]
+     ]
+    },
+    "unit": null
+   },
+   "query_id": "q1",
+   "claims": [
+    {
+     "text": "99,441 total orders in the file",
+     "query_id": "q1",
+     "row": "all orders",
+     "column": "total_orders",
+     "status": "checked"
+    },
+    {
+     "text": "first order placed 2016-09-04",
+     "query_id": "q1",
+     "row": "all orders",
+     "column": "first_order",
+     "status": "checked"
+    },
+    {
+     "text": "last order placed 2018-10-17",
+     "query_id": "q1",
+     "row": "all orders",
+     "column": "last_order",
+     "status": "checked"
+    }
+   ],
+   "followup": "How many unique customers bought in each month?"
+  },
+  {
+   "title": "Steady growth with a Black Friday peak",
+   "text": "Monthly orders grew from 800 in January 2017 to 6,512 in August 2018, spiking at the dataset's peak of 7,544 in November 2017 (Brazil's Black Friday month).",
+   "chart": {
+    "type": "line",
+    "query_id": "q3",
+    "x": "month",
+    "y": [
+     "orders"
+    ],
+    "series": null,
+    "title": "Steady growth with a Black Friday peak",
+    "x_title": "Month",
+    "y_title": "Orders",
+    "auto": false,
+    "data": {
+     "columns": [
+      "month",
+      "orders"
+     ],
+     "rows": [
+      [
+       "2016-09-01",
+       4
+      ],
+      [
+       "2016-10-01",
+       324
+      ],
+      [
+       "2016-12-01",
+       1
+      ],
+      [
+       "2017-01-01",
+       800
+      ],
+      [
+       "2017-02-01",
+       1780
+      ],
+      [
+       "2017-03-01",
+       2682
+      ],
+      [
+       "2017-04-01",
+       2404
+      ],
+      [
+       "2017-05-01",
+       3700
+      ],
+      [
+       "2017-06-01",
+       3245
+      ],
+      [
+       "2017-07-01",
+       4026
+      ],
+      [
+       "2017-08-01",
+       4331
+      ],
+      [
+       "2017-09-01",
+       4285
+      ],
+      [
+       "2017-10-01",
+       4631
+      ],
+      [
+       "2017-11-01",
+       7544
+      ],
+      [
+       "2017-12-01",
+       5673
+      ],
+      [
+       "2018-01-01",
+       7269
+      ],
+      [
+       "2018-02-01",
+       6728
+      ],
+      [
+       "2018-03-01",
+       7211
+      ],
+      [
+       "2018-04-01",
+       6939
+      ],
+      [
+       "2018-05-01",
+       6873
+      ],
+      [
+       "2018-06-01",
+       6167
+      ],
+      [
+       "2018-07-01",
+       6292
+      ],
+      [
+       "2018-08-01",
+       6512
+      ],
+      [
+       "2018-09-01",
+       16
+      ],
+      [
+       "2018-10-01",
+       4
+      ]
+     ]
+    },
+    "truncated": false
+   },
+   "query_id": "q3",
+   "claims": [
+    {
+     "text": "800 orders in Jan 2017",
+     "query_id": "q3",
+     "row": "2017-01-01",
+     "column": "orders",
+     "status": "checked"
+    },
+    {
+     "text": "6,512 orders in Aug 2018",
+     "query_id": "q3",
+     "row": "2018-08-01",
+     "column": "orders",
+     "status": "checked"
+    },
+    {
+     "text": "peak of 7,544 orders in Nov 2017",
+     "query_id": "q3",
+     "row": "2017-11-01",
+     "column": "orders",
+     "status": "checked"
+    }
+   ],
+   "followup": "Which categories drove the November 2017 spike?"
+  },
+  {
+   "title": "Health & beauty leads category revenue",
+   "text": "Among delivered orders, health_beauty is the top category with R$1.23M in revenue from 8,647 orders, while watches_gifts earns nearly as much (R$1.17M) on only 5,495 orders, implying a much higher average basket.",
+   "chart": {
+    "type": "bar",
+    "query_id": "q2",
+    "x": "category",
+    "y": [
+     "revenue"
+    ],
+    "series": null,
+    "title": "Health & beauty leads category revenue",
+    "x_title": "Category",
+    "y_title": "Revenue (R$)",
+    "auto": false,
+    "data": {
+     "columns": [
+      "category",
+      "revenue"
+     ],
+     "rows": [
+      [
+       "health_beauty",
+       1233131.7199999765
+      ],
+      [
+       "watches_gifts",
+       1166176.9800000086
+      ],
+      [
+       "bed_bath_table",
+       1023434.760000071
+      ],
+      [
+       "sports_leisure",
+       954852.5500000356
+      ],
+      [
+       "computers_accessories",
+       888724.610000038
+      ],
+      [
+       "furniture_decor",
+       711927.6900000443
+      ],
+      [
+       "housewares",
+       615628.6900000222
+      ],
+      [
+       "cool_stuff",
+       610204.1000000037
+      ],
+      [
+       "auto",
+       578966.6500000132
+      ],
+      [
+       "toys",
+       471286.48000000225
+      ]
+     ]
+    },
+    "truncated": false
+   },
+   "query_id": "q2",
+   "claims": [
+    {
+     "text": "R$1,233,132 revenue for health_beauty",
+     "query_id": "q2",
+     "row": "health_beauty",
+     "column": "revenue",
+     "status": "checked"
+    },
+    {
+     "text": "R$1,166,177 revenue for watches_gifts",
+     "query_id": "q2",
+     "row": "watches_gifts",
+     "column": "revenue",
+     "status": "checked"
+    },
+    {
+     "text": "8,647 delivered orders in health_beauty",
+     "query_id": "q2",
+     "row": "health_beauty",
+     "column": "orders",
+     "status": "checked"
+    },
+    {
+     "text": "5,495 delivered orders in watches_gifts",
+     "query_id": "q2",
+     "row": "watches_gifts",
+     "column": "orders",
+     "status": "checked"
+    }
+   ],
+   "followup": "What is the typical order value by category?"
+  },
+  {
+   "title": "Credit cards drive three-quarters of payments",
+   "text": "Credit card is by far the dominant payment method: 76,795 payments totaling R$12.54M, versus 19,784 boleto payments (R$2.87M), out of 103,886 payment rows overall.",
+   "chart": {
+    "type": "bar",
+    "query_id": "q4",
+    "x": "payment_type",
+    "y": [
+     "payments"
+    ],
+    "series": null,
+    "title": "Credit cards drive three-quarters of payments",
+    "x_title": "Payment type",
+    "y_title": "Payments",
+    "auto": true,
+    "data": {
+     "columns": [
+      "payment_type",
+      "payments"
+     ],
+     "rows": [
+      [
+       "credit_card",
+       76795
+      ],
+      [
+       "boleto",
+       19784
+      ],
+      [
+       "voucher",
+       5775
+      ],
+      [
+       "debit_card",
+       1529
+      ],
+      [
+       "not_defined",
+       3
+      ]
+     ]
+    },
+    "truncated": false
+   },
+   "query_id": "q4",
+   "claims": [
+    {
+     "text": "76,795 credit card payments",
+     "query_id": "q4",
+     "row": "credit_card",
+     "column": "payments",
+     "status": "checked"
+    },
+    {
+     "text": "R$12,542,084 total credit card value",
+     "query_id": "q4",
+     "row": "credit_card",
+     "column": "total",
+     "status": "checked"
+    },
+    {
+     "text": "19,784 boleto payments",
+     "query_id": "q4",
+     "row": "boleto",
+     "column": "payments",
+     "status": "checked"
+    }
+   ],
+   "followup": "How do installments and average ticket vary by payment type?"
+  },
+  {
+   "title": "97% delivered, but late-2018 data is incomplete",
+   "text": "96,478 of 99,441 orders (97%) are delivered, but the file trails off abruptly \u2014 September 2018 has only 16 orders and October 2018 just 4 \u2014 so anything after August 2018 should be treated as incomplete, not a real collapse.",
+   "chart": {
+    "type": "bar",
+    "query_id": "q5",
+    "x": "order_status",
+    "y": [
+     "orders"
+    ],
+    "series": null,
+    "title": "97% delivered, but late-2018 data is incomplete",
+    "x_title": "Order status",
+    "y_title": "Orders",
+    "auto": true,
+    "data": {
+     "columns": [
+      "order_status",
+      "orders"
+     ],
+     "rows": [
+      [
+       "delivered",
+       96478
+      ],
+      [
+       "shipped",
+       1107
+      ],
+      [
+       "canceled",
+       625
+      ],
+      [
+       "unavailable",
+       609
+      ],
+      [
+       "invoiced",
+       314
+      ],
+      [
+       "processing",
+       301
+      ],
+      [
+       "created",
+       5
+      ],
+      [
+       "approved",
+       2
+      ]
+     ]
+    },
+    "truncated": false
+   },
+   "query_id": "q5",
+   "claims": [
+    {
+     "text": "96,478 delivered orders",
+     "query_id": "q5",
+     "row": "delivered",
+     "column": "orders",
+     "status": "checked"
+    },
+    {
+     "text": "99,441 total orders",
+     "query_id": "q1",
+     "row": "all orders",
+     "column": "total_orders",
+     "status": "checked"
+    },
+    {
+     "text": "only 16 orders in Sep 2018",
+     "query_id": "q3",
+     "row": "2018-09-01",
+     "column": "orders",
+     "status": "checked"
+    }
+   ],
+   "followup": "Are delivery times getting longer or shorter over time?"
+  }
+ ],
+ "model": "deepseek/deepseek-v4-flash-0731",
+ "cost_usd": 0.00204911,
+ "latency_ms": 18275,
+ "events": [
+  {
+   "type": "start",
+   "t_ms": 0,
+   "run_id": "F6XCKgV0R7vU",
+   "model": "deepseek/deepseek-v4-flash-0731",
+   "source": "olist",
+   "question": "Take a first look at this data and tell me the 3 to 5 most useful things in it."
+  },
+  {
+   "type": "step",
+   "t_ms": 4362,
+   "tool": "run_sql",
+   "args": {
+    "purpose": "Size and time span of the dataset",
+    "title": "Dataset size and span"
+   }
+  },
+  {
+   "type": "progress",
+   "t_ms": 4363,
+   "text": "Running Query 1 \u00b7 Dataset size and span"
+  },
+  {
+   "type": "query",
+   "t_ms": 4373,
+   "id": "q1",
+   "title": "Dataset size and span",
+   "sql": "SELECT COUNT(*) AS total_orders,\n       MIN(order_purchase_timestamp) AS first_order,\n       MAX(order_purchase_timestamp) AS last_order\nFROM orders",
+   "purpose": "Size and time span of the dataset",
+   "ms": 10,
+   "columns": [
+    "total_orders",
+    "first_order",
+    "last_order"
+   ],
+   "numeric": [
+    true,
+    false,
+    false
+   ],
+   "rows": [
+    [
+     99441,
+     "2016-09-04T21:15:19",
+     "2018-10-17T17:30:18"
+    ]
+   ],
+   "diagnostics": {
+    "row_count": 1,
+    "truncated": false,
+    "columns": {
+     "total_orders": {
+      "nulls": 0,
+      "min": 99441,
+      "max": 99441
+     },
+     "first_order": {
+      "nulls": 0
+     },
+     "last_order": {
+      "nulls": 0
+     }
+    },
+    "flags": []
+   }
+  },
+  {
+   "type": "step",
+   "t_ms": 4374,
+   "tool": "run_sql",
+   "args": {
+    "purpose": "Top categories by delivered revenue",
+    "title": "Top categories by revenue"
+   }
+  },
+  {
+   "type": "progress",
+   "t_ms": 4374,
+   "text": "Running Query 2 \u00b7 Top categories by revenue"
+  },
+  {
+   "type": "query",
+   "t_ms": 4402,
+   "id": "q2",
+   "title": "Top categories by revenue",
+   "sql": "SELECT t.product_category_name_english AS category,\n       COUNT(DISTINCT o.order_id) AS orders,\n       SUM(i.price) AS revenue\nFROM order_items i\nJOIN orders o ON o.order_id = i.order_id\nJOIN products p ON p.product_id = i.product_id\nJOIN product_category_name_translation t ON t.product_category_name = p.product_category_name\nWHERE o.order_status = 'delivered'\nGROUP BY 1 ORDER BY revenue DESC LIMIT 10",
+   "purpose": "Top categories by delivered revenue",
+   "ms": 28,
+   "columns": [
+    "category",
+    "orders",
+    "revenue"
+   ],
+   "numeric": [
+    false,
+    true,
+    true
+   ],
+   "rows": [
+    [
+     "health_beauty",
+     8647,
+     1233131.7199999765
+    ],
+    [
+     "watches_gifts",
+     5495,
+     1166176.9800000086
+    ],
+    [
+     "bed_bath_table",
+     9272,
+     1023434.760000071
+    ],
+    [
+     "sports_leisure",
+     7530,
+     954852.5500000356
+    ],
+    [
+     "computers_accessories",
+     6530,
+     888724.610000038
+    ],
+    [
+     "furniture_decor",
+     6307,
+     711927.6900000443
+    ],
+    [
+     "housewares",
+     5743,
+     615628.6900000222
+    ],
+    [
+     "cool_stuff",
+     3559,
+     610204.1000000037
+    ],
+    [
+     "auto",
+     3810,
+     578966.6500000132
+    ],
+    [
+     "toys",
+     3804,
+     471286.48000000225
+    ]
+   ],
+   "diagnostics": {
+    "row_count": 10,
+    "truncated": false,
+    "columns": {
+     "category": {
+      "nulls": 0
+     },
+     "orders": {
+      "nulls": 0,
+      "min": 3559,
+      "max": 9272
+     },
+     "revenue": {
+      "nulls": 0,
+      "min": 471286.48000000225,
+      "max": 1233131.7199999765
+     }
+    },
+    "flags": []
+   }
+  },
+  {
+   "type": "step",
+   "t_ms": 4402,
+   "tool": "run_sql",
+   "args": {
+    "purpose": "Orders per month trend",
+    "title": "Orders per month"
+   }
+  },
+  {
+   "type": "progress",
+   "t_ms": 4402,
+   "text": "Running Query 3 \u00b7 Orders per month"
+  },
+  {
+   "type": "query",
+   "t_ms": 4405,
+   "id": "q3",
+   "title": "Orders per month",
+   "sql": "SELECT date_trunc('month', order_purchase_timestamp) AS month,\n       COUNT(*) AS orders\nFROM orders\nGROUP BY 1 ORDER BY 1",
+   "purpose": "Orders per month trend",
+   "ms": 1,
+   "columns": [
+    "month",
+    "orders"
+   ],
+   "numeric": [
+    false,
+    true
+   ],
+   "rows": [
+    [
+     "2016-09-01T00:00:00",
+     4
+    ],
+    [
+     "2016-10-01T00:00:00",
+     324
+    ],
+    [
+     "2016-12-01T00:00:00",
+     1
+    ],
+    [
+     "2017-01-01T00:00:00",
+     800
+    ],
+    [
+     "2017-02-01T00:00:00",
+     1780
+    ],
+    [
+     "2017-03-01T00:00:00",
+     2682
+    ],
+    [
+     "2017-04-01T00:00:00",
+     2404
+    ],
+    [
+     "2017-05-01T00:00:00",
+     3700
+    ],
+    [
+     "2017-06-01T00:00:00",
+     3245
+    ],
+    [
+     "2017-07-01T00:00:00",
+     4026
+    ],
+    [
+     "2017-08-01T00:00:00",
+     4331
+    ],
+    [
+     "2017-09-01T00:00:00",
+     4285
+    ],
+    [
+     "2017-10-01T00:00:00",
+     4631
+    ],
+    [
+     "2017-11-01T00:00:00",
+     7544
+    ],
+    [
+     "2017-12-01T00:00:00",
+     5673
+    ],
+    [
+     "2018-01-01T00:00:00",
+     7269
+    ],
+    [
+     "2018-02-01T00:00:00",
+     6728
+    ],
+    [
+     "2018-03-01T00:00:00",
+     7211
+    ],
+    [
+     "2018-04-01T00:00:00",
+     6939
+    ],
+    [
+     "2018-05-01T00:00:00",
+     6873
+    ],
+    [
+     "2018-06-01T00:00:00",
+     6167
+    ],
+    [
+     "2018-07-01T00:00:00",
+     6292
+    ],
+    [
+     "2018-08-01T00:00:00",
+     6512
+    ],
+    [
+     "2018-09-01T00:00:00",
+     16
+    ],
+    [
+     "2018-10-01T00:00:00",
+     4
+    ]
+   ],
+   "diagnostics": {
+    "row_count": 25,
+    "truncated": false,
+    "columns": {
+     "month": {
+      "nulls": 0
+     },
+     "orders": {
+      "nulls": 0,
+      "min": 1,
+      "max": 7544
+     }
+    },
+    "flags": []
+   }
+  },
+  {
+   "type": "step",
+   "t_ms": 4405,
+   "tool": "run_sql",
+   "args": {
+    "purpose": "Payment type breakdown",
+    "title": "Payment types"
+   }
+  },
+  {
+   "type": "progress",
+   "t_ms": 4405,
+   "text": "Running Query 4 \u00b7 Payment types"
+  },
+  {
+   "type": "query",
+   "t_ms": 4407,
+   "id": "q4",
+   "title": "Payment types",
+   "sql": "SELECT payment_type, COUNT(*) AS payments, ROUND(AVG(payment_value),2) AS avg_value, SUM(payment_value) AS total\nFROM order_payments GROUP BY 1 ORDER BY total DESC",
+   "purpose": "Payment type breakdown",
+   "ms": 1,
+   "columns": [
+    "payment_type",
+    "payments",
+    "avg_value",
+    "total"
+   ],
+   "numeric": [
+    false,
+    true,
+    true,
+    true
+   ],
+   "rows": [
+    [
+     "credit_card",
+     76795,
+     163.32,
+     12542084.189999327
+    ],
+    [
+     "boleto",
+     19784,
+     145.03,
+     2869361.2699999753
+    ],
+    [
+     "voucher",
+     5775,
+     65.7,
+     379436.8700000007
+    ],
+    [
+     "debit_card",
+     1529,
+     142.57,
+     217989.7900000001
+    ],
+    [
+     "not_defined",
+     3,
+     0.0,
+     0.0
+    ]
+   ],
+   "diagnostics": {
+    "row_count": 5,
+    "truncated": false,
+    "columns": {
+     "payment_type": {
+      "nulls": 0
+     },
+     "payments": {
+      "nulls": 0,
+      "min": 3,
+      "max": 76795
+     },
+     "avg_value": {
+      "nulls": 0,
+      "min": 0.0,
+      "max": 163.32
+     },
+     "total": {
+      "nulls": 0,
+      "min": 0.0,
+      "max": 12542084.189999327
+     }
+    },
+    "flags": []
+   }
+  },
+  {
+   "type": "step",
+   "t_ms": 4407,
+   "tool": "run_sql",
+   "args": {
+    "purpose": "Order status distribution",
+    "title": "Order statuses"
+   }
+  },
+  {
+   "type": "progress",
+   "t_ms": 4407,
+   "text": "Running Query 5 \u00b7 Order statuses"
+  },
+  {
+   "type": "query",
+   "t_ms": 4408,
+   "id": "q5",
+   "title": "Order statuses",
+   "sql": "SELECT order_status, COUNT(*) AS orders\nFROM orders GROUP BY 1 ORDER BY orders DESC",
+   "purpose": "Order status distribution",
+   "ms": 0,
+   "columns": [
+    "order_status",
+    "orders"
+   ],
+   "numeric": [
+    false,
+    true
+   ],
+   "rows": [
+    [
+     "delivered",
+     96478
+    ],
+    [
+     "shipped",
+     1107
+    ],
+    [
+     "canceled",
+     625
+    ],
+    [
+     "unavailable",
+     609
+    ],
+    [
+     "invoiced",
+     314
+    ],
+    [
+     "processing",
+     301
+    ],
+    [
+     "created",
+     5
+    ],
+    [
+     "approved",
+     2
+    ]
+   ],
+   "diagnostics": {
+    "row_count": 8,
+    "truncated": false,
+    "columns": {
+     "order_status": {
+      "nulls": 0
+     },
+     "orders": {
+      "nulls": 0,
+      "min": 2,
+      "max": 96478
+     }
+    },
+    "flags": []
+   }
+  },
+  {
+   "type": "progress",
+   "t_ms": 18262,
+   "text": "Checking the numbers"
+  },
+  {
+   "type": "insight",
+   "t_ms": 18274,
+   "title": "99,441 orders over two years",
+   "text": "The dataset covers 99,441 marketplace orders from 2016-09-04 to 2018-10-17, with essentially all activity between January 2017 and August 2018.",
+   "chart": {
+    "type": "kpi",
+    "query_id": "q1",
+    "x": null,
+    "y": [
+     "total_orders"
+    ],
+    "series": null,
+    "title": "99,441 orders over two years",
+    "x_title": "",
+    "y_title": "Total orders",
+    "auto": true,
+    "data": {
+     "columns": [
+      "label",
+      "value"
+     ],
+     "rows": [
+      [
+       "Total orders",
+       99441
+      ]
+     ]
+    },
+    "unit": null
+   },
+   "query_id": "q1",
+   "claims": [
+    {
+     "text": "99,441 total orders in the file",
+     "query_id": "q1",
+     "row": "all orders",
+     "column": "total_orders",
+     "status": "checked"
+    },
+    {
+     "text": "first order placed 2016-09-04",
+     "query_id": "q1",
+     "row": "all orders",
+     "column": "first_order",
+     "status": "unchecked"
+    },
+    {
+     "text": "last order placed 2018-10-17",
+     "query_id": "q1",
+     "row": "all orders",
+     "column": "last_order",
+     "status": "unmatched"
+    }
+   ],
+   "followup": "How many unique customers bought in each month?"
+  },
+  {
+   "type": "insight",
+   "t_ms": 18274,
+   "title": "Steady growth with a Black Friday peak",
+   "text": "Monthly orders grew from 800 in January 2017 to 6,512 in August 2018, spiking at the dataset's peak of 7,544 in November 2017 (Brazil's Black Friday month).",
+   "chart": {
+    "type": "line",
+    "query_id": "q3",
+    "x": "month",
+    "y": [
+     "orders"
+    ],
+    "series": null,
+    "title": "Steady growth with a Black Friday peak",
+    "x_title": "Month",
+    "y_title": "Orders",
+    "auto": false,
+    "data": {
+     "columns": [
+      "month",
+      "orders"
+     ],
+     "rows": [
+      [
+       "2016-09-01",
+       4
+      ],
+      [
+       "2016-10-01",
+       324
+      ],
+      [
+       "2016-12-01",
+       1
+      ],
+      [
+       "2017-01-01",
+       800
+      ],
+      [
+       "2017-02-01",
+       1780
+      ],
+      [
+       "2017-03-01",
+       2682
+      ],
+      [
+       "2017-04-01",
+       2404
+      ],
+      [
+       "2017-05-01",
+       3700
+      ],
+      [
+       "2017-06-01",
+       3245
+      ],
+      [
+       "2017-07-01",
+       4026
+      ],
+      [
+       "2017-08-01",
+       4331
+      ],
+      [
+       "2017-09-01",
+       4285
+      ],
+      [
+       "2017-10-01",
+       4631
+      ],
+      [
+       "2017-11-01",
+       7544
+      ],
+      [
+       "2017-12-01",
+       5673
+      ],
+      [
+       "2018-01-01",
+       7269
+      ],
+      [
+       "2018-02-01",
+       6728
+      ],
+      [
+       "2018-03-01",
+       7211
+      ],
+      [
+       "2018-04-01",
+       6939
+      ],
+      [
+       "2018-05-01",
+       6873
+      ],
+      [
+       "2018-06-01",
+       6167
+      ],
+      [
+       "2018-07-01",
+       6292
+      ],
+      [
+       "2018-08-01",
+       6512
+      ],
+      [
+       "2018-09-01",
+       16
+      ],
+      [
+       "2018-10-01",
+       4
+      ]
+     ]
+    },
+    "truncated": false
+   },
+   "query_id": "q3",
+   "claims": [
+    {
+     "text": "800 orders in Jan 2017",
+     "query_id": "q3",
+     "row": "2017-01-01",
+     "column": "orders",
+     "status": "checked"
+    },
+    {
+     "text": "6,512 orders in Aug 2018",
+     "query_id": "q3",
+     "row": "2018-08-01",
+     "column": "orders",
+     "status": "checked"
+    },
+    {
+     "text": "peak of 7,544 orders in Nov 2017",
+     "query_id": "q3",
+     "row": "2017-11-01",
+     "column": "orders",
+     "status": "checked"
+    }
+   ],
+   "followup": "Which categories drove the November 2017 spike?"
+  },
+  {
+   "type": "insight",
+   "t_ms": 18274,
+   "title": "Health & beauty leads category revenue",
+   "text": "Among delivered orders, health_beauty is the top category with R$1.23M in revenue from 8,647 orders, while watches_gifts earns nearly as much (R$1.17M) on only 5,495 orders, implying a much higher average basket.",
+   "chart": {
+    "type": "bar",
+    "query_id": "q2",
+    "x": "category",
+    "y": [
+     "revenue"
+    ],
+    "series": null,
+    "title": "Health & beauty leads category revenue",
+    "x_title": "Category",
+    "y_title": "Revenue (R$)",
+    "auto": false,
+    "data": {
+     "columns": [
+      "category",
+      "revenue"
+     ],
+     "rows": [
+      [
+       "health_beauty",
+       1233131.7199999765
+      ],
+      [
+       "watches_gifts",
+       1166176.9800000086
+      ],
+      [
+       "bed_bath_table",
+       1023434.760000071
+      ],
+      [
+       "sports_leisure",
+       954852.5500000356
+      ],
+      [
+       "computers_accessories",
+       888724.610000038
+      ],
+      [
+       "furniture_decor",
+       711927.6900000443
+      ],
+      [
+       "housewares",
+       615628.6900000222
+      ],
+      [
+       "cool_stuff",
+       610204.1000000037
+      ],
+      [
+       "auto",
+       578966.6500000132
+      ],
+      [
+       "toys",
+       471286.48000000225
+      ]
+     ]
+    },
+    "truncated": false
+   },
+   "query_id": "q2",
+   "claims": [
+    {
+     "text": "R$1,233,132 revenue for health_beauty",
+     "query_id": "q2",
+     "row": "health_beauty",
+     "column": "revenue",
+     "status": "checked"
+    },
+    {
+     "text": "R$1,166,177 revenue for watches_gifts",
+     "query_id": "q2",
+     "row": "watches_gifts",
+     "column": "revenue",
+     "status": "checked"
+    },
+    {
+     "text": "8,647 delivered orders in health_beauty",
+     "query_id": "q2",
+     "row": "health_beauty",
+     "column": "orders",
+     "status": "checked"
+    },
+    {
+     "text": "5,495 delivered orders in watches_gifts",
+     "query_id": "q2",
+     "row": "watches_gifts",
+     "column": "orders",
+     "status": "checked"
+    }
+   ],
+   "followup": "What is the typical order value by category?"
+  },
+  {
+   "type": "insight",
+   "t_ms": 18274,
+   "title": "Credit cards drive three-quarters of payments",
+   "text": "Credit card is by far the dominant payment method: 76,795 payments totaling R$12.54M, versus 19,784 boleto payments (R$2.87M), out of 103,886 payment rows overall.",
+   "chart": {
+    "type": "bar",
+    "query_id": "q4",
+    "x": "payment_type",
+    "y": [
+     "payments"
+    ],
+    "series": null,
+    "title": "Credit cards drive three-quarters of payments",
+    "x_title": "Payment type",
+    "y_title": "Payments",
+    "auto": true,
+    "data": {
+     "columns": [
+      "payment_type",
+      "payments"
+     ],
+     "rows": [
+      [
+       "credit_card",
+       76795
+      ],
+      [
+       "boleto",
+       19784
+      ],
+      [
+       "voucher",
+       5775
+      ],
+      [
+       "debit_card",
+       1529
+      ],
+      [
+       "not_defined",
+       3
+      ]
+     ]
+    },
+    "truncated": false
+   },
+   "query_id": "q4",
+   "claims": [
+    {
+     "text": "76,795 credit card payments",
+     "query_id": "q4",
+     "row": "credit_card",
+     "column": "payments",
+     "status": "checked"
+    },
+    {
+     "text": "R$12,542,084 total credit card value",
+     "query_id": "q4",
+     "row": "credit_card",
+     "column": "total",
+     "status": "checked"
+    },
+    {
+     "text": "19,784 boleto payments",
+     "query_id": "q4",
+     "row": "boleto",
+     "column": "payments",
+     "status": "checked"
+    }
+   ],
+   "followup": "How do installments and average ticket vary by payment type?"
+  },
+  {
+   "type": "insight",
+   "t_ms": 18274,
+   "title": "97% delivered, but late-2018 data is incomplete",
+   "text": "96,478 of 99,441 orders (97%) are delivered, but the file trails off abruptly \u2014 September 2018 has only 16 orders and October 2018 just 4 \u2014 so anything after August 2018 should be treated as incomplete, not a real collapse.",
+   "chart": {
+    "type": "bar",
+    "query_id": "q5",
+    "x": "order_status",
+    "y": [
+     "orders"
+    ],
+    "series": null,
+    "title": "97% delivered, but late-2018 data is incomplete",
+    "x_title": "Order status",
+    "y_title": "Orders",
+    "auto": true,
+    "data": {
+     "columns": [
+      "order_status",
+      "orders"
+     ],
+     "rows": [
+      [
+       "delivered",
+       96478
+      ],
+      [
+       "shipped",
+       1107
+      ],
+      [
+       "canceled",
+       625
+      ],
+      [
+       "unavailable",
+       609
+      ],
+      [
+       "invoiced",
+       314
+      ],
+      [
+       "processing",
+       301
+      ],
+      [
+       "created",
+       5
+      ],
+      [
+       "approved",
+       2
+      ]
+     ]
+    },
+    "truncated": false
+   },
+   "query_id": "q5",
+   "claims": [
+    {
+     "text": "96,478 delivered orders",
+     "query_id": "q5",
+     "row": "delivered",
+     "column": "orders",
+     "status": "checked"
+    },
+    {
+     "text": "99,441 total orders",
+     "query_id": "q1",
+     "row": "all orders",
+     "column": "total_orders",
+     "status": "checked"
+    },
+    {
+     "text": "only 16 orders in Sep 2018",
+     "query_id": "q3",
+     "row": "2018-09-01",
+     "column": "orders",
+     "status": "checked"
+    }
+   ],
+   "followup": "Are delivery times getting longer or shorter over time?"
+  },
+  {
+   "type": "done",
+   "t_ms": 18275,
+   "status": "answered",
+   "steps": 5,
+   "input_tokens": 13596,
+   "cached_tokens": 0,
+   "output_tokens": 2828,
+   "cost_usd": 0.00204911,
+   "latency_ms": 18275
+  }
+ ]
+}

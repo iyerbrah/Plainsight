@@ -350,6 +350,7 @@ def mentioned_rows(df: pd.DataFrame, text: str, row_hint) -> tuple[pd.Index | No
 
     For each label column, the rows whose value the claim names; across columns, rows that match all of them."""
     hay = norm_text(text)
+    raw = re.sub(r"\s+", " ", re.sub(r"[,()]", " ", str(text).lower()))
     keep, dates = None, []
     hint = norm_text(row_hint) if row_hint not in (None, "") else None
     for col in label_columns(df):
@@ -372,11 +373,14 @@ def mentioned_rows(df: pd.DataFrame, text: str, row_hint) -> tuple[pd.Index | No
             for name in names:
                 if len(name) < 2:
                     continue
-                if (hint and (name == hint or (len(name) > 3 and name in hint))) or (not hint and _word_in(name, hay)):
+                said = _word_in(name, raw if is_date else hay)
+                if is_date and said:  # dates come out of the text either way, so "2018-10-17" isn't read as 17
+                    raw = re.sub(rf"(?<![\w]){re.escape(name)}(?![\w])", " ", raw)
+                    dates.append(name)
+                if (hint and (name == hint or (len(name) > 3 and name in hint))) or (not hint and said):
                     hit.append(idx)
-                    if is_date and not hint:
-                        hay = re.sub(rf"(?<![\w]){re.escape(name)}(?![\w])", " ", hay)
-                        dates.append(name)
+                    break
+                if said:
                     break
         if hit and len(hit) < len(df):
             keep = pd.Index(hit) if keep is None else keep.intersection(pd.Index(hit))
@@ -468,7 +472,7 @@ def ground(claim: dict, queries: dict) -> str:
         rows, dates = mentioned_rows(df, clause, claim.get("row"))
         if rows is not None and dates and SPAN_WORDS.search(clause):
             rows = None  # "267-499 a day through Nov 30" spans rows; the date doesn't pin one
-        any_rows = any_rows or rows is not None
+        any_rows = any_rows or rows is not None or bool(dates)
         ctext = drop_dates(clause, dates)
         region = nf if rows is None else nf.loc[rows]
         for value, decimals, unit, money, start, end in _claim_numbers(ctext, spans=True):
