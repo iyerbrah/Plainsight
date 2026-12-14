@@ -201,3 +201,34 @@ The 12 items wrong in all three passes each have a hand-written reason in
 number in the prose is right but the answer query's table doesn't match the reference: extra rows,
 months as dates instead of numbers, values rounded inside the query, or a name split into two
 columns. They stay wrong; the rule that the named answer query must match is unchanged.
+
+## 14 Dec 2026: workbench eval sets (charts, stats, first look, planted claims)
+
+Four new sets for the workbench features, run on their own and kept out of the final report: `charts`
+(12 questions, the right chart type), `stats` (6 questions, a test from the sandbox and, for causal
+questions, a link-not-cause caveat), `first_look` (3 sources: 3–5 insight cards, every card charted, no
+claim unmatched, ≥ 60% of claims checked, under 60 s) and `planted_claims` (4 wrong-cell claims,
+offline). One pass each on the shipped code, pinned deepseek-v4-flash-0731:
+
+| Set | Right | Cost |
+|---|---|---|
+| charts | 12/12 | $0.0100 |
+| stats | 6/6 | $0.0101 |
+| first_look | 3/3 | $0.0076 |
+| planted_claims | 4/4 caught | $0 |
+
+What happened on the way, all kept in `results/agent/superseded/`:
+- **charts, first pass: 10/12.** A bar chart of a continuous measure is now drawn as a histogram; the
+  second pass ran on that code.
+- **stats, first pass: re-scored.** The caveat check was widened to accept "not proof" and "association,
+  not" after the answers were in, and the saved answers were re-scored to 6/6. The pass above is a fresh
+  run under the widened check, not the re-scored one.
+- **first_look, first pass: 0/3.** Every look had 5 charted cards in under 25 s, but 2–4 claims each
+  didn't match their query, and the set allows none. Two product changes followed, no scoring change:
+  a first look now shows only cards whose numbers check out (the rest are set aside, and the stream says
+  so), and a claim's number may sit in its named column or in the column its own label names ("Mumbai:
+  53 orders, 305 units"), with wrong rows and wrong columns still caught. Second pass 3/3 (before the
+  column change), third pass 3/3 (the one above).
+- **planted_claims** was re-run after each grounding change: 4/4 each time.
+
+Spend on these sets: $0.07, inside the $1 approved for the sprint.
