@@ -18,6 +18,7 @@ import json
 import os
 import re
 import textwrap
+import threading
 import time
 import warnings
 import zipfile
@@ -37,9 +38,9 @@ from sqlglot import exp  # noqa: E402
 
 ROOT = Path(__file__).parent
 MAX_THREAD = 20
-# Rows per table copied into the notebook's data/. Olist's big tables (orders, order_items, customers,
-# payments, reviews) have 99-113k rows, so at 50k their notebooks are cut and say so.
-MAX_TABLE_ROWS = int(os.environ.get("EXPORT_MAX_TABLE_ROWS", "50000"))
+# Rows per table copied into the notebook's data/: enough for every row of the example (its biggest table,
+# order_items, has 112,650), so its notebooks match the app. Bigger uploads are cut and say so.
+MAX_TABLE_ROWS = int(os.environ.get("EXPORT_MAX_TABLE_ROWS", "120000"))
 MAX_ROWS = 1000  # engine.MAX_ROWS: the app's cap on a query's result
 MAX_ZIP_BYTES = 15 * 1024 * 1024
 INK = (23, 33, 58)
@@ -403,21 +404,53 @@ def source_tables(con) -> dict[str, list[str]]:
     return {name: list(cols) for name, cols in rows}
 
 
-def write_tables(con, needed: dict[str, list[str]], folder: Path, max_rows: int | None = None) -> list[dict]:
-    """Copy each needed table's columns into folder/<name>.parquet, at most max_rows rows (the first ones,
-    in the table's own order) of each. Returns what was written; "cut" marks a table that lost rows."""
+def write_tables(con, needed: dict[str, list[str]], folder: Path, max_rows: int | None = None,
+                 cache: Path | None = None, cache_tag: str = "") -> list[dict]:
+    """Copy each needed table's columns into a Parquet file, at most max_rows rows (the first ones, in the
+    table's own order) of each. Returns what was written; "cut" marks a table that lost rows, "path" is the file.
+
+    With a cache folder (the example source only: it never changes), a file built once for the same table,
+    columns and cap is reused; cache_tag should change whenever the data does.
+    """
+    import hashlib
+
     max_rows = MAX_TABLE_ROWS if max_rows is None else max_rows
     folder.mkdir(parents=True, exist_ok=True)
     written, taken = [], set()
     for table, cols in needed.items():
         file = _file_name(table, taken)
-        select = ", ".join(_quote(c) for c in cols)
-        con.execute(f"COPY (SELECT {select} FROM src.main.{_quote(table)} LIMIT {int(max_rows)}) TO "
-                    f"{_literal(str(folder / file))} (FORMAT parquet, COMPRESSION zstd)")
+        path = folder / file
+        if cache is not None:
+            key = hashlib.sha256(json.dumps([cache_tag, table, cols, max_rows]).encode()).hexdigest()[:24]
+            path = cache / f"{key}.parquet"
+        if not path.exists():
+            path.parent.mkdir(parents=True, exist_ok=True)
+            partial = path.with_name(f"{path.stem}.{os.getpid()}.{threading.get_ident()}.partial")
+            select = ", ".join(_quote(c) for c in cols)
+            con.execute(f"COPY (SELECT {select} FROM src.main.{_quote(table)} LIMIT {int(max_rows)}) TO "
+                        f"{_literal(str(partial))} (FORMAT parquet, COMPRESSION zstd)")
+            os.replace(partial, path)  # whole files only, even with two exports building the same one
+        elif cache is not None:
+            os.utime(path)  # recently used: kept by prune_cache
         rows = con.execute(f"SELECT count(*) FROM src.main.{_quote(table)}").fetchone()[0]
-        written.append({"table": table, "file": file, "columns": cols, "rows": min(rows, max_rows),
-                        "total_rows": rows, "cut": rows > max_rows, "bytes": (folder / file).stat().st_size})
+        written.append({"table": table, "file": file, "path": path, "columns": cols, "rows": min(rows, max_rows),
+                        "total_rows": rows, "cut": rows > max_rows, "bytes": path.stat().st_size})
     return written
+
+
+MAX_CACHE_BYTES = 300 * 1024 * 1024
+
+
+def prune_cache(cache: Path, max_bytes: int = MAX_CACHE_BYTES, min_age_s: float = 3600):
+    """Keep the example's Parquet cache under max_bytes: drop the least recently used files, never one used
+    in the last hour (an export may be zipping it)."""
+    files = sorted(cache.glob("*.parquet"), key=lambda p: p.stat().st_mtime)
+    total = sum(p.stat().st_size for p in files)
+    for p in files:
+        if total <= max_bytes or time.time() - p.stat().st_mtime < min_age_s:
+            break
+        total -= p.stat().st_size
+        p.unlink(missing_ok=True)
 
 
 OLIST_KAGGLE = "https://www.kaggle.com/datasets/olistbr/brazilian-ecommerce"
@@ -664,7 +697,11 @@ def write_notebook_zip(store, run_id: str, get_source, dest: Path) -> bool:
         con = _attach(src.path)
         try:
             needed = tables_used(sqls, source_tables(con))
-            tables = write_tables(con, needed, folder)
+            cache = state_dir() / "export-cache" if src.example else None
+            tag = f"{Path(src.path).stat().st_mtime_ns}:{Path(src.path).stat().st_size}" if src.example else ""
+            tables = write_tables(con, needed, folder, cache=cache, cache_tag=tag)
+            if cache is not None:
+                prune_cache(cache)
         finally:
             con.close()
         nb = build_notebook(fs, src.name, tables, stats_file if has_stats else None, exported, example=src.example)
@@ -685,7 +722,7 @@ def write_notebook_zip(store, run_id: str, get_source, dest: Path) -> bool:
             z.writestr("analysis.ipynb", nbformat.writes(nb))
             z.writestr("README.txt", readme)
             for t in tables:
-                z.write(folder / t["file"], f"data/{t['file']}", compress_type=zipfile.ZIP_STORED)
+                z.write(t["path"], f"data/{t['file']}", compress_type=zipfile.ZIP_STORED)
             if has_stats:
                 z.write(stats_file, "stats.py")
     return True

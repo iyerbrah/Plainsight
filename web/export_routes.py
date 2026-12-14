@@ -4,10 +4,12 @@
   GET /r/<id>/report.pdf   the findings, charts, checked numbers and caveats; SQL in an appendix
 
 Both cost CPU, not model spend, so they have their own per-visitor hourly bucket (EXPORTS_PER_HOUR) in
-the same store as the ask limit, and never count against the daily $ cap.
+the same store as the ask limit, and never count against the daily $ cap. At most EXPORTS_AT_ONCE are
+built at once per process; a caller beyond that gets a 503.
 """
 import os
 import tempfile
+import threading
 from pathlib import Path
 
 import duckdb
@@ -21,7 +23,11 @@ from limits import Limiter
 from store import state_dir
 
 router = APIRouter()
-EXPORTS_PER_HOUR = int(os.environ.get("EXPORTS_PER_HOUR", "20"))
+EXPORTS_PER_HOUR = int(os.environ.get("EXPORTS_PER_HOUR", "10"))
+# The server is shared: at most this many exports are built at once in this process. A caller beyond
+# that doesn't wait: it gets a 503 and tries again later.
+BUILDING = threading.BoundedSemaphore(int(os.environ.get("EXPORTS_AT_ONCE", "2")))
+BUSY = {"error": "Exports are busy, try again in a minute."}
 
 
 def _main():
@@ -44,9 +50,15 @@ def notebook(run_id: str, request: Request):
     main = _main()
     if main.store.get_run(run_id) is None:
         raise HTTPException(404)
-    hit = _limited(main, request)
-    if hit:
-        return hit
+    if not BUILDING.acquire(blocking=False):  # busy: say so before using up one of the visitor's exports
+        return JSONResponse(BUSY, status_code=503, headers={"Retry-After": "60"})
+    try:
+        return _limited(main, request) or _build_notebook(main, run_id)
+    finally:
+        BUILDING.release()
+
+
+def _build_notebook(main, run_id: str):
     fd, name = tempfile.mkstemp(prefix="notebook-", suffix=".zip", dir=state_dir())
     os.close(fd)
     path = Path(name)
@@ -73,10 +85,15 @@ def report(run_id: str, request: Request):
     run = main.store.get_run(run_id)
     if run is None:
         raise HTTPException(404)
-    hit = _limited(main, request)
-    if hit:
-        return hit
-    src = main.get_source(run["source_id"])
-    data = export.report_pdf(main.store, run_id, source_name=src.name if src else None)
+    if not BUILDING.acquire(blocking=False):
+        return JSONResponse(BUSY, status_code=503, headers={"Retry-After": "60"})
+    try:
+        hit = _limited(main, request)
+        if hit:
+            return hit
+        src = main.get_source(run["source_id"])
+        data = export.report_pdf(main.store, run_id, source_name=src.name if src else None)
+    finally:
+        BUILDING.release()
     return Response(data, media_type="application/pdf",
                     headers={"Content-Disposition": f'inline; filename="plainsight-{run_id}.pdf"'})
