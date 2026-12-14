@@ -62,19 +62,81 @@ if (list) {
     list.querySelectorAll("input[type=checkbox]").forEach((b) => { b.checked = true; });
   });
   const fixStatus = document.getElementById("fix-status");
-  document.getElementById("save-fixes").addEventListener("click", async () => {
+  const saveFixes = document.getElementById("save-fixes");
+  saveFixes.addEventListener("click", async () => {
+    saveFixes.disabled = true;
     fixStatus.textContent = "Rebuilding the cleaned views…";
-    const r = await fetch(`/api/sources/${sourceId}/fixes`, {
-      method: "POST", headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ approved: [...approved] }),
-    });
-    const data = await r.json().catch(() => ({}));
-    if (!r.ok) { fixStatus.textContent = data.error || "Couldn't apply them."; return; }
-    const n = data.approved.length;
-    fixStatus.textContent = `Applied ${n} fix${n === 1 ? "" : "es"}. The agent now reads the cleaned tables: `
-      + data.tables.map((t) => `${t.name} (${t.rows.toLocaleString("en-US")} rows)`).join(", ") + ".";
+    try {
+      // Rebuilding takes well under a second on the server, so a request that hangs is stuck on the
+      // way there: give up and say so rather than showing "Rebuilding" forever.
+      const r = await fetch(`/api/sources/${sourceId}/fixes`, {
+        method: "POST", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ approved: [...approved] }), signal: AbortSignal.timeout(30000),
+      });
+      const data = await r.json().catch(() => ({}));
+      if (!r.ok) { fixStatus.textContent = data.error || "Couldn't apply them. Please try again."; return; }
+      const n = data.approved.length;
+      for (const t of data.tables) {
+        const cell = document.querySelector(`[data-rows="${CSS.escape(t.name)}"]`);
+        if (cell) cell.textContent = t.rows.toLocaleString("en-US");
+      }
+      fixStatus.textContent = `Applied ${n} fix${n === 1 ? "" : "es"}. The agent now reads the cleaned tables: `
+        + data.tables.map((t) => `${t.name} (${t.rows.toLocaleString("en-US")} rows)`).join(", ") + ". ";
+      const see = el("a", "", "See the cleaned rows");
+      see.href = "#preview-section";
+      fixStatus.append(see);
+      showPreview(previewTable, false);
+    } catch {
+      fixStatus.textContent = "The request didn't get through. Check your connection and press the button again: "
+        + "applying the same fixes twice is safe.";
+    } finally {
+      saveFixes.disabled = false;
+    }
   });
 }
+
+// Preview: the first rows of one table, cleaned (the view the agent reads) or as uploaded.
+const previewBox = document.getElementById("preview");
+const previewStatus = document.getElementById("preview-status");
+const tableButtons = [...document.querySelectorAll("[data-preview-table]")];
+const rawButtons = [...document.querySelectorAll("[data-preview-raw]")];
+let previewTable = tableButtons.length ? tableButtons[0].dataset.previewTable : null;
+let previewRaw = false;
+
+async function showPreview(table, raw) {
+  if (!table) return;
+  previewTable = table;
+  previewRaw = raw;
+  tableButtons.forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.previewTable === table)));
+  rawButtons.forEach((b) => b.setAttribute("aria-pressed", String((b.dataset.previewRaw === "1") === raw)));
+  previewStatus.textContent = "Loading…";
+  try {
+    const q = new URLSearchParams({ table, raw: raw ? "1" : "0" });
+    const r = await fetch(`/api/sources/${sourceId}/preview?${q}`, { signal: AbortSignal.timeout(30000) });
+    const data = await r.json().catch(() => ({}));
+    if (table !== previewTable || raw !== previewRaw) return; // a newer click won
+    if (!r.ok) { previewStatus.textContent = data.error || "Couldn't load the preview."; return; }
+    const tableEl = el("table");
+    const head = el("tr");
+    data.columns.forEach((c) => head.append(el("th", "", c)));
+    tableEl.append(el("thead"), el("tbody"));
+    tableEl.tHead.append(head);
+    for (const row of data.rows) {
+      const tr = el("tr");
+      row.forEach((v) => tr.append(v === null ? el("td", "null", "empty") : el("td", "", v)));
+      tableEl.tBodies[0].append(tr);
+    }
+    previewBox.replaceChildren(tableEl);
+    previewStatus.textContent = `${raw ? "As uploaded" : "Cleaned"}: the first ${data.rows.length} of `
+      + `${data.total.toLocaleString("en-US")} rows in ${table}.`;
+  } catch {
+    previewStatus.textContent = "Couldn't load the preview. Check your connection and try again.";
+  }
+}
+
+tableButtons.forEach((b) => b.addEventListener("click", () => showPreview(b.dataset.previewTable, previewRaw)));
+rawButtons.forEach((b) => b.addEventListener("click", () => showPreview(previewTable, b.dataset.previewRaw === "1")));
+showPreview(previewTable, false);
 
 const notesStatus = document.getElementById("notes-status");
 document.getElementById("draft-notes").addEventListener("click", async (e) => {
