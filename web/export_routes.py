@@ -3,6 +3,7 @@
   GET /r/<id>/notebook     a .zip: analysis.ipynb, data/ (Parquet) and README.txt
   GET /r/<id>/report.pdf   the findings, charts, checked numbers and caveats; SQL in an appendix
 """
+import duckdb
 from fastapi import APIRouter
 from fastapi.responses import JSONResponse, Response
 from starlette.exceptions import HTTPException
@@ -26,6 +27,8 @@ def notebook(run_id: str):
     except export.SourceGone:
         return JSONResponse({"error": "The upload this came from has expired, so its data can't be exported. "
                                       "The PDF report still works."}, status_code=410)
+    except duckdb.IOException:  # the cleaned views are being rebuilt and hold the file
+        return JSONResponse({"error": "The data is being rebuilt. Try again in a moment."}, status_code=409)
     if data is None:
         raise HTTPException(404)
     return Response(data, media_type="application/zip",
