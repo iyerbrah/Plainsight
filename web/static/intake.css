@@ -1,0 +1,175 @@
+/* Data intake: the Upload page and the cleaning list on /sources/<id>.
+   Paper cards on the ink desk (docs/DESIGN.md). Tokens come from style.css; the fallbacks let this file
+   render on its own. */
+
+.intake-page main,
+.intake-desk {
+  background: var(--desk, #16233f);
+}
+.intake-desk {
+  min-height: calc(100vh - 48px);
+  padding: 48px 16px;
+  color: var(--on-desk, #e9eef8);
+}
+
+.intake-card {
+  max-width: 760px;
+  margin: 0 auto;
+  padding: 32px;
+  background: var(--paper, #fbfaf6);
+  color: var(--ink, #17213a);
+  border-radius: 10px;
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.18), 0 12px 32px rgba(0, 0, 0, 0.22);
+}
+.intake-title {
+  font: 700 clamp(1.8rem, 3.4vw, 2.6rem)/1.15 var(--display, "Fraunces", Georgia, serif);
+  letter-spacing: -0.01em;
+  margin: 0 0 12px;
+}
+.intake-lede { color: var(--muted, #5c6479); max-width: 62ch; margin: 0 0 24px; }
+.intake-lede code, .intake-card code {
+  font: 0.9em var(--mono, "IBM Plex Mono", ui-monospace, monospace);
+  background: var(--paper-2, #f2f0e8);
+  padding: 1px 5px;
+  border-radius: 4px;
+}
+
+/* --- Drop zone ------------------------------------------------------------------ */
+.drop {
+  position: relative;
+  border: 2px dashed var(--rule, #e3e0d6);
+  border-radius: 10px;
+  background: var(--paper-2, #f2f0e8);
+  transition: border-color 150ms, background-color 150ms;
+}
+.drop:hover { border-color: var(--accent, #2f5bd3); }
+.drop:focus-within {
+  border-color: var(--accent, #2f5bd3);
+  outline: 3px solid var(--accent, #2f5bd3);
+  outline-offset: 2px;
+}
+.drop.over {
+  border-style: solid;
+  border-color: var(--accent, #2f5bd3);
+  background: color-mix(in srgb, var(--accent, #2f5bd3) 10%, var(--paper, #fbfaf6));
+}
+.drop-input { /* visually hidden but focusable: Space or Enter opens the file picker */
+  position: absolute; width: 1px; height: 1px; opacity: 0; overflow: hidden;
+}
+.drop-label {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  padding: 32px 16px;
+  text-align: center;
+  cursor: pointer;
+}
+.drop-icon { color: var(--accent, #2f5bd3); }
+.drop-main { font-size: 1.125rem; }
+.drop-choose { color: var(--accent, #2f5bd3); font-weight: 600; text-decoration: underline; text-underline-offset: 4px; }
+.drop-hint { color: var(--muted, #5c6479); font-size: 0.875rem; }
+.drop.over .drop-main::after { content: " — let go to add them"; color: var(--muted, #5c6479); }
+
+/* --- Chosen files ------------------------------------------------------------- */
+.intake-files { list-style: none; margin: 16px 0 0; padding: 0; }
+.intake-files:empty { display: none; }
+.intake-files li {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 8px 0;
+  border-bottom: 1px solid var(--rule, #e3e0d6);
+}
+.intake-file-name { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.intake-file-size {
+  font: 0.875rem var(--mono, "IBM Plex Mono", ui-monospace, monospace);
+  font-variant-numeric: tabular-nums;
+  color: var(--muted, #5c6479);
+}
+.intake-remove {
+  font: inherit;
+  font-size: 0.875rem;
+  background: none;
+  border: 1px solid var(--rule, #e3e0d6);
+  border-radius: 6px;
+  padding: 2px 10px;
+  color: var(--ink, #17213a);
+  cursor: pointer;
+  transition: border-color 150ms, color 150ms;
+}
+.intake-remove:hover { border-color: var(--bad, #a3302a); color: var(--bad, #a3302a); }
+
+/* --- Actions ---------------------------------------------------------------------- */
+.intake-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 16px; margin-top: 24px; }
+.intake-button {
+  font: 600 1rem var(--text, "IBM Plex Sans", system-ui, sans-serif);
+  color: var(--paper, #fff);
+  background: var(--accent, #2f5bd3);
+  border: 0;
+  border-radius: 6px;
+  padding: 10px 20px;
+  cursor: pointer;
+  transition: filter 150ms;
+}
+.intake-button:hover:not(:disabled) { filter: brightness(1.1); }
+.intake-button:disabled { opacity: 0.45; cursor: not-allowed; }
+.intake-example { color: var(--accent, #2f5bd3); font-weight: 500; text-underline-offset: 4px; }
+.intake-status { min-height: 1.6em; margin-top: 12px; font-size: 0.875rem; color: var(--muted, #5c6479); }
+.intake-status.bad { color: var(--bad, #a3302a); }
+.intake-note { margin-top: 24px; padding-top: 16px; border-top: 1px solid var(--rule, #e3e0d6);
+               font-size: 0.875rem; color: var(--muted, #5c6479); }
+
+/* --- Cleaning list on /sources/<id> ------------------------------------------------ */
+.clean-list { list-style: none; margin: 16px 0; padding: 0; display: grid; gap: 12px; }
+.clean-item {
+  background: var(--paper, #fbfaf6);
+  color: var(--ink, #17213a);
+  border: 1px solid var(--rule, #e3e0d6);
+  border-radius: 10px;
+  padding: 16px;
+}
+.clean-item.flag { border-left: 4px solid var(--warn, #8a5a0a); }
+.clean-head { display: flex; align-items: flex-start; gap: 12px; }
+.clean-head input[type="checkbox"] { margin-top: 5px; width: 18px; height: 18px; accent-color: var(--accent, #2f5bd3); flex: none; }
+.clean-plain { font-size: 1rem; line-height: 1.5; margin: 0; }
+.clean-where {
+  display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-top: 6px;
+  font-size: 0.75rem; color: var(--muted, #5c6479);
+}
+.clean-where code { font: 0.75rem var(--mono, "IBM Plex Mono", ui-monospace, monospace); }
+.clean-badge {
+  font-size: 0.75rem; font-weight: 600; border-radius: 6px; padding: 1px 8px;
+  background: var(--paper-2, #f2f0e8); color: var(--muted, #5c6479);
+}
+.clean-badge.flag { color: var(--warn, #8a5a0a); background: color-mix(in srgb, var(--warn, #8a5a0a) 12%, transparent); }
+.clean-badge.auto { color: var(--ok, #22744a); background: color-mix(in srgb, var(--ok, #22744a) 12%, transparent); }
+.clean-examples { list-style: none; margin: 12px 0 0; padding: 0 0 0 30px; display: grid; gap: 4px; }
+.clean-examples li {
+  display: flex; flex-wrap: wrap; align-items: baseline; gap: 8px;
+  font: 0.875rem var(--mono, "IBM Plex Mono", ui-monospace, monospace);
+  font-variant-numeric: tabular-nums;
+}
+.clean-before { background: var(--paper-2, #f2f0e8); border-radius: 4px; padding: 1px 6px; overflow-wrap: anywhere; }
+.clean-arrow { color: var(--muted, #5c6479); }
+.clean-after { background: var(--paper-2, #f2f0e8); border-radius: 4px; padding: 1px 6px; font-weight: 500; }
+.clean-sql { margin: 12px 0 0 30px; font-size: 0.875rem; }
+.clean-sql summary { cursor: pointer; color: var(--accent, #2f5bd3); width: fit-content; }
+.clean-sql pre {
+  margin: 8px 0 0; padding: 12px; border-radius: 6px; overflow-x: auto; white-space: pre-wrap; overflow-wrap: anywhere;
+  font: 0.75rem/1.5 var(--mono, "IBM Plex Mono", ui-monospace, monospace);
+  background: var(--paper-2, #f2f0e8); color: var(--ink, #17213a);
+}
+.clean-group { margin: 24px 0 4px; font: 600 0.875rem var(--text, "IBM Plex Sans", system-ui, sans-serif);
+               color: var(--muted, #5c6479); text-transform: uppercase; letter-spacing: 0.06em; }
+
+@media (max-width: 767px) {
+  .intake-desk { padding: 16px 12px; }
+  .intake-card { padding: 16px; }
+  .clean-examples, .clean-sql { padding-left: 0; margin-left: 0; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .drop, .intake-remove, .intake-button { transition: none; }
+}
+.clean-groups { list-style: none; margin: 0; padding: 0; }

@@ -1,6 +1,7 @@
 {% extends "base.html" %}
 {% block title %}{{ source.name }} · Plainsight{% endblock %}
 {% block body_class %}inner{% endblock %}
+{% block head %}<link rel="stylesheet" href="/static/intake.css?v={{ asset_version }}">{% endblock %}
 
 {% block hero %}
 <div class="page-hero">
@@ -31,12 +32,13 @@
   <section>
     <h2>Cleaning</h2>
     {% if source.issues %}
-    <p class="section-lede">Found by code, not by the model. Each fix is one expression in the view the agent reads;
-      the numbers show what it changes.</p>
+    <p class="section-lede">Found by code, not by the model. Each fix says what it does, with examples from your
+      data; tick the ones you agree with. Flagged rows are kept as they are, and the agent mentions them when an answer
+      uses them.</p>
     <div class="fix-actions">
       <button type="button" class="copy" id="approve-all">Tick every fix</button>
     </div>
-    <ul class="issues" id="issues"></ul>
+    <ul class="clean-groups" id="issues"></ul>
     <button class="button" id="save-fixes" type="button">Apply the ticked fixes</button>
     <p id="fix-status" class="caption" aria-live="polite"></p>
     {% else %}

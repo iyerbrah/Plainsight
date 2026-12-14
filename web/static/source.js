@@ -27,35 +27,80 @@ function checkbox(id, checked, onChange) {
   return box;
 }
 
-const fixable = (issue) => Boolean(issue.fix || issue.action);
+const fixable = (issue) => Boolean((issue.fix || issue.action) && !issue.flag_only);
+const KINDS = {
+  impossible_value: "impossible value", near_duplicate: "near-duplicate rows", case_variants: "capitalisation",
+  null_markers: "placeholders", number_as_text: "numbers as text", date_as_text: "dates as text",
+  mixed_date_formats: "mixed date formats", messy_headers: "column names", whitespace: "stray spaces",
+  duplicate_rows: "duplicate rows", empty_rows: "empty rows", empty_column: "empty column",
+  duplicate_ids: "repeated ids", mixed_types: "mixed values",
+};
+
+function issueItem(issue) {
+  const li = el("li", "clean-item");
+  const id = `fix-${issue.id.replace(/[^a-z0-9]/gi, "-")}`;
+  const head = el("div", "clean-head");
+  if (fixable(issue)) {
+    head.append(checkbox(id, approved.has(issue.id), (v) => {
+      if (v) approved.add(issue.id); else approved.delete(issue.id);
+    }));
+  }
+  if (issue.flag_only) li.classList.add("flag");
+  const body = el("div");
+  const text = issue.plain || issue.detail;
+  if (fixable(issue)) {
+    const label = el("label", "clean-plain", text);
+    label.htmlFor = id;
+    body.append(label);
+  } else {
+    body.append(el("p", "clean-plain", text));
+  }
+  const where = el("div", "clean-where");
+  where.append(el("code", "", issue.column ? `${issue.table}.${issue.column}` : issue.table));
+  const kind = KINDS[issue.kind] || issue.kind.replace(/_/g, " ");
+  where.append(el("span", `clean-badge${issue.flag_only ? " flag" : ""}`, issue.flag_only ? `Flagged · ${kind}` : kind));
+  if (issue.routine) where.append(el("span", "clean-badge auto", "Applied on upload"));
+  if (issue.rows_affected) where.append(el("span", "", `${issue.rows_affected.toLocaleString("en-US")} rows`));
+  if (issue.fix && issue.fix.failed_after) {
+    where.append(el("span", "", `${issue.fix.failed_after.toLocaleString("en-US")} still don't convert`));
+  }
+  body.append(where);
+  head.append(body);
+  li.append(head);
+  // Before -> after pairs from the real values (older uploads only have raw samples).
+  const pairs = (issue.examples || []).filter((e) => e && typeof e === "object").slice(0, 3);
+  if (pairs.length) {
+    const ul = el("ul", "clean-examples");
+    ul.setAttribute("aria-label", "Examples");
+    for (const e of pairs) {
+      const row = el("li");
+      row.append(el("span", "clean-before", e.before), el("span", "clean-arrow", "→"), el("span", "clean-after", e.after));
+      ul.append(row);
+    }
+    li.append(ul);
+  }
+  if (issue.fix) {
+    const details = el("details", "clean-sql");
+    details.append(el("summary", "", "Show the SQL"), el("pre", "", issue.fix.sql_expr));
+    li.append(details);
+  }
+  return li;
+}
 
 if (list) {
-  for (const issue of issues) {
-    const li = el("li", "issue");
-    const where = issue.column ? `${issue.table}.${issue.column}` : issue.table;
-    const head = el("div", "issue-head");
-    const id = `fix-${issue.id.replace(/[^a-z0-9]/gi, "-")}`;
-    if (fixable(issue)) {
-      head.append(checkbox(id, approved.has(issue.id), (v) => {
-        if (v) approved.add(issue.id); else approved.delete(issue.id);
-      }));
-    } else {
-      li.classList.add("info");
-    }
-    const label = el("label", "issue-label");
-    label.htmlFor = id;
-    label.append(el("code", "", where), el("span", "tag", issue.kind.replace(/_/g, " ")));
-    if (issue.action) label.append(el("span", "small muted", ACTIONS[issue.action] || issue.action));
-    if (issue.routine) label.append(el("span", "small muted", "applied on upload: every value already reads cleanly"));
-    head.append(label);
-    li.append(head, el("p", "issue-detail", issue.detail));
-    const facts = [];
-    if (issue.rows_affected) facts.push(`${issue.rows_affected.toLocaleString("en-US")} rows affected`);
-    if (issue.fix) facts.push(`${issue.fix.failed_after.toLocaleString("en-US")} values still fail after the fix`);
-    if (issue.examples && issue.examples.length) facts.push(`for example ${issue.examples.slice(0, 3).map((e) => `“${e}”`).join(", ")}`);
-    if (facts.length) li.append(el("p", "caption", facts.join(" · ")));
-    if (issue.fix) li.append(el("pre", "sql small-sql", issue.fix.sql_expr));
-    list.append(li);
+  const groups = [
+    ["Fixes to approve", issues.filter(fixable)],
+    ["Flagged, kept as they are", issues.filter((i) => i.flag_only)],
+    ["Worth knowing", issues.filter((i) => !fixable(i) && !i.flag_only)],
+  ];
+  for (const [title, members] of groups) {
+    if (!members.length) continue;
+    const group = el("li");
+    group.append(el("h3", "clean-group", title));
+    const ul = el("ul", "clean-list");
+    members.forEach((issue) => ul.append(issueItem(issue)));
+    group.append(ul);
+    list.append(group);
   }
   document.getElementById("approve-all").addEventListener("click", () => {
     issues.filter(fixable).forEach((issue) => approved.add(issue.id));
