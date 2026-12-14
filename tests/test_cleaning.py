@@ -93,7 +93,7 @@ def test_numbers_with_stray_text_count_failures_and_report_mixed_types():
     found = issues_by(df)
     assert found[("number_as_text", "freight")].fix.failed_after == 2
     mixed = found[("mixed_types", "freight")]
-    assert mixed.rows_affected == 2 and set(mixed.examples) == {"free", "unknown"}
+    assert mixed.rows_affected == 2 and set(mixed.samples) == {"free", "unknown"}
 
 
 def test_codes_that_look_like_numbers_are_left_alone():
@@ -133,7 +133,7 @@ def test_mixed_date_formats_and_failures():
     issue = found[("mixed_date_formats", "bought_at")]
     assert issue.fix.output_type == "TIMESTAMP"
     assert issue.fix.failed_after == 1 and issue.rows_affected == 3
-    assert found[("mixed_types", "bought_at")].examples == ["garbage"]
+    assert found[("mixed_types", "bought_at")].samples == ["garbage"]
     out = cleaned(df, kinds={"mixed_date_formats"})["bought_at"].tolist()
     assert out[0] == datetime(2017, 10, 2, 10, 56, 33) and out[3] == datetime(2017, 11, 18, 19, 28, 6)
     assert pd.isna(out[5])
@@ -188,7 +188,7 @@ def test_duplicate_ids():
     assert ("duplicate_ids", "order_id") not in issues_by(df, "order_payments")  # first column, but 3% repeats
     later = pd.DataFrame({"value": range(62), "order_id": ids})
     assert ("duplicate_ids", "order_id") not in issues_by(later, "payments")  # someone else's id: repeats by design
-    assert issue.rows_affected == 2 and set(issue.examples) == {"order001", "order002"}
+    assert issue.rows_affected == 2 and set(issue.samples) == {"order001", "order002"}
 
 
 def test_first_column_id_with_rare_repeats():
@@ -249,7 +249,7 @@ def test_mixed_python_types_from_sqlite():
     df = pd.DataFrame({"v": [1, 2, "three", 4, 5, 6, 7, 8, 9, 10]}, dtype=object)
     found = issues_by(df)
     assert found[("number_as_text", "v")].fix.failed_after == 1
-    assert found[("mixed_types", "v")].examples == ["three"]
+    assert found[("mixed_types", "v")].samples == ["three"]
 
 
 # ---------- build_view_sql ----------

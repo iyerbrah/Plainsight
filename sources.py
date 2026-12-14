@@ -1,6 +1,6 @@
 """The data the agent works on: uploaded files, each turned into its own small DuckDB database.
 
-An upload of CSV, TSV, Parquet, SQLite or DuckDB files becomes one folder in the state directory:
+An upload of CSV, TSV, Excel, JSON, Parquet, SQLite or DuckDB files becomes one folder in the state directory:
 
     sources/<id>/data.duckdb    raw_<table> as loaded, and a view <table> over each, with any
                                 cleaning fixes the user approved (cleaning.py)
@@ -13,7 +13,9 @@ its hand-written notes (schema.md).
 """
 import csv
 import dataclasses
+import datetime
 import io
+import json
 import re
 import secrets
 import shutil
@@ -35,7 +37,9 @@ MAX_FILES = 15
 MAX_COLUMNS = 50
 UPLOAD_TTL_S = 24 * 3600
 EXTENSIONS = {".csv": "csv", ".tsv": "csv", ".txt": "csv", ".parquet": "parquet",
-              ".sqlite": "sqlite", ".sqlite3": "sqlite", ".db": "sqlite", ".duckdb": "duckdb"}
+              ".sqlite": "sqlite", ".sqlite3": "sqlite", ".db": "sqlite", ".duckdb": "duckdb",
+              ".xlsx": "excel", ".xlsm": "excel", ".json": "json", ".jsonl": "json", ".ndjson": "json"}
+FILE_TYPES = "CSV, TSV, Excel (.xlsx), JSON, Parquet, SQLite or DuckDB"
 
 
 class UploadError(ValueError):
@@ -166,7 +170,110 @@ def _read_file(kind: str, filename: str, data: bytes, tmp: Path) -> list[tuple[s
             return [(n, con.execute(f'SELECT * FROM "{n.replace(chr(34), "")}"').df()) for n in names]
         finally:
             con.close()
+    if kind == "excel":
+        return _read_excel(filename, data)
+    if kind == "json":
+        return _read_json(filename, data)
     raise UploadError(f"{filename}: unsupported file type.")
+
+
+def _text(v) -> str | None:
+    """One spreadsheet or JSON value as the text a CSV would hold: dates as 2026-01-03, 12.0 as 12."""
+    if v is None or (isinstance(v, float) and v != v):
+        return None
+    if isinstance(v, bool):
+        return "true" if v else "false"
+    if isinstance(v, datetime.datetime):
+        return v.strftime("%Y-%m-%d") if v.time() == datetime.time(0) else v.strftime("%Y-%m-%d %H:%M:%S")
+    if isinstance(v, (datetime.date, datetime.time)):
+        return v.isoformat()
+    if isinstance(v, float) and v.is_integer() and abs(v) < 1e15:
+        return str(int(v))
+    if isinstance(v, (dict, list)):
+        return json.dumps(v, ensure_ascii=False, default=str)
+    text = str(v)
+    return text if text.strip() else (None if text == "" else text)
+
+
+def _read_excel(filename: str, data: bytes) -> list[tuple[str, pd.DataFrame]]:
+    """Each sheet with data becomes a table "<file>_<sheet>". Every value is read as text, the way a CSV is,
+    so cleaning sees what the cells show. Title rows above the header are skipped."""
+    import openpyxl
+
+    try:
+        book = openpyxl.load_workbook(io.BytesIO(data), read_only=True, data_only=True)
+    except Exception as e:
+        raise UploadError(f"{filename} isn't a readable Excel file.") from e
+    stem = Path(filename).stem
+    out = []
+    try:
+        for sheet in book.worksheets:
+            rows = [[_text(v) for v in row] for row in sheet.iter_rows(values_only=True)]
+            while rows and not any(v is not None for v in rows[-1]):
+                rows.pop()
+            if not rows:
+                continue
+            width = max(max((i + 1 for i, v in enumerate(r) if v is not None), default=0) for r in rows)
+            rows = [(r + [None] * width)[:width] for r in rows]
+            # The header is the first row about as full as the fullest of the first 20 rows; rows above it are
+            # titles or notes ("Sales report, March").
+            filled = [sum(v is not None for v in r) for r in rows[:20]]
+            start = next(i for i, f in enumerate(filled) if f >= 0.6 * max(filled))
+            header, body = rows[start], rows[start + 1:]
+            df = pd.DataFrame(body, columns=[h if h is not None else "" for h in header], dtype=object)
+            out.append((sheet.title, df))
+    finally:
+        book.close()
+    if not out:
+        raise UploadError(f"{filename} has no sheets with data.")
+    if len(out) == 1:
+        return [(filename, out[0][1])]
+    # "<file>_<sheet>"; the · label is what the page shows under "From".
+    return [(re.sub(r"[./\\]", "_", f"{stem}_{title}") + f"\x00{filename} · {title}", df) for title, df in out]
+
+
+def _flatten(record) -> dict:
+    """One level of nesting becomes columns ({"a": {"b": 1}} -> a_b); anything deeper stays as JSON text."""
+    if not isinstance(record, dict):
+        return {"value": record}
+    flat = {}
+    for k, v in record.items():
+        if isinstance(v, dict):
+            for k2, v2 in v.items():
+                flat[f"{k}_{k2}"] = v2
+        else:
+            flat[str(k)] = v
+    return flat
+
+
+def _frame(records: list) -> pd.DataFrame:
+    df = pd.DataFrame([_flatten(r) for r in records], dtype=object)
+    for col in df.columns:
+        df[col] = df[col].map(_text)
+    return df
+
+
+def _read_json(filename: str, data: bytes) -> list[tuple[str, pd.DataFrame]]:
+    """A list of records; {"name": [records], ...} with one table per name; or JSON Lines, one record a line."""
+    text = data.decode("utf-8-sig", errors="replace")
+    try:
+        doc = json.loads(text)
+    except json.JSONDecodeError:
+        try:
+            doc = [json.loads(line) for line in text.splitlines() if line.strip()]
+        except json.JSONDecodeError as e:
+            raise UploadError(f"{filename} isn't valid JSON or JSON Lines (line {e.lineno}: {e.msg}).") from e
+    if isinstance(doc, list):
+        if not doc:
+            raise UploadError(f"{filename} holds an empty list.")
+        return [(filename, _frame(doc))]
+    if isinstance(doc, dict):
+        lists = {k: v for k, v in doc.items() if isinstance(v, list) and v and all(isinstance(r, dict) for r in v)}
+        if lists:
+            stem = Path(filename).stem
+            return [(re.sub(r"[./\\]", "_", f"{stem}_{k}") + f"\x00{filename} · {k}", _frame(v)) for k, v in lists.items()]
+        return [(filename, _frame([doc]))]
+    raise UploadError(f"{filename} should hold a list of records, like [{{\"id\": 1, \"city\": \"Delhi\"}}].")
 
 
 def ingest(store: Store, files: list[tuple[str, bytes]], name: str | None = None, now: float | None = None) -> Source:
@@ -190,7 +297,9 @@ def ingest(store: Store, files: list[tuple[str, bytes]], name: str | None = None
             for filename, data in files:
                 kind = EXTENSIONS.get(Path(filename).suffix.lower())
                 if not kind:
-                    raise UploadError(f"{filename}: upload CSV, TSV, Parquet, SQLite or DuckDB files.")
+                    if Path(filename).suffix.lower() == ".xls":
+                        raise UploadError(f"{filename} is an old-style Excel file. Save it as .xlsx and upload that.")
+                    raise UploadError(f"{filename}: upload {FILE_TYPES} files.")
                 if not data:
                     raise UploadError(f"{filename} is empty.")
                 try:
@@ -211,6 +320,7 @@ def ingest(store: Store, files: list[tuple[str, bytes]], name: str | None = None
                     raise UploadError(f"{hint} has {df.shape[1]} columns; the limit is {MAX_COLUMNS}.")
                 if df.shape[1] == 0:
                     continue
+                hint, _, label = hint.partition("\x00")  # a sheet or JSON key: table name hint, then its label
                 t = table_name(hint, taken)
                 original = [str(c) for c in df.columns]
                 df.columns = cleaning.clean_header(original)
@@ -227,12 +337,12 @@ def ingest(store: Store, files: list[tuple[str, bytes]], name: str | None = None
                 for i, issue in enumerate(found):
                     issues.append(dataclasses.asdict(issue) | {"id": f"{t}:{i}"})
                 con.execute(f'CREATE VIEW "{t}" AS SELECT * FROM "raw_{t}"')
-                tables.append({"name": t, "rows": len(raw), "columns": list(df.columns), "file": hint})
+                tables.append({"name": t, "rows": len(raw), "columns": list(df.columns), "file": label or hint})
         finally:
             con.close()
         if not tables:
             raise UploadError("No tables with columns found in those files.")
-        source_name = name or ", ".join(t["file"] for t in tables)[:120]
+        source_name = name or ", ".join(dict.fromkeys(t["file"].split(" · ")[0] for t in tables))[:120]
         meta = {"tables": tables, "issues": issues, "approved": [], "dedupe": []}
         store.save_source(source_id, source_name, meta, expires=now + UPLOAD_TTL_S)
         # Plain type conversions lose nothing (every value already reads cleanly), so they're applied
@@ -260,7 +370,8 @@ def apply_fixes(store: Store, source: Source, approved: list[str]) -> Source:
     if source.example:
         raise UploadError("The example data is already clean.")
     by_id = {i["id"]: i for i in source.issues}
-    approved = [a for a in dict.fromkeys(approved) if a in by_id and (by_id[a].get("fix") or by_id[a].get("action"))]
+    approved = [a for a in dict.fromkeys(approved) if a in by_id and not by_id[a].get("flag_only")
+                and (by_id[a].get("fix") or by_id[a].get("action"))]
     dedupe = []
     con = duckdb.connect(str(source.path))
     try:

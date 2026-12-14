@@ -102,7 +102,10 @@ def test_sqlite_parquet_and_duckdb_files(store, tmp_path):
 
 @pytest.mark.parametrize("files, message", [
     ([], "at least one file"),
-    ([("a.xlsx", b"x")], "upload CSV"),
+    ([("a.pdf", b"x")], "upload CSV"),
+    ([("a.xls", b"x")], "Save it as .xlsx"),
+    ([("a.xlsx", b"x")], "readable Excel"),
+    ([("a.json", b"{oops")], "valid JSON"),
     ([("a.csv", b"")], "empty"),
     ([(f"f{i}.csv", b"a\n1\n") for i in range(16)], "at most 15"),
     ([("wide.csv", (",".join(f"c{i}" for i in range(51)) + "\n" + ",".join("1" * 51)).encode())], "51 columns"),
