@@ -397,3 +397,17 @@ def test_a_chart_of_a_cut_off_query_counts_every_row(olist, scripted):
     run_agent("How are review scores spread?", olist, client=client, emit=events.append)
     chart = next(e for e in events if e["type"] == "chart")
     assert sum(r[1] for r in chart["data"]["rows"]) > 1000  # all the reviews, not the first 1,000
+
+
+def test_prompt_keeps_clarifying_questions_and_unrounded_results(olist):
+    prompt = agent.system_prompt(olist)
+    assert "call ask_clarifying" in prompt and "Do not ask the user to choose" not in prompt
+    assert "ROUND(" not in prompt and "Don't round inside queries" in prompt
+
+
+def test_a_clarifying_question_is_never_sent_back(olist, scripted):
+    client = scripted([("ask_clarifying", {"question": "The state or the city of Sao Paulo?",
+                                           "options": ["The state (SP)", "The city"]})])
+    result = run_agent("How many orders came from Sao Paulo?", olist, client=client)
+    assert result["status"] == "clarify"
+    assert not [e for e in result["events"] if e["type"] == "revise"]
