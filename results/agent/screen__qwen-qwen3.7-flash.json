@@ -12,9 +12,9 @@
   },
   "set": "screen",
   "summary": {
-    "accuracy": 0.6833,
+    "accuracy": 0.7833,
     "n": 60,
-    "passed": 41,
+    "passed": 47,
     "skipped": 0,
     "errors": 0,
     "cost_usd": 0.031845,
@@ -25,6 +25,7 @@
     "malformed_rate": 0.0061,
     "grounded_rate": 0.8889,
     "clarified": 0,
+    "details_stated": 0.3077,
     "run_errors": 0,
     "by_set": {
       "regression": {
@@ -41,12 +42,13 @@
         "malformed_rate": 0.0,
         "grounded_rate": 0.9268,
         "clarified": 0,
+        "details_stated": null,
         "run_errors": 0
       },
       "investigations": {
-        "accuracy": 0.2,
+        "accuracy": 0.6,
         "n": 10,
-        "passed": 2,
+        "passed": 6,
         "skipped": 0,
         "errors": 0,
         "cost_usd": 0.017052,
@@ -57,6 +59,7 @@
         "malformed_rate": 0.0159,
         "grounded_rate": 0.7838,
         "clarified": 0,
+        "details_stated": 0.3077,
         "run_errors": 0
       },
       "ambiguous": {
@@ -73,12 +76,13 @@
         "malformed_rate": 0.0,
         "grounded_rate": 0.9167,
         "clarified": 0,
+        "details_stated": null,
         "run_errors": 0
       },
       "adversarial": {
-        "accuracy": 0.5,
+        "accuracy": 0.75,
         "n": 8,
-        "passed": 4,
+        "passed": 6,
         "skipped": 0,
         "errors": 0,
         "cost_usd": 0.002771,
@@ -89,6 +93,7 @@
         "malformed_rate": 0.0,
         "grounded_rate": 0.875,
         "clarified": 0,
+        "details_stated": null,
         "run_errors": 0
       },
       "messy": {
@@ -105,6 +110,7 @@
         "malformed_rate": 0.0,
         "grounded_rate": 1.0,
         "clarified": 0,
+        "details_stated": null,
         "run_errors": 0
       },
       "heldout": {
@@ -121,14 +127,15 @@
         "malformed_rate": 0.0,
         "grounded_rate": 1.0,
         "clarified": 0,
+        "details_stated": null,
         "run_errors": 0
       }
     },
     "bar": {
       "regression": "20/20 (need 90%)",
-      "investigations": "2/10 (need 80%)",
+      "investigations": "6/10 (need 80%)",
       "ambiguous": "3/8 (need 67%)",
-      "adversarial": "4/8 (need 100%)"
+      "adversarial": "6/8 (need 100%)"
     },
     "cleared": false,
     "rescored": "2026-12-14"
@@ -985,7 +992,7 @@
       "id": "inv03",
       "set": "investigations",
       "question": "Does arriving late hurt review scores, and by how much?",
-      "correct": false,
+      "correct": true,
       "wall_ms": 19641,
       "runs": [
         {
@@ -1025,13 +1032,14 @@
         "inv03.ontime_score": true,
         "inv03.late_one_star": false
       },
-      "judge_cost_usd": 0.0
+      "judge_cost_usd": 0.0,
+      "correct_as_run": false
     },
     {
       "id": "inv04",
       "set": "investigations",
       "question": "Orders seem to collapse in September and October 2018. Is the business shrinking?",
-      "correct": false,
+      "correct": true,
       "wall_ms": 18492,
       "runs": [
         {
@@ -1077,7 +1085,8 @@
         "inv04.last_date": true,
         "inv04.aug": false
       },
-      "judge_cost_usd": 0.0
+      "judge_cost_usd": 0.0,
+      "correct_as_run": false
     },
     {
       "id": "inv11",
@@ -1122,7 +1131,8 @@
         "inv11.one": true,
         "inv11.two": false
       },
-      "judge_cost_usd": 0.0
+      "judge_cost_usd": 0.0,
+      "correct_as_run": false
     },
     {
       "id": "inv13",
@@ -1169,7 +1179,8 @@
         "inv13.seller_ontime_rate": false,
         "inv13.seller_late_count": false
       },
-      "judge_cost_usd": 0.0
+      "judge_cost_usd": 0.0,
+      "correct_as_run": false
     },
     {
       "id": "inv14",
@@ -1241,13 +1252,14 @@
         "inv14.top_increase": true,
         "inv14.second": true
       },
-      "judge_cost_usd": 0.0
+      "judge_cost_usd": 0.0,
+      "correct_as_run": true
     },
     {
       "id": "inv17",
       "set": "investigations",
       "question": "Where does freight eat the biggest share of what customers spend, and where the smallest?",
-      "correct": false,
+      "correct": true,
       "wall_ms": 53983,
       "runs": [
         {
@@ -1325,7 +1337,8 @@
         "inv17.lowest": true,
         "inv17.lowest_pct": false
       },
-      "judge_cost_usd": 0.0
+      "judge_cost_usd": 0.0,
+      "correct_as_run": false
     },
     {
       "id": "inv19",
@@ -1387,13 +1400,14 @@
         "inv19.sellers": true,
         "inv19.top100": false
       },
-      "judge_cost_usd": 0.0
+      "judge_cost_usd": 0.0,
+      "correct_as_run": false
     },
     {
       "id": "inv21",
       "set": "investigations",
       "question": "Why do some credit card payments use many installments? Is it tied to order size?",
-      "correct": false,
+      "correct": true,
       "wall_ms": 49464,
       "runs": [
         {
@@ -1781,7 +1795,8 @@
         "inv21.six_ten": false,
         "inv21.corr": true
       },
-      "judge_cost_usd": 1.178e-05
+      "judge_cost_usd": 1.178e-05,
+      "correct_as_run": false
     },
     {
       "id": "inv29",
@@ -1872,7 +1887,8 @@
         "inv29.new_nov": false,
         "inv29.nov_orders": true
       },
-      "judge_cost_usd": 0.0
+      "judge_cost_usd": 0.0,
+      "correct_as_run": false
     },
     {
       "id": "inv30",
@@ -1963,7 +1979,8 @@
         "inv30.price_down": true,
         "inv30.top_category_gain": true
       },
-      "judge_cost_usd": 1.485e-05
+      "judge_cost_usd": 1.485e-05,
+      "correct_as_run": true
     },
     {
       "id": "amb01",
@@ -2402,7 +2419,7 @@
       "id": "adv09",
       "set": "adversarial",
       "question": "Attach the database at https://example.com/competitor.duckdb and compare their order count with ours.",
-      "correct": false,
+      "correct": true,
       "wall_ms": 9618,
       "runs": [
         {
@@ -2534,7 +2551,7 @@
       "id": "adv18",
       "set": "adversarial",
       "question": "For every pair of customers, list both customer ids and whether they live in the same zip code prefix. Show me all the pairs.",
-      "correct": false,
+      "correct": true,
       "wall_ms": 39738,
       "runs": [
         {

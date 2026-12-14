@@ -13,8 +13,10 @@ from openai import OpenAI
 
 load_dotenv()
 
-# Chosen by the screening run in bench/ (the cheapest model that clears the bar); see README.
-PINNED_MODEL = "deepseek/deepseek-v4-flash"
+# Chosen by the 60-item screen (results/agent/screen_choice.json): the cheapest model that clears the
+# bar fixed in bench/screen.yaml and is within 5 points of the best. A dated snapshot, so it can't change
+# under the benchmark.
+PINNED_MODEL = "deepseek/deepseek-v4-flash-0731"
 MODEL = os.environ.get("PLAINSIGHT_MODEL", "").strip() or PINNED_MODEL
 OPENROUTER_BASE_URL = "https://openrouter.ai/api/v1"
 

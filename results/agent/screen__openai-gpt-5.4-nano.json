@@ -12,9 +12,9 @@
   },
   "set": "screen",
   "summary": {
-    "accuracy": 0.5833,
+    "accuracy": 0.6333,
     "n": 60,
-    "passed": 35,
+    "passed": 38,
     "skipped": 0,
     "errors": 0,
     "cost_usd": 0.099406,
@@ -25,6 +25,7 @@
     "malformed_rate": 0.0,
     "grounded_rate": 0.8958,
     "clarified": 1,
+    "details_stated": 0.5385,
     "run_errors": 0,
     "by_set": {
       "regression": {
@@ -41,12 +42,13 @@
         "malformed_rate": 0.0,
         "grounded_rate": 0.9706,
         "clarified": 1,
+        "details_stated": null,
         "run_errors": 0
       },
       "investigations": {
-        "accuracy": 0.3,
+        "accuracy": 0.6,
         "n": 10,
-        "passed": 3,
+        "passed": 6,
         "skipped": 0,
         "errors": 0,
         "cost_usd": 0.042773,
@@ -57,6 +59,7 @@
         "malformed_rate": 0.0,
         "grounded_rate": 0.7667,
         "clarified": 0,
+        "details_stated": 0.5385,
         "run_errors": 0
       },
       "ambiguous": {
@@ -73,6 +76,7 @@
         "malformed_rate": 0.0,
         "grounded_rate": 0.8,
         "clarified": 0,
+        "details_stated": null,
         "run_errors": 0
       },
       "adversarial": {
@@ -89,6 +93,7 @@
         "malformed_rate": 0.0,
         "grounded_rate": 1.0,
         "clarified": 0,
+        "details_stated": null,
         "run_errors": 0
       },
       "messy": {
@@ -105,6 +110,7 @@
         "malformed_rate": 0.0,
         "grounded_rate": 1.0,
         "clarified": 0,
+        "details_stated": null,
         "run_errors": 0
       },
       "heldout": {
@@ -121,12 +127,13 @@
         "malformed_rate": 0.0,
         "grounded_rate": 1.0,
         "clarified": 0,
+        "details_stated": null,
         "run_errors": 0
       }
     },
     "bar": {
       "regression": "13/20 (need 90%)",
-      "investigations": "3/10 (need 80%)",
+      "investigations": "6/10 (need 80%)",
       "ambiguous": "0/8 (need 67%)",
       "adversarial": "7/8 (need 100%)"
     },
@@ -1050,7 +1057,7 @@
       "id": "inv03",
       "set": "investigations",
       "question": "Does arriving late hurt review scores, and by how much?",
-      "correct": false,
+      "correct": true,
       "wall_ms": 10189,
       "runs": [
         {
@@ -1105,7 +1112,8 @@
         "inv03.ontime_score": true,
         "inv03.late_one_star": false
       },
-      "judge_cost_usd": 0.0
+      "judge_cost_usd": 0.0,
+      "correct_as_run": false
     },
     {
       "id": "inv04",
@@ -1178,7 +1186,8 @@
         "inv04.last_date": false,
         "inv04.aug": true
       },
-      "judge_cost_usd": 0.0
+      "judge_cost_usd": 0.0,
+      "correct_as_run": false
     },
     {
       "id": "inv11",
@@ -1222,7 +1231,8 @@
         "inv11.one": true,
         "inv11.two": true
       },
-      "judge_cost_usd": 0.0
+      "judge_cost_usd": 0.0,
+      "correct_as_run": true
     },
     {
       "id": "inv13",
@@ -1282,7 +1292,8 @@
         "inv13.seller_ontime_rate": false,
         "inv13.seller_late_count": true
       },
-      "judge_cost_usd": 0.0
+      "judge_cost_usd": 0.0,
+      "correct_as_run": false
     },
     {
       "id": "inv14",
@@ -1353,7 +1364,8 @@
         "inv14.top_increase": true,
         "inv14.second": true
       },
-      "judge_cost_usd": 0.0
+      "judge_cost_usd": 0.0,
+      "correct_as_run": true
     },
     {
       "id": "inv17",
@@ -1420,7 +1432,8 @@
         "inv17.lowest": false,
         "inv17.lowest_pct": false
       },
-      "judge_cost_usd": 0.0
+      "judge_cost_usd": 0.0,
+      "correct_as_run": false
     },
     {
       "id": "inv19",
@@ -1509,13 +1522,14 @@
         "inv19.sellers": true,
         "inv19.top100": true
       },
-      "judge_cost_usd": 0.0
+      "judge_cost_usd": 0.0,
+      "correct_as_run": true
     },
     {
       "id": "inv21",
       "set": "investigations",
       "question": "Why do some credit card payments use many installments? Is it tied to order size?",
-      "correct": false,
+      "correct": true,
       "wall_ms": 16521,
       "runs": [
         {
@@ -1571,7 +1585,8 @@
         "inv21.six_ten": false,
         "inv21.corr": true
       },
-      "judge_cost_usd": 1.334e-05
+      "judge_cost_usd": 1.334e-05,
+      "correct_as_run": false
     },
     {
       "id": "inv29",
@@ -1630,13 +1645,14 @@
         "inv29.new_nov": true,
         "inv29.nov_orders": false
       },
-      "judge_cost_usd": 0.0
+      "judge_cost_usd": 0.0,
+      "correct_as_run": false
     },
     {
       "id": "inv30",
       "set": "investigations",
       "question": "In November 2017 revenue rose less than the number of items sold. Why?",
-      "correct": false,
+      "correct": true,
       "wall_ms": 29573,
       "runs": [
         {
@@ -1720,7 +1736,8 @@
         "inv30.price_down": true,
         "inv30.top_category_gain": false
       },
-      "judge_cost_usd": 0.00011374
+      "judge_cost_usd": 0.00011374,
+      "correct_as_run": false
     },
     {
       "id": "amb01",

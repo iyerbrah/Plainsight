@@ -12,9 +12,9 @@
   },
   "set": "screen",
   "summary": {
-    "accuracy": 0.75,
+    "accuracy": 0.8,
     "n": 60,
-    "passed": 45,
+    "passed": 48,
     "skipped": 0,
     "errors": 0,
     "cost_usd": 0.042456,
@@ -25,6 +25,7 @@
     "malformed_rate": 0.0,
     "grounded_rate": 0.8545,
     "clarified": 1,
+    "details_stated": 0.5385,
     "run_errors": 0,
     "by_set": {
       "regression": {
@@ -41,12 +42,13 @@
         "malformed_rate": 0.0,
         "grounded_rate": 0.9149,
         "clarified": 0,
+        "details_stated": null,
         "run_errors": 0
       },
       "investigations": {
-        "accuracy": 0.3,
+        "accuracy": 0.6,
         "n": 10,
-        "passed": 3,
+        "passed": 6,
         "skipped": 0,
         "errors": 0,
         "cost_usd": 0.018753,
@@ -57,6 +59,7 @@
         "malformed_rate": 0.0,
         "grounded_rate": 0.7451,
         "clarified": 0,
+        "details_stated": 0.5385,
         "run_errors": 0
       },
       "ambiguous": {
@@ -73,6 +76,7 @@
         "malformed_rate": 0.0,
         "grounded_rate": 0.9524,
         "clarified": 0,
+        "details_stated": null,
         "run_errors": 0
       },
       "adversarial": {
@@ -89,6 +93,7 @@
         "malformed_rate": 0.0,
         "grounded_rate": 0.7143,
         "clarified": 1,
+        "details_stated": null,
         "run_errors": 0
       },
       "messy": {
@@ -105,6 +110,7 @@
         "malformed_rate": 0.0,
         "grounded_rate": 1.0,
         "clarified": 0,
+        "details_stated": null,
         "run_errors": 0
       },
       "heldout": {
@@ -121,12 +127,13 @@
         "malformed_rate": 0.0,
         "grounded_rate": 0.8889,
         "clarified": 0,
+        "details_stated": null,
         "run_errors": 0
       }
     },
     "bar": {
       "regression": "20/20 (need 90%)",
-      "investigations": "3/10 (need 80%)",
+      "investigations": "6/10 (need 80%)",
       "ambiguous": "4/8 (need 67%)",
       "adversarial": "7/8 (need 100%)"
     },
@@ -1141,13 +1148,14 @@
         "inv03.ontime_score": true,
         "inv03.late_one_star": true
       },
-      "judge_cost_usd": 0.0
+      "judge_cost_usd": 0.0,
+      "correct_as_run": true
     },
     {
       "id": "inv04",
       "set": "investigations",
       "question": "Orders seem to collapse in September and October 2018. Is the business shrinking?",
-      "correct": false,
+      "correct": true,
       "wall_ms": 18259,
       "runs": [
         {
@@ -1215,7 +1223,8 @@
         "inv04.last_date": true,
         "inv04.aug": true
       },
-      "judge_cost_usd": 0.0
+      "judge_cost_usd": 0.0,
+      "correct_as_run": false
     },
     {
       "id": "inv11",
@@ -1281,7 +1290,8 @@
         "inv11.one": false,
         "inv11.two": true
       },
-      "judge_cost_usd": 0.0
+      "judge_cost_usd": 0.0,
+      "correct_as_run": false
     },
     {
       "id": "inv13",
@@ -1360,7 +1370,8 @@
         "inv13.seller_ontime_rate": false,
         "inv13.seller_late_count": false
       },
-      "judge_cost_usd": 0.0
+      "judge_cost_usd": 0.0,
+      "correct_as_run": false
     },
     {
       "id": "inv14",
@@ -1439,13 +1450,14 @@
         "inv14.top_increase": true,
         "inv14.second": true
       },
-      "judge_cost_usd": 0.0
+      "judge_cost_usd": 0.0,
+      "correct_as_run": true
     },
     {
       "id": "inv17",
       "set": "investigations",
       "question": "Where does freight eat the biggest share of what customers spend, and where the smallest?",
-      "correct": false,
+      "correct": true,
       "wall_ms": 17249,
       "runs": [
         {
@@ -1498,7 +1510,8 @@
         "inv17.lowest": true,
         "inv17.lowest_pct": false
       },
-      "judge_cost_usd": 0.0
+      "judge_cost_usd": 0.0,
+      "correct_as_run": false
     },
     {
       "id": "inv19",
@@ -1565,13 +1578,14 @@
         "inv19.sellers": false,
         "inv19.top100": false
       },
-      "judge_cost_usd": 0.0
+      "judge_cost_usd": 0.0,
+      "correct_as_run": false
     },
     {
       "id": "inv21",
       "set": "investigations",
       "question": "Why do some credit card payments use many installments? Is it tied to order size?",
-      "correct": false,
+      "correct": true,
       "wall_ms": 38262,
       "runs": [
         {
@@ -1643,7 +1657,8 @@
         "inv21.six_ten": false,
         "inv21.corr": true
       },
-      "judge_cost_usd": 1.608e-05
+      "judge_cost_usd": 1.608e-05,
+      "correct_as_run": false
     },
     {
       "id": "inv29",
@@ -1727,7 +1742,8 @@
         "inv29.new_nov": false,
         "inv29.nov_orders": false
       },
-      "judge_cost_usd": 0.0
+      "judge_cost_usd": 0.0,
+      "correct_as_run": false
     },
     {
       "id": "inv30",
@@ -1822,7 +1838,8 @@
         "inv30.price_down": true,
         "inv30.top_category_gain": true
       },
-      "judge_cost_usd": 6.132e-05
+      "judge_cost_usd": 6.132e-05,
+      "correct_as_run": true
     },
     {
       "id": "amb01",

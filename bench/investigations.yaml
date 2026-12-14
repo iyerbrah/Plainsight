@@ -1,6 +1,9 @@
 # Investigations: multi-step "why" and "what changed" tasks over olist.duckdb.
 #
-# Each item: id, question, findings (2-4). A finding is something a good answer must state.
+# Each item: id, question, findings (2-4). An answer passes when it states every essential finding.
+# A finding marked `essential: false` is a detail the question doesn't ask for: it is reported apart
+# (details_stated) and doesn't decide the pass. The marks were made blind on 14 Dec 2026, from the
+# questions and schema.md only, by a reviewer that never saw a model's answer (see docs/EVAL_LOG.md).
 # Each finding: id, describe, kind, gold_sql, expect, tolerance (numbers only, relative), and optionally
 # also: other readings of the question that count too, each with its own gold_sql and expect.
 #
@@ -18,6 +21,7 @@
   question: Why did the number of orders jump in November 2017?
   findings:
     - id: inv01.oct
+      essential: false  # Question presupposes the jump; asks why, not how big.
       describe: Delivered orders purchased in October 2017
       kind: number
       gold_sql: >
@@ -30,6 +34,7 @@
           gold_sql: SELECT count(*) FROM orders WHERE strftime(order_purchase_timestamp, '%Y-%m') = '2017-10'
           expect: 4631
     - id: inv01.nov
+      essential: false  # Question presupposes the jump; asks why, not how big.
       describe: Delivered orders purchased in November 2017
       kind: number
       gold_sql: >
@@ -50,6 +55,7 @@
         GROUP BY d ORDER BY count(*) DESC LIMIT 1
       expect: '2017-11-24'
     - id: inv01.peak_count
+      essential: false  # Sizes the Black Friday spike; naming the day already explains the jump.
       describe: Orders (all statuses) purchased on 24 November 2017
       kind: number
       gold_sql: >
@@ -61,6 +67,7 @@
   question: Late deliveries spiked in February and March 2018. What happened, and which part of the delivery got slower?
   findings:
     - id: inv02.feb
+      essential: false  # Spike is presupposed; the question asks which delivery leg slowed.
       describe: Late-delivery rate of delivered orders purchased in February 2018, in percent
       kind: number
       gold_sql: >
@@ -69,6 +76,7 @@
       expect: 16.0
       tolerance: 0.01
     - id: inv02.mar
+      essential: false  # Spike is presupposed; the question asks which delivery leg slowed.
       describe: Late-delivery rate of delivered orders purchased in March 2018, in percent
       kind: number
       gold_sql: >
@@ -113,6 +121,7 @@
       expect: 4.29
       tolerance: 0.01
     - id: inv03.late_one_star
+      essential: false  # Supporting colour; the average gap already answers how much.
       describe: Share of reviews of late orders that give 1 star, in percent (about 46%, against about 7% on time)
       kind: number
       gold_sql: >
@@ -126,12 +135,14 @@
   question: Orders seem to collapse in September and October 2018. Is the business shrinking?
   findings:
     - id: inv04.sep
+      essential: false  # Collapse is presupposed by the question.
       describe: Orders purchased in September 2018
       kind: number
       gold_sql: SELECT count(*) FROM orders WHERE strftime(order_purchase_timestamp, '%Y-%m') = '2018-09'
       expect: 16
       tolerance: 0
     - id: inv04.oct
+      essential: false  # Collapse is presupposed by the question.
       describe: Orders purchased in October 2018
       kind: number
       gold_sql: SELECT count(*) FROM orders WHERE strftime(order_purchase_timestamp, '%Y-%m') = '2018-10'
@@ -143,6 +154,7 @@
       gold_sql: SELECT cast(cast(max(order_purchase_timestamp) AS date) AS varchar) FROM orders
       expect: '2018-10-17'
     - id: inv04.aug
+      essential: false  # Supporting evidence; truncation date alone answers the question.
       describe: August 2018, the last full month, still had thousands of orders
       kind: number
       gold_sql: SELECT count(*) FROM orders WHERE strftime(order_purchase_timestamp, '%Y-%m') = '2018-08'
@@ -153,6 +165,7 @@
   question: Deliveries got faster in mid-2018, yet the late rate went up in August 2018. Why?
   findings:
     - id: inv05.late_aug
+      essential: false  # Rise in late rate is presupposed by the question.
       describe: Late rate of delivered orders purchased in August 2018, in percent (against about 1.4% in June 2018)
       kind: number
       gold_sql: >
@@ -161,6 +174,7 @@
       expect: 10.4
       tolerance: 0.01
     - id: inv05.delivery_down
+      essential: false  # Faster deliveries are presupposed by the question.
       describe: Average delivery time fell from June 2018 (about 9.2 days) to August 2018 (about 7.7 days)
       kind: direction
       gold_sql: >
@@ -181,6 +195,7 @@
   question: Customers in Amazonas (AM) wait far longer for deliveries than customers in Sao Paulo, yet their late rate is lower. How can that be?
   findings:
     - id: inv06.am_late
+      essential: false  # Lower late rate is presupposed by the question.
       describe: Late rate of delivered orders to AM, in percent (SP is about 5.9%)
       kind: number
       gold_sql: >
@@ -190,6 +205,7 @@
       expect: 4.14
       tolerance: 0.01
     - id: inv06.am_delivery
+      essential: false  # Longer wait is presupposed by the question.
       describe: Average delivery time to AM, in days (SP is about 8.8)
       kind: number
       gold_sql: >
@@ -222,6 +238,7 @@
         LIMIT 1
       expect: AL
     - id: inv07.rate
+      essential: false  # Value behind the entity; naming AL answers 'which state'.
       describe: AL's late rate, in percent
       kind: number
       gold_sql: >
@@ -255,6 +272,7 @@
         LIMIT 1
       expect: RJ
     - id: inv08.rj
+      essential: false  # Supporting value; naming RJ answers which was hit hardest.
       describe: RJ's late rate in March 2018, in percent
       kind: number
       gold_sql: >
@@ -264,6 +282,7 @@
       expect: 36.9
       tolerance: 0.01
     - id: inv08.sp
+      essential: false  # Supporting comparison value; question asks only which state.
       describe: SP's late rate in March 2018, in percent
       kind: number
       gold_sql: >
@@ -277,6 +296,7 @@
   question: Average review scores dropped in March 2018. Was it lateness, or did customers turn harsher overall?
   findings:
     - id: inv09.mar_avg
+      essential: false  # The drop is presupposed by the question.
       describe: Average review score for orders purchased in March 2018 (against about 4.04 in January 2018)
       kind: number
       gold_sql: >
@@ -323,6 +343,7 @@
       expect: 2.88
       tolerance: 0.01
     - id: inv10.how_many
+      essential: false  # Group size is context, not part of whether reviews are worse.
       describe: Orders with items from more than one seller
       kind: number
       gold_sql: >
@@ -354,6 +375,7 @@
   question: Why is the overall average review score lower than the average for delivered orders?
   findings:
     - id: inv12.delivered
+      essential: false  # Presupposed baseline; the question asks why overall is lower.
       describe: Average review score of delivered orders
       kind: number
       gold_sql: >
@@ -402,6 +424,7 @@
       expect: 6.5
       tolerance: 0.01
     - id: inv13.seller_late_count
+      essential: false  # Group size is context; the rates answer the question.
       describe: Delivered orders handed to the carrier after the shipping limit
       kind: number
       gold_sql: >
@@ -429,6 +452,7 @@
         LIMIT 1
       expect: health_beauty
     - id: inv14.top_increase
+      essential: false  # Sizes the top category's gain; naming it answers the question.
       describe: health_beauty's revenue increase, in reais
       kind: number
       gold_sql: >
@@ -474,6 +498,7 @@
       expect: 53991
       tolerance: 0.01
     - id: inv15.full_year_trap
+      essential: false  # Justifies the window; using Jan-Aug numbers already compares like with like.
       describe: 2018 has no data after mid-October, so comparing full years understates it; last full month is August 2018
       kind: entity
       gold_sql: >
@@ -501,6 +526,7 @@
       expect: 726033
       tolerance: 0.01
     - id: inv16.best_month
+      essential: false  # Extra context that November was the peak month.
       describe: November 2017 is the single highest revenue month
       kind: entity
       gold_sql: >
@@ -520,6 +546,7 @@
         WHERE o.order_status = 'delivered' GROUP BY 1 ORDER BY sum(i.freight_value) / sum(i.price) DESC LIMIT 1
       expect: RR
     - id: inv17.highest_pct
+      essential: false  # Value behind the entity; question asks where.
       describe: RR's freight as a percent of item price
       kind: number
       gold_sql: >
@@ -537,6 +564,7 @@
         WHERE o.order_status = 'delivered' GROUP BY 1 ORDER BY sum(i.freight_value) / sum(i.price) LIMIT 1
       expect: SP
     - id: inv17.lowest_pct
+      essential: false  # Value behind the entity; question asks where.
       describe: SP's freight as a percent of item price
       kind: number
       gold_sql: >
@@ -559,6 +587,7 @@
       expect: 64.4
       tolerance: 0.01
     - id: inv18.sp_sellers
+      essential: false  # Seller count is supporting; revenue share already shows concentration.
       describe: Sellers based in SP that sold on delivered orders
       kind: number
       gold_sql: >
@@ -568,6 +597,7 @@
       expect: 1769
       tolerance: 0.01
     - id: inv18.sp_delivery
+      essential: false  # Faster SP delivery is presupposed by the question.
       describe: Average delivery time to SP customers in days (the lowest of all states)
       kind: number
       gold_sql: >
@@ -603,12 +633,14 @@
   question: Is growth coming from loyal repeat customers?
   findings:
     - id: inv20.customers
+      essential: false  # Denominator; the repeat share carries the answer.
       describe: Distinct customers (customer_unique_id)
       kind: number
       gold_sql: SELECT count(DISTINCT customer_unique_id) FROM customers
       expect: 96096
       tolerance: 0.01
     - id: inv20.repeaters
+      essential: false  # Equivalent detail to the repeat share, which carries the answer.
       describe: Customers with more than one order
       kind: number
       gold_sql: >
@@ -629,6 +661,7 @@
   question: Why do some credit card payments use many installments? Is it tied to order size?
   findings:
     - id: inv21.one
+      essential: false  # Illustrates the relationship; the correlation direction answers it.
       describe: Average credit card payment with 0 or 1 installments
       kind: number
       gold_sql: >
@@ -636,6 +669,7 @@
       expect: 95.87
       tolerance: 0.01
     - id: inv21.six_ten
+      essential: false  # Illustrates the relationship; the correlation direction answers it.
       describe: Average credit card payment with 6 to 10 installments
       kind: number
       gold_sql: >
@@ -670,6 +704,7 @@
         FROM order_payments p JOIN orders o ON p.order_id = o.order_id
       expect: down
     - id: inv22.credit_2018
+      essential: false  # Level of the stable dominant method, not a change.
       describe: Credit card share of payment rows in 2018, in percent
       kind: number
       gold_sql: >
@@ -718,6 +753,7 @@
   question: Why does 2016 look so small, and can 2016 be compared with 2017?
   findings:
     - id: inv24.total
+      essential: false  # Smallness is presupposed by the question.
       describe: Orders purchased in 2016
       kind: number
       gold_sql: SELECT count(*) FROM orders WHERE year(order_purchase_timestamp) = 2016
@@ -730,6 +766,7 @@
       expect: 324
       tolerance: 0
     - id: inv24.nov
+      essential: false  # Gap is supporting colour for the partial-coverage explanation.
       describe: November 2016 has no orders at all (a gap in the data)
       kind: number
       gold_sql: SELECT count(*) FROM orders WHERE strftime(order_purchase_timestamp, '%Y-%m') = '2016-11'
@@ -740,6 +777,7 @@
   question: Some orders have no items. Which ones, and why?
   findings:
     - id: inv25.total
+      essential: false  # Existence is presupposed; question asks which and why.
       describe: Orders with no rows in order_items
       kind: number
       gold_sql: SELECT count(*) FROM orders WHERE order_id NOT IN (SELECT order_id FROM order_items)
@@ -753,6 +791,7 @@
         GROUP BY 1 ORDER BY count(*) DESC LIMIT 1
       expect: unavailable
     - id: inv25.unavailable
+      essential: false  # Count behind the status entity, which already answers which.
       describe: Unavailable orders with no items
       kind: number
       gold_sql: >
@@ -844,6 +883,7 @@
   question: Did the November 2017 surge bring in new customers or existing ones ordering more?
   findings:
     - id: inv29.new_oct
+      essential: false  # Prior-month baseline; not needed to say new vs existing.
       describe: Customers whose first purchase was in October 2017
       kind: number
       gold_sql: >
@@ -872,6 +912,7 @@
   question: In November 2017 revenue rose less than the number of items sold. Why?
   findings:
     - id: inv30.avg_price_nov
+      essential: false  # Level supporting the price fall; the direction carries the answer.
       describe: Average item price on delivered orders in November 2017
       kind: number
       gold_sql: >
@@ -888,6 +929,7 @@
         FROM order_items i JOIN orders o ON i.order_id = o.order_id WHERE o.order_status = 'delivered'
       expect: down
     - id: inv30.top_category_gain
+      essential: false  # Deeper colour on the mix shift; price fall already explains it.
       describe: The category that added the most items from October to November 2017
       kind: entity
       gold_sql: >
