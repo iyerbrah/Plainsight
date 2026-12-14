@@ -35,6 +35,7 @@ from sqlglot import exp  # noqa: E402
 
 ROOT = Path(__file__).parent
 MAX_THREAD = 20
+MAX_ROWS = 1000  # engine.MAX_ROWS: the app's cap on a query's result
 MAX_ZIP_BYTES = 15 * 1024 * 1024
 INK = (23, 33, 58)
 ACCENT = (47, 91, 211)
@@ -236,6 +237,13 @@ class Finding:
         if data and data.get("columns"):
             return pd.DataFrame(data.get("rows") or [], columns=data["columns"])
         return self.table_for(spec.get("query_id") or spec.get("python_id"))
+
+    def all_charts(self) -> list[dict]:
+        """Every chart the run drew, then any of the answer's that weren't drawn as their own event."""
+        def key(c):
+            return (c.get("query_id") or c.get("python_id"), c.get("type"), c.get("x"), str(c.get("y")), c.get("title"))
+        seen = {key(c) for c in self.charts}
+        return self.charts + [c for c in self.answer_charts() if key(c) not in seen]
 
     def answer_charts(self) -> list[dict]:
         """The charts to show: the answer's, else every chart the run drew."""
@@ -530,7 +538,7 @@ def build_notebook(fs: list[Finding], source_name: str, tables: list[dict], stat
             + (f"\n\n*{f.outcome}*" if f.outcome else "")))
         drawn = set()
         steps = sorted(f.queries + f.pythons, key=lambda e: e.get("t_ms", 0))
-        charts = f.answer_charts() or f.charts
+        charts = f.all_charts()
         for step in steps:
             sid = step.get("id") or ""
             is_py = step in f.pythons
@@ -550,7 +558,12 @@ def build_notebook(fs: list[Finding], source_name: str, tables: list[dict], stat
                     (f"# Runs with {inputs} defined above; sets `result`.\n" if inputs else "")
                     + "result = None\n" + code + f"\n{sid} = as_frame(result)\n{sid}"))
             else:
-                cells.append(_code(f"{sid} = con.sql({_py_string(step.get('sql') or '')}).df()\n{sid}"))
+                capped = (step.get("diagnostics") or {}).get("truncated")
+                cells.append(_code(
+                    (f"# Plainsight read the first {MAX_ROWS:,} rows of this result, so this does too, for the same "
+                     "numbers.\n# Drop .head() for every row.\n" if capped else "")
+                    + f"{sid} = con.sql({_py_string(step.get('sql') or '')}).df()"
+                    + (f".head({MAX_ROWS})" if capped else "") + f"\n{sid}"))
             for n, spec in enumerate(charts):
                 if (spec.get("query_id") or spec.get("python_id")) == sid and n not in drawn:
                     drawn.add(n)
@@ -589,8 +602,8 @@ Run it
   Then run all cells from the top. The notebook reads data/ relative to its own folder.
 
 Notes
-  - The SQL is exactly what Plainsight ran. In the app each result was capped at 1,000 rows; here
-    queries return every row.
+  - The SQL is exactly what Plainsight ran. The app reads at most 1,000 rows of a result; where a
+    query hit that, the notebook keeps the same first 1,000 rows (.head(1000)) so the numbers match.
 {data_note}{status_note}"""
 
 

@@ -306,3 +306,21 @@ def test_python_steps_get_the_stats_helpers(tmp_path, monkeypatch):
     assert "0.5" in "".join(o.get("text", "") for o in outputs if o.output_type == "stream")
     p1 = next(c for c in nb.cells if c.cell_type == "code" and "p1 = as_frame(result)" in c.source)
     assert "198882" in json.dumps(p1.outputs)
+
+
+def test_capped_results_stay_capped(tmp_path, monkeypatch):
+    """A query the app cut at 1,000 rows is cut the same way, so a Python step on it gives the same numbers."""
+    import agent
+
+    assert export.MAX_ROWS == engine.MAX_ROWS
+    store = Store(tmp_path / "s.db")
+    sql = "SELECT order_id FROM orders ORDER BY order_id"
+    q = query_event("q1", sql, "every order")
+    q["diagnostics"] = agent.diagnostics(engine.run(sql), sql)
+    small = query_event("q2", "SELECT count(*) AS n FROM orders", "count")
+    small["diagnostics"] = {"row_count": 1, "truncated": False}
+    save(store, "c1", "All orders?", [q, small, {"type": "answer", "summary": "Many.", "claims": []}])
+    unzip(export.notebook_zip(store, "c1", lambda _id: main.get_source("olist")), tmp_path / "nb")
+    scope = run_cells(tmp_path / "nb", monkeypatch)
+    assert len(scope["q1"]) == 1000 and scope["q1"]["order_id"].iloc[0] == q["rows"][0][0]
+    assert scope["q2"]["n"][0] == 99441
