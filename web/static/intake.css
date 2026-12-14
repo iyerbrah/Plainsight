@@ -174,3 +174,9 @@
 }
 .clean-groups { list-style: none; margin: 0; padding: 0; }
 .clean-item:not(.has-box) .clean-examples, .clean-item:not(.has-box) .clean-sql { padding-left: 0; margin-left: 0; }
+.intake-summary {
+  font: 500 1.125rem/1.5 var(--text, "IBM Plex Sans", system-ui, sans-serif);
+  padding: 12px 16px; margin-bottom: 24px; border-radius: 10px;
+  background: var(--paper-2, #f2f0e8); color: var(--ink, #17213a);
+  border-left: 4px solid var(--accent, #2f5bd3);
+}

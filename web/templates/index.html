@@ -1,79 +1,123 @@
 {% extends "base.html" %}
 {% block title %}Plainsight: a data analyst agent you can audit{% endblock %}
-{% block body_class %}home{% endblock %}
+{% block body_class %}workbench-page{% endblock %}
 
-{% block hero %}
-<div class="hero">
-  <div class="hero-copy">
-    <h1>What do you want to know?</h1>
-    <p class="lede">Ask a question, even a “why” question. Plainsight looks at the data, runs several read-only
-      queries, checks its own results and answers with every number linked to the query behind it.</p>
-    <form id="ask" class="ask" data-source="{{ source.id }}">
-      <label class="sr-only" for="question">Your question</label>
-      <input id="question" name="question" type="text" maxlength="{{ max_chars }}" autocomplete="off" required
-             placeholder="{{ 'Why did orders jump in November 2017?' if source.example else 'Ask about your data' }}">
-      <button id="ask-button" type="submit">Ask</button>
-    </form>
-  </div>
-
-  <figure class="sheets" aria-label="Example: a why question goes in, checked queries and a finding come out">
-    <div class="sheet sheet-back" aria-hidden="true"></div>
-    <div class="sheet sheet-mid" aria-hidden="true"></div>
-    <div class="sheet sheet-front">
-      <p class="sheet-label">A why question in</p>
-      <p class="sheet-quote">“Why did orders jump in November 2017?”</p>
-      <p class="sheet-label">Queries run and checked</p>
-      <ol class="sheet-steps">
-        <li>Orders per month</li>
-        <li>November by day</li>
-        <li>November by category</li>
-      </ol>
-      <p class="sheet-label">A finding out</p>
-      <p class="sheet-answer"><mark>7,289</mark> <small>delivered orders, against 4,478 in October</small></p>
-      <p class="stamp" aria-hidden="true">Checked</p>
-    </div>
-  </figure>
-</div>
-{% endblock %}
+{% block topbar_extra %}<button type="button" class="top-button data-button" data-open="rail" aria-controls="rail">Data</button>{% endblock %}
+{% block sheet_extra %}<button type="button" class="sheet-link" data-open="rail" aria-controls="rail">Data</button>
+<button type="button" class="sheet-link" data-open="receipts" aria-controls="receipts">Receipts</button>{% endblock %}
 
 {% block content %}
-<section class="below">
-  <div class="below-inner">
-    <p class="source-line">Asking about <strong>{{ source.name }}</strong>
-      {% if source.example %}· <a href="/upload">upload your own files</a>
-      {% else %}· <a href="/sources/{{ source.id }}">cleaning and notes</a> · <a href="/">use the example</a>{% endif %}</p>
-    {% if examples %}
-    <div class="chips" id="examples" aria-label="Example questions">
-      {% for example in examples %}
-        <button type="button" class="chip" data-question="{{ example }}">{{ example }}</button>
+<div class="workbench" id="workbench"
+     data-source="{{ source.id if source else source_id }}"
+     data-example="{{ 'true' if source and source.example else 'false' }}"
+     data-model="{{ model }}">
+  <aside class="rail" id="rail" aria-label="Data">
+    <div class="panel-head">
+      <p class="rail-label">Asking about</p>
+      <button type="button" class="copy panel-close" data-close>Close</button>
+    </div>
+    {% if source %}
+    <p class="source-name">{{ source.name }}</p>
+    <p class="source-links">
+      {% if source.example %}<a href="/upload">Upload your own files</a>
+      {% else %}<a href="/sources/{{ source.id }}">Cleaning and notes</a> <a href="/">Use example data</a>{% endif %}
+    </p>
+
+    <p class="rail-label">Tables</p>
+    <ul class="rail-tables">
+      {% for t in source.tables %}
+      <li><span class="t" title="{{ t.name }}">{{ t.name }}</span><span class="n">{{ "{:,}".format(t.rows or 0) }}</span></li>
+      {% endfor %}
+    </ul>
+
+    <p class="rail-label">Cleaning</p>
+    {% if source.example %}
+    <p class="clean-status"><span class="dot" aria-hidden="true"></span><span>Clean already: the example ships checked.</span></p>
+    {% else %}
+    {% set fixes = source.issues | rejectattr("flag_only") | list %}
+    {% set flags = (source.issues | length) - (fixes | length) %}
+    <p class="clean-status"><span class="dot" aria-hidden="true"></span>
+      <span>{% if fixes %}{{ source.approved | length }} of {{ fixes | length }} fix{{ "" if fixes | length == 1 else "es" }} applied{% else %}Nothing to fix{% endif %}{% if flags %},
+        {{ flags }} flagged{% endif %} · <a href="/sources/{{ source.id }}">review</a></span></p>
+    {% endif %}
+
+    <p class="rail-label">Schema</p>
+    <div class="schema">
+      {% for t in source.tables %}
+      <details>
+        <summary>{{ t.name }}</summary>
+        <ul>{% for c in t.columns %}<li>{{ c }}</li>{% endfor %}</ul>
+      </details>
       {% endfor %}
     </div>
+    <p class="left-line"><span id="left-count" aria-live="polite">{{ left }} question{{ "" if left == 1 else "s" }} left this hour</span></p>
+    {% else %}
+    <p class="source-name">An expired upload</p>
+    <p class="source-links">Uploads are deleted after 24 hours, so this thread can't be followed up.
+      <a href="/upload">Upload again</a> <a href="/">Use example data</a></p>
     {% endif %}
-    <p class="left"><span id="left-count" aria-live="polite">{{ left }} question{{ "" if left == 1 else "s" }} left
-      this hour</span> · answered by {{ model }} · questions on the example data are shown on the public
-      <a href="/ops">ops page</a></p>
+  </aside>
 
-    <div id="results" class="results" aria-live="polite"></div>
+  <section class="notebook" aria-label="Notebook">
+    <div class="notebook-inner">
+      {% block empty %}
+      <div class="empty" id="empty">
+        <h1>Ask a question about your data.</h1>
+        <p class="intro">Every number in the answer is checked against the query that produced it. The queries,
+          checks and any Python steps are kept in the receipts.</p>
+        <div class="chips" id="examples" aria-label="Example questions">
+          {% for example in examples[:4] %}
+          <button type="button" class="chip" data-question="{{ example }}">{{ example }}</button>
+          {% endfor %}
+        </div>
+        <div class="replay-slot">{% include "_replay.html" ignore missing %}</div>
+      </div>
+      {% endblock %}
 
-    <section class="how" id="how" aria-labelledby="how-title">
-      <h2 id="how-title">How an answer is made</h2>
-      <ol class="steps">
-        <li><h3>It looks first</h3>
-          <p>The agent reads the notes about the data, lists tables, describes columns and samples rows when it
-            needs to. If your question could mean two things, it asks.</p></li>
-        <li><h3>It runs checked queries</h3>
-          <p>Every query is parsed, and anything other than a single <code>SELECT</code> is refused. The data is
-            opened read-only, can't reach files or the web, and stops at 15 seconds or 1,000 rows.</p></li>
-        <li><h3>It checks its results</h3>
-          <p>Each result comes back with row counts, nulls, ranges and warnings: no rows, a percentage over 100,
-            a join that multiplies rows. The agent fixes what looks wrong.</p></li>
-        <li><h3>Every number is checked</h3>
-          <p>Before you see the answer, code confirms each number appears in the result of the query it cites.
-            Anything that doesn't is marked “not checked”.</p></li>
-      </ol>
-    </section>
-  </div>
-</section>
+      <section class="first-look" id="first-look" hidden aria-labelledby="first-look-title">
+        <div class="first-look-head">
+          <h2 id="first-look-title">First look</h2>
+          <p class="progress idle" id="first-look-progress" aria-live="polite"></p>
+        </div>
+        <div class="insights" id="insights"></div>
+      </section>
+
+      <div class="stream" id="stream" aria-live="polite"></div>
+
+      <div class="ask-dock" {% if not source %}hidden{% endif %}>
+        <div class="thread-line" id="thread-line" hidden>
+          <span class="on">Continuing: <strong id="thread-q"></strong></span>
+          <button type="button" class="new-topic" id="new-topic">New topic</button>
+        </div>
+        <form id="ask" class="ask" data-source="{{ source.id if source else source_id }}" {% block parent_attr %}{% endblock %}>
+          <label class="sr-only" for="question">Your question</label>
+          <input id="question" name="question" type="text" maxlength="{{ max_chars }}" autocomplete="off" required
+                 placeholder="{% block placeholder %}{{ 'Why did orders jump in November 2017?' if source and source.example else 'Ask about your data' }}{% endblock %}">
+          <button id="ask-button" class="ask-button" type="submit">Ask</button>
+        </form>
+        <p class="ask-meta hood-only">Answered by <span class="mono">{{ model }}</span></p>
+      </div>
+    </div>
+  </section>
+
+  <aside class="receipts" id="receipts" aria-label="Receipts">
+    <div class="receipts-head">
+      <div class="panel-head">
+        <h2>Receipts</h2>
+        <button type="button" class="copy panel-close" data-close>Close</button>
+      </div>
+      <p>Every query, check and Python step behind the answers.</p>
+    </div>
+    <div class="receipts-body" id="receipts-body">
+      <p class="receipts-empty" id="receipts-empty">Nothing yet. Ask a question and each step lands here.</p>
+    </div>
+  </aside>
+</div>
+<div class="scrim" id="scrim" hidden></div>
+{% block stored %}{% endblock %}
 {% endblock %}
 
-{% block scripts %}<script src="/static/app.js?v={{ asset_version }}"></script>{% endblock %}
+{% block scripts %}
+<script src="/static/charts.js?v={{ asset_version }}"></script>
+<script src="/static/app.js?v={{ asset_version }}"></script>
+{% endblock %}

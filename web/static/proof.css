@@ -124,3 +124,8 @@
 .miss { overflow: hidden; }
 .trace-steps > li { list-style: none; margin: 0; }
 .claims li { overflow-wrap: anywhere; }
+
+/* New since the sprint */
+.new-sets { max-width: 760px; }
+.new-sets .sub { display: block; font-size: 0.8rem; color: var(--muted, #5c6479); font-family: var(--text, system-ui);
+  max-width: 28em; }
