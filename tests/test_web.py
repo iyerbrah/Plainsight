@@ -65,7 +65,8 @@ def test_run_streams_events_and_is_stored(client, monkeypatch, scripted):
     response = client.post("/api/runs", json={"question": "How many orders?"})
     assert response.status_code == 200 and response.headers["x-accel-buffering"] == "no"
     events = events_of(response)
-    assert [e["type"] for e in events] == ["start", "step", "query", "answer", "done", "left"]
+    assert [e["type"] for e in events if e["type"] not in ("progress", "chart")] == [
+        "start", "step", "query", "answer", "done", "left"]
     run_id = events[0]["run_id"]
     stored = main.store.get_run(run_id)
     assert stored["status"] == "answered" and stored["grounded"] == 1 and stored["cost_usd"] == pytest.approx(0.002)
