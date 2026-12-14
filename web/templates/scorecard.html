@@ -125,7 +125,7 @@
           <details class="trace">
             <summary>Replay pass {{ e.pass }}: {% for t in e.trace.turns %}{{ t.queries | length }} quer{{ "y" if t.queries | length == 1 else "ies" }}{{ ", then " if not loop.last }}{% endfor %}, the answer and its checks</summary>
             {% for t in e.trace.turns %}
-            <ol class="steps">
+            <ol class="trace-steps">
               {% if e.trace.turns | length > 1 %}<li class="step ask"><span class="step-kind">Turn {{ loop.index }}</span><p>{{ t.question }}</p></li>{% endif %}
               {% for q in t.queries %}
               <li class="step">

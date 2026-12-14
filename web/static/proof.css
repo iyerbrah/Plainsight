@@ -11,6 +11,8 @@
 .proof .chip.warn { color: var(--warn, #8a5a0a); border-color: currentColor; }
 .proof .num, .how .num { font-family: var(--mono, monospace); font-variant-numeric: tabular-nums; }
 .proof-table { max-width: 640px; }
+.proof-table th, .proof-table td { padding-left: 10px; padding-right: 10px; }
+@media (max-width: 560px) { .proof-table table { font-size: 0.85rem; } .proof-table th { white-space: normal; } }
 .disclosure { max-width: 46em; margin-top: 16px; padding: 16px; border-left: 3px solid var(--warn, #8a5a0a);
   background: var(--paper, #fbfaf6); border-radius: 0 10px 10px 0; color: var(--ink, #17213a); }
 .disclosure p + p { margin-top: 10px; }
@@ -35,7 +37,7 @@
 .missed, .quiet { margin: 4px 0 0 1.2em; color: var(--muted, #5c6479); }
 .trace { margin-top: 14px; border-top: 1px dashed var(--rule, #e3e0d6); padding-top: 10px; }
 .trace > summary { cursor: pointer; color: var(--accent, #2f5bd3); font-weight: 500; }
-.steps { list-style: none; margin: 12px 0 0; padding: 0 0 0 14px; border-left: 2px solid var(--rule, #e3e0d6);
+.trace-steps { list-style: none; margin: 12px 0 0; padding: 0 0 0 14px; border-left: 2px solid var(--rule, #e3e0d6);
   display: grid; gap: 12px; min-width: 0; }
 .step { min-width: 0; }
 .step-kind { display: block; font: 500 0.8rem/1.5 var(--mono, monospace); color: var(--muted, #5c6479); }
@@ -59,7 +61,8 @@
 .how ul { margin: 8px 0 0 1.2em; display: grid; gap: 6px; }
 .arch { margin: 24px 0 8px; background: var(--paper, #fbfaf6); border: 1px solid var(--rule, #e3e0d6);
   border-radius: 10px; padding: 16px; }
-.arch svg { display: block; width: 100%; height: auto; }
+.arch svg { display: block; width: 100%; max-width: 520px; height: auto; margin: 0 auto; }
+.how p + p, .how ul + p { margin-top: 12px; }
 .arch figcaption { margin-top: 8px; font-size: 0.875rem; color: var(--muted, #5c6479); }
 .how .next-links { display: flex; flex-wrap: wrap; gap: 12px; margin-top: 16px; }
 .how .next-links a { padding: 8px 14px; border: 1px solid var(--accent, #2f5bd3); border-radius: 6px;
@@ -115,3 +118,9 @@
 @media (prefers-color-scheme: dark) {
   .replay-chart .bar { fill: var(--series-1, #7d9cf0); }
 }
+
+/* Long SQL scrolls inside its block, never the page. */
+.misses, .miss, .miss-body, .trace, .trace-steps { min-width: 0; max-width: 100%; }
+.miss { overflow: hidden; }
+.trace-steps > li { list-style: none; margin: 0; }
+.claims li { overflow-wrap: anywhere; }

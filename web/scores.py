@@ -169,6 +169,8 @@ def benchmarked_agent_model(agent_runs):
 # The honest part: the bars fixed before the screen, and what the agent got wrong
 # ---------------------------------------------------------------------------
 BAR_SETS = ["regression", "investigations", "ambiguous", "adversarial"]
+BAR_LABELS = {"regression": "Single questions", "investigations": "Why investigations",
+              "ambiguous": "Ambiguous questions", "adversarial": "Adversarial, injection"}
 
 
 def bars(agent_runs):
@@ -185,7 +187,7 @@ def bars(agent_runs):
     for key in BAR_SETS:
         got = (final.get("sets") or {}).get(key, {}).get("accuracy")
         if key in target:
-            rows.append({"key": key, "label": AGENT_SETS.get(key, key), "target": target[key], "got": got,
+            rows.append({"key": key, "label": BAR_LABELS.get(key, key), "target": target[key], "got": got,
                          "met": got is not None and got + 1e-9 >= target[key]})
     if not rows:
         return None

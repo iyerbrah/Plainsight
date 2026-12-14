@@ -1,0 +1,20 @@
+{# "Watch it work": a recorded run played back step by step. No model call. Included on the landing page. #}
+<link rel="stylesheet" href="/static/proof.css?v={{ asset_version }}">
+<section class="replay" id="replay" data-src="/static/replay.json?v={{ asset_version }}" aria-labelledby="replay-title">
+  <div class="replay-head">
+    <h2 id="replay-title">Watch it work</h2>
+    <div class="replay-controls">
+      <button type="button" class="primary" data-act="play" aria-pressed="false">Play</button>
+      <button type="button" data-act="restart">Restart</button>
+    </div>
+  </div>
+  <p class="replay-note">A recorded run from the benchmark, played back. No model is called.</p>
+  <div class="replay-stage" aria-live="polite">
+    <div class="replay-q" data-part="question" aria-label="Question"></div>
+    <p class="replay-progress" data-part="progress"></p>
+    <ol class="replay-steps" data-part="steps"></ol>
+    <div data-part="card"></div>
+  </div>
+  <noscript><p class="replay-note">The replay needs JavaScript. Ask a question above to see a live run.</p></noscript>
+</section>
+<script src="/static/replay.js?v={{ asset_version }}" defer></script>
