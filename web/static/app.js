@@ -27,7 +27,7 @@ const state = {
 };
 
 const KEYWORDS = /\b(SELECT|FROM|WHERE|GROUP BY|ORDER BY|HAVING|LIMIT|JOIN|LEFT JOIN|INNER JOIN|ON|AS|AND|OR|NOT|IN|IS|NULL|CASE|WHEN|THEN|ELSE|END|DISTINCT|WITH|UNION|ALL|DESC|ASC|BETWEEN|LIKE|OVER|PARTITION BY|COUNT|SUM|AVG|MIN|MAX|ROUND|FILTER)\b/g;
-const NUMBER = /(?:R\$\s?|\$)?(?:(?<![\w.])[-−])?\d[\d,]*(?:\.\d+)?(?:\s?%|\s?(?:pp|k|M|B)\b)?/g;
+const NUMBER = /(?<![\w.\-−/])(?:R\$\s?|\$)?[-−]?\d[\d,]*(?:\.\d+)?(?!\d|[\-−/]\d)(?:\s?%|\s?(?:pp|k|M|B)\b)?/g; // not inside dates or ranges
 const YEAR = /^(19|20)\d\d$/;
 const STEP_LABELS = {
   list_tables: () => "Listing the tables",

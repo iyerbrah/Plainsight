@@ -526,7 +526,9 @@ def _ground_result(claim: dict, queries: dict) -> str:
         region = nf if rows is None else nf.loc[rows]
         for value, decimals, unit, money, start, end in _claim_numbers(ctext, spans=True):
             count += 1
-            cols = named or hint_columns(ctext, start, end, nf.columns) or (money_cols if money else [])
+            # the claim's column, or the one the number's own label names ("53 orders, 305 units")
+            cols = list(dict.fromkeys(named + hint_columns(ctext, start, end, nf.columns))) or (
+                money_cols if money else [])
             if not cols and len(nf.columns) == 1:
                 cols = list(nf.columns)
             cells = [float(v) for v in (region[cols] if cols else region).to_numpy().ravel() if not pd.isna(v)]

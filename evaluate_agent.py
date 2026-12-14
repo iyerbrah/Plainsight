@@ -594,7 +594,8 @@ def score_first_look(item, data, ctx):
     ok = (item["min_insights"] <= len(insights) <= firstlook.MAX_INSIGHTS and all(i["chart"] for i in insights)
           and not unmatched and checked >= item["min_checked"] and seconds <= item["max_seconds"])
     return ok, [run], {"insights": len(insights), "checked_share": round(checked, 4), "unmatched": unmatched,
-                       "seconds": round(seconds, 1), "titles": [i["title"] for i in insights]}
+                       "seconds": round(seconds, 1), "titles": [i["title"] for i in insights],
+                       "set_aside": out.get("set_aside", [])}
 
 
 def score_planted(item, data, ctx):

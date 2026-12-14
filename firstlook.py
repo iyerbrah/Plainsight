@@ -71,6 +71,7 @@ class FirstLook(agent.Agent):
         self.max_calls = FIRST_LOOK_CALLS
         self.deadline = FIRST_LOOK_SECONDS
         self.insights = []
+        self.set_aside = []
         extra = PROMPT.format(profile=profile_text(profile) if profile else "(no profile)")
         self.messages[0]["content"] += "\n\n" + extra
 
@@ -83,9 +84,17 @@ class FirstLook(agent.Agent):
             if not isinstance(item, dict):
                 continue
             insight = self.insight(item, results)
-            if insight:
-                used.add(insight["query_id"])
+            if not insight:
+                continue
+            used.add(insight["query_id"])
+            if any(c["status"] == "unmatched" for c in insight["claims"]):
+                self.set_aside.append(insight)  # a first look shows only findings whose numbers check out
+            else:
                 self.insights.append(insight)
+        if self.set_aside:
+            n = len(self.set_aside)
+            self.progress(f"Set aside {n} finding{'s' if n > 1 else ''} whose numbers didn't match "
+                          f"{'their queries' if n > 1 else 'its query'}")
         if len(self.insights) < 3:  # the model fell short: fill in from its own queries, charted by code
             for step in results.values():
                 if len(self.insights) >= 3:
@@ -101,7 +110,7 @@ class FirstLook(agent.Agent):
         self.trace.claims = sum(len(i["claims"]) for i in self.insights)
         self.trace.grounded = sum(c["status"] == "checked" for i in self.insights for c in i["claims"])
         self.trace.status = "answered"
-        self.answer = {"insights": self.insights}
+        self.answer = {"insights": self.insights, "set_aside": [i["title"] for i in self.set_aside]}
 
     def insight(self, item: dict, results: dict) -> dict | None:
         qid = str(item.get("query_id") or "")
@@ -136,7 +145,7 @@ class FirstLook(agent.Agent):
 def run_first_look(source, emit=None, profile=None, client=None, model=None, run_id=None) -> dict:
     look = FirstLook(source, profile=profile, client=client, model=model, emit=emit, run_id=run_id)
     result = look.run()
-    return {"insights": look.insights, "run": result}
+    return {"insights": look.insights, "set_aside": [i["title"] for i in look.set_aside], "run": result}
 
 
 if __name__ == "__main__":  # one paid run on the example data, saved for the site to serve
