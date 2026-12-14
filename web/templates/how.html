@@ -19,8 +19,8 @@
     <p>Plainsight is a data analyst you can audit. It works over the public Olist dataset (about 100,000 orders from a
       Brazilian marketplace) or over files you upload. Each question runs a small loop: the model decides what to look
       at, calls a tool, reads the result, and repeats until it can answer. Then code, not the model, checks the answer:
-      each number the agent states must appear in the result of the query it cites. Checked numbers wear a lime
-      highlighter; a number that can't be matched is marked, not hidden.</p>
+      each number the agent states must appear in the result of the query it cites. Checked numbers are set bold
+      with a small check; a number that can't be matched is listed under the answer, not hidden.</p>
     <p>Every step is streamed to the page as it happens and kept, so any answer can be replayed later with its SQL.</p>
   </section>
 
@@ -44,7 +44,7 @@
         <style>
           .box { fill: var(--paper-2, #f2f0e8); stroke: var(--rule, #e3e0d6); stroke-width: 1.2; }
           .box.key { stroke: var(--accent, #2f5bd3); stroke-width: 1.6; }
-          .box.check { fill: var(--highlight, #e4f36b); stroke: #17213a; }
+          .box.check { fill: #e3f1e8; stroke: #22744a; }
           .box.safe { stroke: var(--ok, #22744a); stroke-width: 1.6; }
           .t { font: 600 13px var(--text, system-ui, sans-serif); fill: var(--ink, #17213a); }
           .s { font: 11.5px var(--text, system-ui, sans-serif); fill: var(--muted, #5c6479); }

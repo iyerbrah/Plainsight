@@ -1,6 +1,6 @@
 // "Watch it work": plays a recorded run (replay.json) step by step. No model call, no network beyond the JSON.
 // The question types itself, queries appear, a chart draws, and the answer arrives with its checked numbers
-// highlighted. Play/pause/restart; under prefers-reduced-motion the final state shows at once.
+// marked as checked. Play/pause/restart; under prefers-reduced-motion the final state shows at once.
 (function () {
   "use strict";
   var root = document.getElementById("replay");
@@ -80,7 +80,13 @@
       });
       if (best < 0) { p.appendChild(document.createTextNode(rest)); break; }
       p.appendChild(document.createTextNode(rest.slice(0, best)));
-      p.appendChild(el("mark", "checked", hit));
+      var mk = el("mark", "checked", hit);
+      mk.title = "Checked against its query";
+      var tick = el("span", "tick", "\u2713");
+      tick.setAttribute("aria-hidden", "true");
+      mk.appendChild(tick);
+      mk.appendChild(el("span", "sr-only", " (checked)"));
+      p.appendChild(mk);
       rest = rest.slice(best + hit.length);
     }
     return p;

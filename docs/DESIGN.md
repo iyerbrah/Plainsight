@@ -2,8 +2,12 @@
 
 **Identity.** Calm, exact, charts first. Plainsight looks like a working analyst's desk: an ink-blue
 workspace with paper cards laid on it, each card one finding with its chart on top and its proof
-underneath. Every number the agent checked against a query wears a lime highlighter stroke, the way you'd
-mark the one figure that matters on a printout.
+underneath. Every number the agent checked against a query is set in bold with a small green check, the way
+an auditor ticks a figure on a printout: quiet, and it doesn't shout over the prose.
+
+**No highlighter.** An earlier version wore a lime highlighter on checked numbers, the wordmark, focus rings
+and card edges. It read as decoration, competed with the charts, and made the page look like a template. It
+was removed everywhere: the palette is ink, paper, one blue and the three check states.
 
 **Not the shared template.** Jhola and QuoteRunner use "dark band, big question, input on the band's edge".
 Plainsight drops it. There is no hero band. The page *is* the workbench: a slim top bar, then three columns.
@@ -16,7 +20,7 @@ The question box lives at the bottom of the notebook column, like the next empty
 ├ data rail 264px ──┬ notebook (fluid, max 760px) ─────────────────┬ receipts 340px ──────────┤
 │ Source name       │ Finding card                                  │ Query 1 · orders per day │
 │ Tables (rows)     │   Fraunces title, chart, prose with           │   SQL (mono), rows, ms   │
-│ Cleaning: 4 fixes │   highlighted numbers, caveats                │ Check · 3 of 3 numbers   │
+│ Cleaning: 4 fixes │   checked numbers ✓, caveats                  │ Check · 3 of 3 numbers   │
 │ Schema (collapse) │ Finding card (follow-up, threaded)            │ Python 1 · t-test        │
 │ Use example data  │ [ Ask the next question …            ] [Ask] │                          │
 └───────────────────┴───────────────────────────────────────────────┴──────────────────────────┘
@@ -44,12 +48,15 @@ The question box lives at the bottom of the notebook column, like the next empty
 | `--ink` | `#17213a` | `#e6eaf2` | body text on paper |
 | `--muted` | `#5c6479` | `#9aa3b8` | secondary text on paper |
 | `--rule` | `#e3e0d6` | `#2e3a55` | hairlines |
-| `--highlight` | `#e4f36b` | `#e4f36b` | checked numbers (always with `--ink` text `#17213a`) |
+| `--signal` | `#9db4f5` | `#9db4f5` | active tab, switch, focus ring and receipt flash on the desk |
+| `--ok-on-desk` | `#5cc98f` | `#5cc98f` | the "cleaned" dot on the desk |
 | `--accent` | `#2f5bd3` | `#7d9cf0` | links, focus, primary button |
 | `--series-1..6` | `#2f5bd3 #d0682a #2a9d78 #9b4fc4 #c43d5a #7a8699` | lighter variants `#7d9cf0 #f0965c #5cc9a3 #c18ae0 #e87890 #a3adbd` | chart series |
 | `--ok` / `--warn` / `--bad` | `#22744a` / `#8a5a0a` / `#a3302a` | `#5cc98f` / `#e6b45c` / `#f08a84` | check states |
 
-Dark mode follows `prefers-color-scheme`. The highlighter never changes: lime with ink text reads on both.
+Dark mode follows `prefers-color-scheme`. A checked number keeps the text colour and gets weight 600 plus a
+`✓` in `--ok`, hidden from screen readers, which hear "(checked)" instead. Focus rings stay visible: 2px
+`--accent` on paper, 2px `--signal` on the desk.
 
 ## Type
 
@@ -62,7 +69,7 @@ Dark mode follows `prefers-color-scheme`. The highlighter never changes: lime wi
 
 ## Components
 
-- **Finding card**: Fraunces title → chart (or KPI) → summary prose with `<mark class="checked">` numbers →
+- **Finding card**: Fraunces title → chart (or KPI) → summary prose with checked numbers (`<mark class="checked">`: bold, `✓`, screen-reader text "(checked)") →
   "Assumptions" and "Caveats" as quiet lists → footer chips: `Query 2 · revenue by category`, `3 of 3 numbers
   checked`, `Download PNG`, `Follow up`. Follow-ups indent under their parent with a 2px rule on the left (the
   thread line).
