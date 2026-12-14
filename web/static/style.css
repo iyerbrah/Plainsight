@@ -83,6 +83,7 @@
 }
 
 * { box-sizing: border-box; }
+main { min-height: 50vh; }
 [hidden] { display: none !important; }
 html { -webkit-text-size-adjust: 100%; }
 body {
@@ -129,7 +130,8 @@ html[data-hood="on"] .hood-hide { display: none !important; }
 .topnav { display: flex; gap: 4px; font-size: 0.875rem; font-weight: 500; }
 .topnav a { text-decoration: none; padding: 6px 10px; border-radius: 6px; color: var(--on-desk-muted); transition: color 150ms, background 150ms; }
 .topnav a:hover { color: var(--on-desk); background: rgba(255, 255, 255, 0.06); }
-.topnav a[aria-current="page"] { color: var(--on-desk); box-shadow: inset 0 -2px 0 var(--highlight); border-radius: 6px 6px 0 0; }
+.topnav a[aria-current="page"] { color: var(--on-desk); text-decoration: underline; text-decoration-color: var(--highlight);
+                               text-decoration-thickness: 2px; text-underline-offset: 7px; }
 .top-right { margin-left: auto; display: flex; align-items: center; gap: 8px; }
 .top-button { border: 1px solid rgba(255, 255, 255, 0.18); background: transparent; color: var(--on-desk);
               border-radius: 6px; padding: 4px 12px; font-size: 0.875rem; font-weight: 500; cursor: pointer; }
@@ -171,7 +173,7 @@ html[data-hood="on"] .hood-hide { display: none !important; }
 .meta { color: var(--muted); font-size: 0.95rem; max-width: 60em; margin-bottom: 16px; }
 .meta strong { color: var(--ink); }
 .section-lede { color: var(--muted); max-width: 42em; margin-bottom: 16px; }
-.cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 12px; }
+.cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 150px), 1fr)); gap: 12px; }
 .card { background: var(--paper); border: 1px solid var(--rule); border-radius: 10px; padding: 14px 16px; color: var(--muted);
         font-size: 0.875rem; }
 .card .big { display: block; font: 500 1.9rem/1.2 var(--mono); color: var(--ink); font-variant-numeric: tabular-nums; }
@@ -515,3 +517,4 @@ mark.unmatched { background: transparent; color: inherit; border-bottom: 2px das
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation: none !important; transition: none !important; }
 }
+.export-note { flex-basis: 100%; margin-top: 0; color: var(--bad); }

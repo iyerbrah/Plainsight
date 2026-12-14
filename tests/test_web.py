@@ -192,3 +192,9 @@ def test_shared_run_continues_the_thread(client, monkeypatch, scripted):
     page = client.get(f"/r/{run_id}").text
     assert f'data-parent="{run_id}"' in page and 'id="stored-runs"' in page
     assert 'id="empty"' not in page  # a shared run opens on its answer, not the empty notebook
+
+
+def test_chart_kit_serves_both_names(client):
+    kit = client.get("/static/charts.js")
+    assert kit.status_code == 200
+    assert "window.PlainsightCharts" in kit.text and "window.PlainCharts" in kit.text  # replay.js uses the first

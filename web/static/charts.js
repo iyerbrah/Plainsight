@@ -534,6 +534,15 @@
     return { ...spec, data: { columns: table.columns, rows: table.rows } };
   }
 
+  // The replay (replay.js) calls PlainsightCharts.render(host, spec): draw into an element it already has.
+  window.PlainsightCharts = {
+    render(host, spec) {
+      if (spec && !spec.type && spec.chart_type) spec = { ...spec, type: spec.chart_type };
+      const figure = new Chart(spec).figure;
+      if (host) host.replaceChildren(figure);
+      return figure;
+    },
+  };
   window.PlainCharts = {
     render(spec) { return new Chart(spec).figure; },
     withData, humanize, pretty, cellText, formatNumber, LABEL_COLUMN,
