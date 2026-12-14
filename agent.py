@@ -251,7 +251,8 @@ NUMBER = re.compile(
 )
 SCALES = {"k": 1e3, "thousand": 1e3, "m": 1e6, "million": 1e6, "billion": 1e9}
 YEAR = re.compile(r"^(19|20)\d\d$")
-BOUND = re.compile(r"[<>≤≥]\s*$")
+BOUND = re.compile(r"(?:[<>≤≥]|\b(?:at least|at most|more than|fewer than|less than|over|under|above|below|"
+                   r"minimum of|maximum of|exceeds?|exceeding|up to|min\.?|max\.?)\s)\s*$", re.I)
 CURRENCY = re.compile(r"(R\$|\$|€|£|₹)\s*$")
 STOP = {"the", "of", "and", "per", "by", "total", "sum", "count", "number", "avg", "average", "mean", "pct", "share",
         "rate", "value", "num", "cnt", "amount", "all", "with", "from", "for", "name", "english", "id", "key"}
@@ -454,6 +455,22 @@ def hint_columns(text: str, start: int, end: int, cols) -> list:
 STDOUT_NUMBER = re.compile(r"[-−]?\d+(?:,\d{3})*(?:\.\d+)?(?:[eE][-+]?\d+)?")
 
 
+LIST_SPLIT = re.compile(r",\s+(?:and\s+)?|\s+and\s+")
+
+
+def _pieces(df: pd.DataFrame, text: str) -> list[tuple[str, bool]]:
+    """The claim's clauses; a list like "AL 23.4%, MA 19.1%, PI 15.9%" is split so each number keeps its own row.
+    Each piece comes with whether it is an item of such a list."""
+    out = []
+    for clause in CLAUSE.split(text):
+        rows, _ = mentioned_rows(df, clause, None)
+        if rows is not None and len(rows) > 1:
+            out.extend((p, True) for p in LIST_SPLIT.split(clause) if p.strip())
+        else:
+            out.append((clause, False))
+    return out
+
+
 def ground(claim: dict, queries: dict) -> str:
     """As _ground_result; a python step's claim may also be checked against what the step printed (a stats helper's
     t, p and n are printed, not returned as a table). Every number must then appear in the printed output."""
@@ -496,8 +513,12 @@ def _ground_result(claim: dict, queries: dict) -> str:
         named = [lookup[e.lower()] for e in explicit if e.lower() in lookup]
     money_cols = [c for c in nf.columns if MONEY.search(str(c))]
     status, count, any_rows = "checked", 0, False
-    for clause in CLAUSE.split(claim.get("text", "")):
-        rows, dates = mentioned_rows(df, clause, claim.get("row"))
+    for clause, listed in _pieces(df, claim.get("text", "")):
+        rows, dates = (None, [])
+        if listed:  # an item of a list ("MA 19.1%") is checked against the row it names, not the claim's row hint
+            rows, dates = mentioned_rows(df, clause, None)
+        if rows is None:
+            rows, dates = mentioned_rows(df, clause, claim.get("row"))
         if rows is not None and dates and SPAN_WORDS.search(clause):
             rows = None  # "267-499 a day through Nov 30" spans rows; the date doesn't pin one
         any_rows = any_rows or rows is not None or bool(dates)
