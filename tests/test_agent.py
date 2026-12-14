@@ -39,10 +39,73 @@ def test_a_wrong_number_is_not_checked(olist, scripted):
     client = scripted(
         [("run_sql", {"sql": "SELECT count(*) AS orders FROM orders", "purpose": "count"})],
         [("final_answer", {"summary": "x", "claims": [{"text": "There are 120,000 orders.", "query_id": "q1"}]})],
+        # sent back once; it answers the same again, and is shown marked
+        [("final_answer", {"summary": "x", "claims": [{"text": "There are 120,000 orders.", "query_id": "q1"}]})],
     )
     result = run_agent("How many?", olist, client=client)
     assert result["answer"]["claims"][0]["status"] == "unmatched"
     assert result["grounded"] == 0
+    assert [e["numbers"] for e in result["events"] if e["type"] == "revise"] == [["120,000"]]
+
+
+def test_a_share_worked_out_in_the_head_is_sent_back_to_a_query(olist, scripted):
+    counts = ("SELECT count(*) FILTER (WHERE order_status = 'canceled') AS canceled, count(*) AS orders "
+              "FROM orders")
+    share = "SELECT ROUND(100.0 * count(*) FILTER (WHERE order_status = 'canceled') / count(*), 2) AS canceled_pct FROM orders"
+    client = scripted(
+        [("run_sql", {"sql": counts, "purpose": "canceled and all orders"})],
+        [("final_answer", {"summary": "625 of 99,441 orders were canceled, 0.63%.", "answer_query_id": "q1",
+                           "claims": [{"text": "0.63% of orders were canceled.", "query_id": "q1"}]})],
+        [("run_sql", {"sql": share, "purpose": "canceled share"})],
+        [("final_answer", {"summary": "625 of 99,441 orders were canceled, 0.63%.", "answer_query_id": "q2",
+                           "claims": [{"text": "0.63% of orders were canceled.", "query_id": "q2"}]})],
+    )
+    events = []
+    result = run_agent("What share of orders were canceled?", olist, client=client, emit=events.append)
+    revise = [e for e in events if e["type"] == "revise"]
+    assert revise == [revise[0]] and revise[0]["numbers"] == ["0.63%"]
+    sent_back = client.requests[2]["messages"][-1]
+    assert sent_back["role"] == "tool" and "0.63%" in sent_back["content"] and "run_sql" in sent_back["content"]
+    assert result["answer"]["claims"][0]["status"] == "checked"
+    assert [e["type"] for e in events].count("answer") == 1
+
+
+def test_numbers_in_the_summary_alone_are_checked_too(olist, scripted):
+    client = scripted(
+        [("run_sql", {"sql": "SELECT count(*) AS orders FROM orders", "purpose": "count"})],
+        [("final_answer", {"summary": "There are 99,441 orders, about 3.2 times as many as products.",
+                           "claims": [{"text": "There are 99,441 orders.", "query_id": "q1"}]})],
+        [("final_answer", {"summary": "There are 99,441 orders.",
+                           "claims": [{"text": "There are 99,441 orders.", "query_id": "q1"}]})],
+    )
+    result = run_agent("How many orders?", olist, client=client)
+    assert [e["numbers"] for e in result["events"] if e["type"] == "revise"] == [["3.2"]]
+    assert result["answer"]["summary"] == "There are 99,441 orders."
+
+
+def test_dates_question_numbers_and_approximations_are_not_sent_back(olist, scripted):
+    sql = ("SELECT DATE(order_purchase_timestamp) AS day, count(*) AS orders FROM orders "
+           "WHERE order_purchase_timestamp >= '2017-11-20' AND order_purchase_timestamp < '2017-11-27' GROUP BY 1 ORDER BY 1")
+    client = scripted(
+        [("run_sql", {"sql": sql, "purpose": "orders per day"})],
+        [("final_answer", {"summary": "Orders peaked on Nov 24, 2017 at 1,176, against about 280 on Nov 23; "
+                                      "2017-11-25 was lower (p = 4.2e-12). Of the top 30 days, this one stands out.",
+                           "claims": [{"text": "Nov 24, 2017 had 1,176 orders.", "query_id": "q1"}]})],
+    )
+    result = run_agent("Which of the top 30 days in Nov 2017 stands out?", olist, client=client)
+    assert result["status"] == "answered"
+    assert not [e for e in result["events"] if e["type"] == "revise"]
+
+
+def test_no_revision_without_room_left(olist, scripted):
+    sql = "SELECT count(*) AS orders FROM orders"
+    client = scripted(
+        *[[("run_sql", {"sql": sql, "purpose": "count"})] for _ in range(agent.MAX_TOOL_CALLS - 1)],
+        [("final_answer", {"summary": "x", "claims": [{"text": "There are 120,000 orders.", "query_id": "q1"}]})],
+    )
+    result = run_agent("How many?", olist, client=client)
+    assert result["status"] == "answered" and result["answer"]["claims"][0]["status"] == "unmatched"
+    assert not [e for e in result["events"] if e["type"] == "revise"]
 
 
 def test_percent_and_rounding_are_grounded(olist, scripted):
@@ -334,3 +397,17 @@ def test_a_chart_of_a_cut_off_query_counts_every_row(olist, scripted):
     run_agent("How are review scores spread?", olist, client=client, emit=events.append)
     chart = next(e for e in events if e["type"] == "chart")
     assert sum(r[1] for r in chart["data"]["rows"]) > 1000  # all the reviews, not the first 1,000
+
+
+def test_prompt_keeps_clarifying_questions_and_unrounded_results(olist):
+    prompt = agent.system_prompt(olist)
+    assert "call ask_clarifying" in prompt and "Do not ask the user to choose" not in prompt
+    assert "ROUND(" not in prompt and "Don't round inside queries" in prompt
+
+
+def test_a_clarifying_question_is_never_sent_back(olist, scripted):
+    client = scripted([("ask_clarifying", {"question": "The state or the city of Sao Paulo?",
+                                           "options": ["The state (SP)", "The city"]})])
+    result = run_agent("How many orders came from Sao Paulo?", olist, client=client)
+    assert result["status"] == "clarify"
+    assert not [e for e in result["events"] if e["type"] == "revise"]

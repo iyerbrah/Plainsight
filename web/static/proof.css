@@ -47,7 +47,7 @@
 .claims { list-style: none; margin: 4px 0 0; padding: 0; display: grid; gap: 6px; }
 .claims li { padding-left: 0; }
 .claim-status { font: 600 0.72rem/1.5 var(--text, system-ui); padding: 0 6px; border-radius: 4px; margin-right: 6px; }
-.claims li.ok .claim-status { background: var(--highlight, #e4f36b); color: #17213a; }
+.claims li.ok .claim-status { border: 1px solid var(--ok, #22744a); color: var(--ok, #22744a); }
 .claims li.off .claim-status { border: 1px solid var(--bad, #a3302a); color: var(--bad, #a3302a); }
 .cite { font: 0.75rem var(--mono, monospace); color: var(--muted, #5c6479); }
 .sometimes { margin-top: 10px; }
@@ -101,7 +101,8 @@
 .replay-chart text { font: 12px var(--text, system-ui); fill: var(--muted, #5c6479); }
 .replay-chart text.v { font-family: var(--mono, monospace); fill: var(--ink, #17213a); }
 .replay-answer { margin-top: 12px; }
-.replay mark.checked { background: var(--highlight, #e4f36b); color: #17213a; padding: 0 2px; border-radius: 2px; }
+.replay mark.checked { background: none; color: inherit; font-weight: 600; white-space: nowrap; }
+.replay mark.checked .tick { margin-left: 2px; font-size: 0.7em; font-weight: 700; color: var(--ok, #22744a); vertical-align: 0.35em; }
 .replay-foot { margin-top: 12px; display: flex; flex-wrap: wrap; gap: 8px; }
 @keyframes replay-in { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
 @keyframes replay-bar { from { transform: scaleX(0); } to { transform: scaleX(1); } }

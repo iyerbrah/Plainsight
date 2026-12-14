@@ -261,6 +261,7 @@ def compact(run: dict) -> dict:
         "answer_query_id": qid,
         "answer_sql": (run["queries"].get(qid) or {}).get("sql") if qid else None,
         "clarify": next((e for e in run["events"] if e["type"] == "clarify"), None),
+        "sent_back": next((e["numbers"] for e in run["events"] if e["type"] == "revise"), None),
         "guard_log": run["guard_log"],
         "error": next((f"{e.get('message')} ({e.get('detail')})" for e in run["events"] if e["type"] == "error"), None),
     }
@@ -307,7 +308,9 @@ def same_answer(pred: pd.DataFrame, gold: pd.DataFrame, gold_sql: str) -> bool:
 def rows_within(pred: pd.DataFrame, sql: str, path) -> bool:
     """Every row of pred is a row of the full result of sql (columns matched by position). Runs in DuckDB
     directly, since engine.run caps results at 1,000 rows."""
-    con = duckdb.connect(str(path), read_only=True)
+    # The same settings as the agent's own connections: DuckDB refuses a second connection to a file with a
+    # different configuration, and that error was being scored as a wrong answer while agent runs were open.
+    con = engine.connect(path)
     try:
         width = len(con.execute(f"SELECT * FROM ({sql}) LIMIT 0").description)
         if width != pred.shape[1]:
@@ -828,7 +831,12 @@ def main(argv=None):
     parser.add_argument("--workers", type=int, default=4)
     parser.add_argument("--only", help="comma-separated item ids")
     parser.add_argument("--final-report", action="store_true", help="only summarise the saved full passes")
+    parser.add_argument("--out", help="write results here instead of results/agent (for trial runs, so they never "
+                                      "mix with the final passes)")
     args = parser.parse_args(argv)
+    global RESULTS
+    if args.out:
+        RESULTS = Path(args.out)
     if args.final_report:
         for model in args.model.split(","):
             print(json.dumps(final_report(model.strip())["overall"], indent=2))

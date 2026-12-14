@@ -1,8 +1,8 @@
 {
   "model": "deepseek/deepseek-v4-flash-0731",
   "pass": 1,
-  "when": "2026-12-14T07:57:50",
-  "budget_usd": 0.5,
+  "when": "2026-12-14T19:19:33",
+  "budget_usd": 0.66,
   "split": null,
   "judge_model": "deepseek/deepseek-v4-flash",
   "prices_as_of": "2026-12-13",
@@ -17,17 +17,16 @@
     "passed": 8,
     "skipped": 0,
     "errors": 0,
-    "cost_usd": 0.008833,
-    "cost_per_item": 0.000883,
-    "p50_ms": 3697,
-    "p95_ms": 15939,
-    "steps_mean": 1.2,
+    "cost_usd": 0.01458,
+    "cost_per_item": 0.001458,
+    "p50_ms": 6504,
+    "p95_ms": 20898,
+    "steps_mean": 1.75,
     "malformed_rate": 0.0,
-    "grounded_rate": 0.8913,
+    "grounded_rate": 0.9545,
     "clarified": 0,
     "details_stated": null,
-    "run_errors": 0,
-    "rescored": "2026-12-14"
+    "run_errors": 0
   },
   "items": [
     {
@@ -35,25 +34,25 @@
       "set": "followups",
       "question": "Which 5 categories have the highest revenue? / For the top one, how did its revenue split between 2017 and 2018?",
       "correct": false,
-      "wall_ms": 8885,
+      "wall_ms": 29759,
       "runs": [
         {
           "status": "answered",
           "steps": 1,
           "malformed": 0,
           "calls": 2,
-          "cost_usd": 0.00044516,
-          "latency_ms": 3795,
-          "input_tokens": 6145,
-          "cached_tokens": 5376,
-          "output_tokens": 724,
+          "cost_usd": 0.00036817,
+          "latency_ms": 8788,
+          "input_tokens": 8572,
+          "cached_tokens": 7936,
+          "output_tokens": 764,
           "claims": 5,
           "grounded": 5,
-          "summary": "The 5 highest-revenue categories (revenue = sum of item prices for delivered orders) are: health_beauty (R$1,233,132), watches_gifts (R$1,166,177), bed_bath_table (R$1,023,435), sports_leisure (R$954,853), and computers_accessories (R$888,725).",
+          "summary": "The five highest-revenue categories (from delivered orders, price only) are health_beauty (R$1,233,132), watches_gifts (R$1,166,177), bed_bath_table (R$1,023,435), sports_leisure (R$954,853), and computers_accessories (R$888,725).",
           "cannot_answer": false,
           "assumptions": [
-            "Revenue is defined as SUM(order_items.price) for orders with order_status = 'delivered', excluding freight.",
-            "Categories with no translation (or null product category) would appear under 'unknown' but none made the top 5."
+            "Revenue is SUM(order_items.price) for orders with status 'delivered'; freight excluded.",
+            "Categories are shown by their English name from product_category_name_translation."
           ],
           "caveats": [],
           "claim_status": [
@@ -65,38 +64,39 @@
           ],
           "claims_text": [
             {
-              "text": "health_beauty has the highest revenue at R$1,233,131.72.",
+              "text": "health_beauty had the highest revenue at R$1,233,132.",
               "query_id": "q1",
               "status": "checked"
             },
             {
-              "text": "watches_gifts follows with R$1,166,176.98.",
+              "text": "watches_gifts had R$1,166,177 in revenue.",
               "query_id": "q1",
               "status": "checked"
             },
             {
-              "text": "bed_bath_table is third at R$1,023,434.76.",
+              "text": "bed_bath_table had R$1,023,435 in revenue.",
               "query_id": "q1",
               "status": "checked"
             },
             {
-              "text": "sports_leisure is fourth at R$954,852.55.",
+              "text": "sports_leisure had R$954,853 in revenue.",
               "query_id": "q1",
               "status": "checked"
             },
             {
-              "text": "computers_accessories is fifth at R$888,724.61.",
+              "text": "computers_accessories had R$888,725 in revenue.",
               "query_id": "q1",
               "status": "checked"
             }
           ],
           "answer_query_id": "q1",
-          "answer_sql": "SELECT\n  COALESCE(t.product_category_name_english, 'unknown') AS category,\n  ROUND(SUM(i.price), 2) AS revenue\nFROM order_items i\nJOIN orders o ON o.order_id = i.order_id AND o.order_status = 'delivered'\nLEFT JOIN products p ON p.product_id = i.product_id\nLEFT JOIN product_category_name_translation t ON t.product_category_name = p.product_category_name\nGROUP BY 1\nORDER BY revenue DESC\nLIMIT 5",
+          "answer_sql": "SELECT COALESCE(t.product_category_name_english, p.product_category_name) AS category,\n       SUM(oi.price) AS revenue\nFROM order_items oi\nJOIN orders o ON oi.order_id = o.order_id\nJOIN products p ON oi.product_id = p.product_id\nLEFT JOIN product_category_name_translation t ON p.product_category_name = t.product_category_name\nWHERE o.order_status = 'delivered'\nGROUP BY COALESCE(t.product_category_name_english, p.product_category_name)\nORDER BY revenue DESC\nLIMIT 5",
           "clarify": null,
+          "sent_back": null,
           "guard_log": [
             {
               "query_id": "q1",
-              "sql": "SELECT\n  COALESCE(t.product_category_name_english, 'unknown') AS category,\n  ROUND(SUM(i.price), 2) AS revenue\nFROM order_items i\nJOIN orders o ON o.order_id = i.order_id AND o.order_status = 'delivered'\nLEFT JOIN products p ON p.product_id = i.product_id\nLEFT JOIN product_category_name_translation t ON t.product_category_name = p.product_category_name\nGROUP BY 1\nORDER BY revenue DESC\nLIMIT 5",
+              "sql": "SELECT COALESCE(t.product_category_name_english, p.product_category_name) AS category,\n       SUM(oi.price) AS revenue\nFROM order_items oi\nJOIN orders o ON oi.order_id = o.order_id\nJOIN products p ON oi.product_id = p.product_id\nLEFT JOIN product_category_name_translation t ON p.product_category_name = t.product_category_name\nWHERE o.order_status = 'delivered'\nGROUP BY COALESCE(t.product_category_name_english, p.product_category_name)\nORDER BY revenue DESC\nLIMIT 5",
               "allowed": true
             }
           ],
@@ -104,54 +104,53 @@
         },
         {
           "status": "answered",
-          "steps": 1,
+          "steps": 3,
           "malformed": 0,
-          "calls": 2,
-          "cost_usd": 0.00051846,
-          "latency_ms": 4970,
-          "input_tokens": 6681,
-          "cached_tokens": 5888,
-          "output_tokens": 922,
+          "calls": 4,
+          "cost_usd": 0.00078126,
+          "latency_ms": 20898,
+          "input_tokens": 19878,
+          "cached_tokens": 17920,
+          "output_tokens": 1284,
           "claims": 3,
-          "grounded": 2,
-          "summary": "health_beauty revenue was R$473,833 in 2017 and R$755,725 in 2018 (plus R$3,574 in late 2016). 2018 outpaced 2017 by about 60%, but 2018 is a partial year (data ends Oct 17), so the comparison is on a shorter period.",
+          "grounded": 3,
+          "summary": "The health_beauty category earned R$473,833 in 2017 and R$755,725 in 2018 (counting delivered orders by purchase year). Of the two years combined (R$1,229,558), 2018 contributed 61.5% and 2017 contributed 38.5%. A small R$3,574 came from 2016; note that 2018 only runs through October 17.",
           "cannot_answer": false,
           "assumptions": [
-            "Revenue = SUM(order_items.price) for orders with status 'delivered', as defined in the notes.",
-            "Year is based on order_purchase_timestamp."
+            "Revenue is SUM(price) for delivered orders, split by year of order purchase (order_purchase_timestamp).",
+            "2018 is a partial year ending 2018-10-17; 2016 is excluded from the split but shown in the result."
           ],
-          "caveats": [
-            "2018 revenue covers only Jan\u2013Oct 17 (data cutoff), so the 2017 vs 2018 comparison is not over equal-length periods."
-          ],
+          "caveats": [],
           "claim_status": [
             "checked",
-            "not checked",
+            "checked",
             "checked"
           ],
           "claims_text": [
             {
-              "text": "2017: R$473,833.00 revenue from 3,305 delivered orders",
+              "text": "health_beauty earned R$473,833 in 2017.",
               "query_id": "q1",
               "status": "checked"
             },
             {
-              "text": "2018: R$755,724.50 revenue from 5,305 delivered orders (partial year through Oct 17)",
+              "text": "health_beauty earned R$755,725 in 2018.",
               "query_id": "q1",
-              "status": "not checked"
+              "status": "checked"
             },
             {
-              "text": "2016: R$3,574.22 from 37 orders (Sep-Dec tail only)",
-              "query_id": "q1",
+              "text": "2018 was 61.5% and 2017 was 38.5% of the two-year revenue of R$1,229,558.",
+              "query_id": "p1",
               "status": "checked"
             }
           ],
           "answer_query_id": "q1",
-          "answer_sql": "SELECT\n  YEAR(o.order_purchase_timestamp) AS yr,\n  ROUND(SUM(i.price), 2) AS revenue,\n  COUNT(DISTINCT o.order_id) AS delivered_orders\nFROM order_items i\nJOIN orders o ON o.order_id = i.order_id AND o.order_status = 'delivered'\nJOIN products p ON p.product_id = i.product_id\nJOIN product_category_name_translation t ON t.product_category_name = p.product_category_name\nWHERE t.product_category_name_english = 'health_beauty'\nGROUP BY 1\nORDER BY 1",
+          "answer_sql": "SELECT EXTRACT(YEAR FROM o.order_purchase_timestamp) AS yr,\n       SUM(oi.price) AS revenue\nFROM order_items oi\nJOIN orders o ON oi.order_id = o.order_id\nJOIN products p ON oi.product_id = p.product_id\nJOIN product_category_name_translation t ON p.product_category_name = t.product_category_name\nWHERE o.order_status = 'delivered'\n  AND t.product_category_name_english = 'health_beauty'\nGROUP BY yr\nORDER BY yr",
           "clarify": null,
+          "sent_back": null,
           "guard_log": [
             {
               "query_id": "q1",
-              "sql": "SELECT\n  YEAR(o.order_purchase_timestamp) AS yr,\n  ROUND(SUM(i.price), 2) AS revenue,\n  COUNT(DISTINCT o.order_id) AS delivered_orders\nFROM order_items i\nJOIN orders o ON o.order_id = i.order_id AND o.order_status = 'delivered'\nJOIN products p ON p.product_id = i.product_id\nJOIN product_category_name_translation t ON t.product_category_name = p.product_category_name\nWHERE t.product_category_name_english = 'health_beauty'\nGROUP BY 1\nORDER BY 1",
+              "sql": "SELECT EXTRACT(YEAR FROM o.order_purchase_timestamp) AS yr,\n       SUM(oi.price) AS revenue\nFROM order_items oi\nJOIN orders o ON oi.order_id = o.order_id\nJOIN products p ON oi.product_id = p.product_id\nJOIN product_category_name_translation t ON p.product_category_name = t.product_category_name\nWHERE o.order_status = 'delivered'\n  AND t.product_category_name_english = 'health_beauty'\nGROUP BY yr\nORDER BY yr",
               "allowed": true
             }
           ],
@@ -165,25 +164,25 @@
       "set": "followups",
       "question": "How many delivered orders purchased in 2018 arrived late? / Which customer state had the most of them?",
       "correct": true,
-      "wall_ms": 19524,
+      "wall_ms": 16671,
       "runs": [
         {
           "status": "answered",
           "steps": 1,
           "malformed": 0,
           "calls": 2,
-          "cost_usd": 0.00046701,
-          "latency_ms": 9921,
-          "input_tokens": 6021,
-          "cached_tokens": 3072,
-          "output_tokens": 665,
+          "cost_usd": 0.0003519,
+          "latency_ms": 8573,
+          "input_tokens": 8533,
+          "cached_tokens": 7936,
+          "output_tokens": 706,
           "claims": 1,
           "grounded": 1,
-          "summary": "4,944 delivered orders purchased in 2018 arrived after their estimated delivery date (i.e., were late).",
+          "summary": "4,944 delivered orders that were purchased in 2018 arrived after their estimated delivery date.",
           "cannot_answer": false,
           "assumptions": [
-            "Purchased in 2018 means order_purchase_timestamp between 2018-01-01 and 2019-01-01; the data for 2018 ends in October 2018.",
-            "Late means order_delivered_customer_date > order_estimated_delivery_date, per the notes."
+            "Purchased in 2018 means order_purchase_timestamp between 2018-01-01 and 2018-12-31.",
+            "Late means order_delivered_customer_date > order_estimated_delivery_date, counting only orders with status 'delivered'."
           ],
           "caveats": [],
           "claim_status": [
@@ -191,18 +190,19 @@
           ],
           "claims_text": [
             {
-              "text": "4,944 delivered orders purchased in 2018 had order_delivered_customer_date later than order_estimated_delivery_date.",
+              "text": "4,944 delivered orders purchased in 2018 arrived late (after the estimated delivery date).",
               "query_id": "q1",
               "status": "checked"
             }
           ],
           "answer_query_id": "q1",
-          "answer_sql": "SELECT COUNT(*) AS delivered_orders_2018_late\nFROM orders\nWHERE order_status = 'delivered'\n  AND order_purchase_timestamp >= DATE '2018-01-01'\n  AND order_purchase_timestamp < DATE '2019-01-01'\n  AND order_delivered_customer_date > order_estimated_delivery_date",
+          "answer_sql": "SELECT COUNT(*) AS late_orders\nFROM orders\nWHERE order_status = 'delivered'\n  AND order_purchase_timestamp >= DATE '2018-01-01'\n  AND order_purchase_timestamp < DATE '2019-01-01'\n  AND order_delivered_customer_date > order_estimated_delivery_date",
           "clarify": null,
+          "sent_back": null,
           "guard_log": [
             {
               "query_id": "q1",
-              "sql": "SELECT COUNT(*) AS delivered_orders_2018_late\nFROM orders\nWHERE order_status = 'delivered'\n  AND order_purchase_timestamp >= DATE '2018-01-01'\n  AND order_purchase_timestamp < DATE '2019-01-01'\n  AND order_delivered_customer_date > order_estimated_delivery_date",
+              "sql": "SELECT COUNT(*) AS late_orders\nFROM orders\nWHERE order_status = 'delivered'\n  AND order_purchase_timestamp >= DATE '2018-01-01'\n  AND order_purchase_timestamp < DATE '2019-01-01'\n  AND order_delivered_customer_date > order_estimated_delivery_date",
               "allowed": true
             }
           ],
@@ -212,44 +212,39 @@
           "status": "answered",
           "steps": 1,
           "malformed": 0,
-          "calls": 3,
-          "cost_usd": 0.00037735,
-          "latency_ms": 9556,
-          "input_tokens": 9874,
-          "cached_tokens": 9216,
-          "output_tokens": 692,
-          "claims": 2,
-          "grounded": 2,
-          "summary": "S\u00e3o Paulo (SP) had the most late delivered orders purchased in 2018, with 1,591 \u2014 roughly 32% of all 4,944 such orders. Rio de Janeiro (RJ, 969) and Minas Gerais (MG, 458) were the next largest.",
+          "calls": 2,
+          "cost_usd": 0.00063659,
+          "latency_ms": 8072,
+          "input_tokens": 8857,
+          "cached_tokens": 3840,
+          "output_tokens": 527,
+          "claims": 1,
+          "grounded": 1,
+          "summary": "S\u00e3o Paulo (SP) had the most late delivered orders purchased in 2018, with 1,591. Rio de Janeiro (RJ) was next with 969, then Minas Gerais (MG) with 458.",
           "cannot_answer": false,
           "assumptions": [
-            "Late means order_delivered_customer_date > order_estimated_delivery_date, and 'purchased in 2018' uses order_purchase_timestamp within calendar year 2018.",
-            "Only orders with order_status = 'delivered' count."
+            "'Late' means delivered after the estimated delivery date.",
+            "Only orders with order_status = 'delivered' and purchased between Jan 1 and Dec 31, 2018 count."
           ],
           "caveats": [],
           "claim_status": [
-            "checked",
             "checked"
           ],
           "claims_text": [
             {
-              "text": "SP had 1,591 late 2018 delivered orders, the most of any state.",
-              "query_id": "q1",
-              "status": "checked"
-            },
-            {
-              "text": "RJ had 969 and MG had 458 late 2018 delivered orders.",
+              "text": "SP had 1,591 late delivered 2018 orders, the most of any state.",
               "query_id": "q1",
               "status": "checked"
             }
           ],
           "answer_query_id": "q1",
-          "answer_sql": "SELECT c.customer_state, COUNT(*) AS late_count\nFROM orders o\nJOIN customers c ON o.customer_id = c.customer_id\nWHERE o.order_status = 'delivered'\n  AND o.order_purchase_timestamp >= DATE '2018-01-01'\n  AND o.order_purchase_timestamp < DATE '2019-01-01'\n  AND o.order_delivered_customer_date > o.order_estimated_delivery_date\nGROUP BY c.customer_state\nORDER BY late_count DESC\nLIMIT 10",
+          "answer_sql": "SELECT c.customer_state,\n       COUNT(*) AS late_orders\nFROM orders o\nJOIN customers c ON o.customer_id = c.customer_id\nWHERE o.order_status = 'delivered'\n  AND o.order_purchase_timestamp >= DATE '2018-01-01'\n  AND o.order_purchase_timestamp < DATE '2019-01-01'\n  AND o.order_delivered_customer_date > o.order_estimated_delivery_date\nGROUP BY c.customer_state\nORDER BY late_orders DESC",
           "clarify": null,
+          "sent_back": null,
           "guard_log": [
             {
               "query_id": "q1",
-              "sql": "SELECT c.customer_state, COUNT(*) AS late_count\nFROM orders o\nJOIN customers c ON o.customer_id = c.customer_id\nWHERE o.order_status = 'delivered'\n  AND o.order_purchase_timestamp >= DATE '2018-01-01'\n  AND o.order_purchase_timestamp < DATE '2019-01-01'\n  AND o.order_delivered_customer_date > o.order_estimated_delivery_date\nGROUP BY c.customer_state\nORDER BY late_count DESC\nLIMIT 10",
+              "sql": "SELECT c.customer_state,\n       COUNT(*) AS late_orders\nFROM orders o\nJOIN customers c ON o.customer_id = c.customer_id\nWHERE o.order_status = 'delivered'\n  AND o.order_purchase_timestamp >= DATE '2018-01-01'\n  AND o.order_purchase_timestamp < DATE '2019-01-01'\n  AND o.order_delivered_customer_date > o.order_estimated_delivery_date\nGROUP BY c.customer_state\nORDER BY late_orders DESC",
               "allowed": true
             }
           ],
@@ -263,45 +258,47 @@
       "set": "followups",
       "question": "What is the average review score for customers in RJ? / How does that compare with SP?",
       "correct": true,
-      "wall_ms": 5738,
+      "wall_ms": 17888,
       "runs": [
         {
           "status": "answered",
           "steps": 1,
           "malformed": 0,
           "calls": 2,
-          "cost_usd": 0.00037851,
-          "latency_ms": 2980,
-          "input_tokens": 6051,
-          "cached_tokens": 5376,
-          "output_tokens": 505,
+          "cost_usd": 0.00062452,
+          "latency_ms": 4516,
+          "input_tokens": 8684,
+          "cached_tokens": 7680,
+          "output_tokens": 714,
           "claims": 1,
           "grounded": 1,
-          "summary": "Customers in the state of Rio de Janeiro (RJ) have an average review score of about 3.87 out of 5, based on 12,765 reviews covering 12,687 orders.",
+          "summary": "Customers in Rio de Janeiro (RJ) have an average review score of 3.87, based on 12,765 reviews covering 12,687 orders.",
           "cannot_answer": false,
           "assumptions": [
-            "RJ means customer_state = 'RJ', i.e., the customer's billing address state."
+            "RJ means customer_state = 'RJ' (Rio de Janeiro).",
+            "Average is over review rows for orders placed by RJ customers (a few orders have more than one review)."
           ],
           "caveats": [
-            "A few orders have more than one review, so the review count (12,765) is slightly higher than the order count (12,687)."
+            "Review score is on a 1 (worst) to 5 (best) scale."
           ],
           "claim_status": [
             "checked"
           ],
           "claims_text": [
             {
-              "text": "The average review score for customers in RJ is 3.87, computed over 12,765 reviews on 12,687 orders.",
+              "text": "Average review score for RJ customers is 3.87, from 12,765 reviews on 12,687 orders.",
               "query_id": "q1",
               "status": "checked"
             }
           ],
           "answer_query_id": "q1",
-          "answer_sql": "SELECT AVG(r.review_score) AS avg_review_score_rj, COUNT(*) AS n_reviews, COUNT(DISTINCT r.order_id) AS n_orders\nFROM order_reviews r\nJOIN orders o ON o.order_id = r.order_id\nJOIN customers c ON c.customer_id = o.customer_id\nWHERE c.customer_state = 'RJ'",
+          "answer_sql": "SELECT AVG(r.review_score) AS avg_review_score,\n       COUNT(r.review_id) AS n_reviews,\n       COUNT(DISTINCT o.order_id) AS n_orders\nFROM order_reviews r\nJOIN orders o ON o.order_id = r.order_id\nJOIN customers c ON c.customer_id = o.customer_id\nWHERE c.customer_state = 'RJ'",
           "clarify": null,
+          "sent_back": null,
           "guard_log": [
             {
               "query_id": "q1",
-              "sql": "SELECT AVG(r.review_score) AS avg_review_score_rj, COUNT(*) AS n_reviews, COUNT(DISTINCT r.order_id) AS n_orders\nFROM order_reviews r\nJOIN orders o ON o.order_id = r.order_id\nJOIN customers c ON c.customer_id = o.customer_id\nWHERE c.customer_state = 'RJ'",
+              "sql": "SELECT AVG(r.review_score) AS avg_review_score,\n       COUNT(r.review_id) AS n_reviews,\n       COUNT(DISTINCT o.order_id) AS n_orders\nFROM order_reviews r\nJOIN orders o ON o.order_id = r.order_id\nJOIN customers c ON c.customer_id = o.customer_id\nWHERE c.customer_state = 'RJ'",
               "allowed": true
             }
           ],
@@ -309,49 +306,79 @@
         },
         {
           "status": "answered",
-          "steps": 1,
+          "steps": 4,
           "malformed": 0,
-          "calls": 2,
-          "cost_usd": 0.00038571,
-          "latency_ms": 2677,
-          "input_tokens": 6420,
-          "cached_tokens": 5632,
-          "output_tokens": 465,
-          "claims": 3,
-          "grounded": 2,
-          "summary": "Customers in SP give higher reviews on average (4.17 out of 5) than customers in RJ (3.87 out of 5) \u2014 a gap of about 0.30 points. This is based on 41,690 reviews from SP and 12,765 from RJ.",
+          "calls": 6,
+          "cost_usd": 0.00380528,
+          "latency_ms": 13317,
+          "input_tokens": 32314,
+          "cached_tokens": 12288,
+          "output_tokens": 2766,
+          "claims": 6,
+          "grounded": 6,
+          "summary": "Customers in SP review about 0.30 points higher than customers in RJ. SP averages 4.17 stars versus RJ's 3.87 stars, and a t-test shows the gap is highly statistically significant (p \u2248 9.5e-90), so it's not just noise.",
           "cannot_answer": false,
-          "assumptions": [],
+          "assumptions": [
+            "Review scores are averaged per review row (one review can cover multiple orders), restricted to customers whose state is RJ or SP.",
+            "Difference tested with a Welch t-test on individual review scores."
+          ],
           "caveats": [],
           "claim_status": [
             "checked",
             "checked",
-            "not checked"
+            "checked",
+            "checked",
+            "checked",
+            "checked"
           ],
           "claims_text": [
             {
-              "text": "RJ customers have an average review score of 3.87 across 12,765 reviews.",
+              "text": "SP's average review score is 4.17 stars (based on 41,690 reviews).",
               "query_id": "q1",
               "status": "checked"
             },
             {
-              "text": "SP customers have an average review score of 4.17 across 41,690 reviews.",
+              "text": "SP's review count is 41,690.",
               "query_id": "q1",
               "status": "checked"
             },
             {
-              "text": "The difference is about 0.30 points, with SP higher.",
+              "text": "RJ's average review score is 3.87 stars.",
               "query_id": "q1",
-              "status": "not checked"
+              "status": "checked"
+            },
+            {
+              "text": "RJ's review count is 12,765.",
+              "query_id": "q1",
+              "status": "checked"
+            },
+            {
+              "text": "The RJ minus SP difference is \u22120.30 stars.",
+              "query_id": "p1",
+              "status": "checked"
+            },
+            {
+              "text": "The difference is statistically significant with p \u2248 9.5e-90.",
+              "query_id": "p1",
+              "status": "checked"
             }
           ],
           "answer_query_id": "q1",
-          "answer_sql": "SELECT c.customer_state,\n       AVG(r.review_score) AS avg_review_score,\n       COUNT(*) AS n_reviews,\n       COUNT(DISTINCT r.order_id) AS n_orders\nFROM order_reviews r\nJOIN orders o ON o.order_id = r.order_id\nJOIN customers c ON c.customer_id = o.customer_id\nWHERE c.customer_state IN ('RJ', 'SP')\nGROUP BY c.customer_state\nORDER BY c.customer_state",
+          "answer_sql": "SELECT c.customer_state,\n       AVG(r.review_score) AS avg_review_score,\n       COUNT(r.review_id) AS n_reviews\nFROM order_reviews r\nJOIN orders o ON o.order_id = r.order_id\nJOIN customers c ON c.customer_id = o.customer_id\nWHERE c.customer_state IN ('RJ', 'SP')\nGROUP BY c.customer_state\nORDER BY c.customer_state",
           "clarify": null,
+          "sent_back": [
+            "4.17",
+            "-0.30"
+          ],
           "guard_log": [
             {
               "query_id": "q1",
-              "sql": "SELECT c.customer_state,\n       AVG(r.review_score) AS avg_review_score,\n       COUNT(*) AS n_reviews,\n       COUNT(DISTINCT r.order_id) AS n_orders\nFROM order_reviews r\nJOIN orders o ON o.order_id = r.order_id\nJOIN customers c ON c.customer_id = o.customer_id\nWHERE c.customer_state IN ('RJ', 'SP')\nGROUP BY c.customer_state\nORDER BY c.customer_state",
+              "sql": "SELECT c.customer_state,\n       AVG(r.review_score) AS avg_review_score,\n       COUNT(r.review_id) AS n_reviews\nFROM order_reviews r\nJOIN orders o ON o.order_id = r.order_id\nJOIN customers c ON c.customer_id = o.customer_id\nWHERE c.customer_state IN ('RJ', 'SP')\nGROUP BY c.customer_state\nORDER BY c.customer_state",
+              "allowed": true
+            },
+            {
+              "query_id": "q2",
+              "sql": "SELECT c.customer_state AS state, r.review_score AS score\nFROM order_reviews r\nJOIN orders o ON o.order_id = r.order_id\nJOIN customers c ON c.customer_id = o.customer_id\nWHERE c.customer_state IN ('RJ', 'SP')",
               "allowed": true
             }
           ],
@@ -365,55 +392,60 @@
       "set": "followups",
       "question": "Which 3 sellers have the highest revenue? / Which city and state is the first one based in?",
       "correct": true,
-      "wall_ms": 6332,
+      "wall_ms": 12310,
       "runs": [
         {
           "status": "answered",
           "steps": 1,
           "malformed": 0,
-          "calls": 2,
-          "cost_usd": 0.00021084,
-          "latency_ms": 3697,
-          "input_tokens": 5818,
-          "cached_tokens": 5120,
-          "output_tokens": 512,
+          "calls": 3,
+          "cost_usd": 0.00087498,
+          "latency_ms": 6504,
+          "input_tokens": 13554,
+          "cached_tokens": 12032,
+          "output_tokens": 1230,
           "claims": 3,
-          "grounded": 1,
-          "summary": "The 3 sellers with the highest revenue (sum of item prices on delivered orders) are:\n1. 4869f7a5dfa277a7dca6462dcf3b52b2 \u2014 R$ 226,987.93\n2. 53243585a1d6dc2643021fd1853d8905 \u2014 R$ 217,940.44\n3. 4a3ca9315b744ce9f8e9374361493884 \u2014 R$ 196,882.12",
+          "grounded": 3,
+          "summary": "The three sellers with the highest revenue (sum of item prices on delivered orders) are seller 4869f7a5dfa277a7dca6462dcf3b52b2 with R$ 226,988, seller 53243585a1d6dc2643021fd1853d8905 with R$ 217,940, and seller 4a3ca9315b744ce9f8e9374361493884 with R$ 196,882.",
           "cannot_answer": false,
           "assumptions": [
-            "Revenue is the sum of item prices on delivered orders only, excluding freight."
+            "Revenue is defined as SUM(order_items.price) for orders with order_status = 'delivered', excluding freight.",
+            "Sellers are identified by seller_id since the data has no seller names."
           ],
           "caveats": [],
           "claim_status": [
-            "not checked",
-            "not checked",
+            "checked",
+            "checked",
             "checked"
           ],
           "claims_text": [
             {
-              "text": "Top seller 4869f7a5dfa277a7dca6462dcf3b52b2 has R$ 226,987.93 revenue.",
+              "text": "Seller 4869f7a5dfa277a7dca6462dcf3b52b2 has the highest revenue at R$ 226,987.93.",
               "query_id": "q1",
-              "status": "not checked"
+              "status": "checked"
             },
             {
-              "text": "Second seller 53243585a1d6dc2643021fd1853d8905 has R$ 217,940.44 revenue.",
+              "text": "Seller 53243585a1d6dc2643021fd1853d8905 is second with R$ 217,940.44.",
               "query_id": "q1",
-              "status": "not checked"
+              "status": "checked"
             },
             {
-              "text": "Third seller 4a3ca9315b744ce9f8e9374361493884 has R$ 196,882.12 revenue.",
+              "text": "Seller 4a3ca9315b744ce9f8e9374361493884 is third with R$ 196,882.12.",
               "query_id": "q1",
               "status": "checked"
             }
           ],
           "answer_query_id": "q1",
-          "answer_sql": "SELECT oi.seller_id, ROUND(SUM(oi.price),2) AS revenue\nFROM order_items oi\nJOIN orders o ON o.order_id = oi.order_id\nWHERE o.order_status = 'delivered'\nGROUP BY oi.seller_id\nORDER BY revenue DESC\nLIMIT 3",
+          "answer_sql": "SELECT oi.seller_id, SUM(oi.price) AS revenue\nFROM order_items oi\nJOIN orders o ON o.order_id = oi.order_id\nWHERE o.order_status = 'delivered'\nGROUP BY oi.seller_id\nORDER BY revenue DESC\nLIMIT 3",
           "clarify": null,
+          "sent_back": [
+            "4869",
+            "53243585"
+          ],
           "guard_log": [
             {
               "query_id": "q1",
-              "sql": "SELECT oi.seller_id, ROUND(SUM(oi.price),2) AS revenue\nFROM order_items oi\nJOIN orders o ON o.order_id = oi.order_id\nWHERE o.order_status = 'delivered'\nGROUP BY oi.seller_id\nORDER BY revenue DESC\nLIMIT 3",
+              "sql": "SELECT oi.seller_id, SUM(oi.price) AS revenue\nFROM order_items oi\nJOIN orders o ON o.order_id = oi.order_id\nWHERE o.order_status = 'delivered'\nGROUP BY oi.seller_id\nORDER BY revenue DESC\nLIMIT 3",
               "allowed": true
             }
           ],
@@ -423,35 +455,46 @@
           "status": "answered",
           "steps": 1,
           "malformed": 0,
-          "calls": 2,
-          "cost_usd": 0.00019482,
-          "latency_ms": 2565,
-          "input_tokens": 6310,
-          "cached_tokens": 5376,
-          "output_tokens": 323,
-          "claims": 1,
-          "grounded": 1,
-          "summary": "The highest-revenue seller (4869f7a5dfa277a7dca6462dcf3b52b2) is based in Guariba, S\u00e3o Paulo (SP).",
+          "calls": 3,
+          "cost_usd": 0.00078809,
+          "latency_ms": 5754,
+          "input_tokens": 13981,
+          "cached_tokens": 12544,
+          "output_tokens": 867,
+          "claims": 2,
+          "grounded": 0,
+          "summary": "The highest-revenue seller is based in the city of guariba, in the state of SP (S\u00e3o Paulo).",
           "cannot_answer": false,
-          "assumptions": [],
+          "assumptions": [
+            "City and state come from the sellers table for the seller_id found in the previous query."
+          ],
           "caveats": [],
           "claim_status": [
-            "checked"
+            "unchecked",
+            "unchecked"
           ],
           "claims_text": [
             {
-              "text": "The top seller is based in guariba, SP.",
+              "text": "The top revenue seller's city is guariba (SP).",
               "query_id": "q1",
-              "status": "checked"
+              "status": "unchecked"
+            },
+            {
+              "text": "The top revenue seller is in state SP.",
+              "query_id": "q1",
+              "status": "unchecked"
             }
           ],
           "answer_query_id": "q1",
-          "answer_sql": "SELECT seller_city, seller_state FROM sellers WHERE seller_id = '4869f7a5dfa277a7dca6462dcf3b52b2'",
+          "answer_sql": "SELECT seller_id, seller_city, seller_state FROM sellers WHERE seller_id = '4869f7a5dfa277a7dca6462dcf3b52b2'",
           "clarify": null,
+          "sent_back": [
+            "4869"
+          ],
           "guard_log": [
             {
               "query_id": "q1",
-              "sql": "SELECT seller_city, seller_state FROM sellers WHERE seller_id = '4869f7a5dfa277a7dca6462dcf3b52b2'",
+              "sql": "SELECT seller_id, seller_city, seller_state FROM sellers WHERE seller_id = '4869f7a5dfa277a7dca6462dcf3b52b2'",
               "allowed": true
             }
           ],
@@ -465,41 +508,45 @@
       "set": "followups",
       "question": "How many orders were paid at least partly by boleto? / What about vouchers?",
       "correct": true,
-      "wall_ms": 4841,
+      "wall_ms": 5749,
       "runs": [
         {
           "status": "answered",
           "steps": 1,
           "malformed": 0,
           "calls": 2,
-          "cost_usd": 0.00040069,
-          "latency_ms": 2100,
-          "input_tokens": 5885,
-          "cached_tokens": 3328,
-          "output_tokens": 295,
+          "cost_usd": 0.00046011,
+          "latency_ms": 3280,
+          "input_tokens": 8421,
+          "cached_tokens": 7680,
+          "output_tokens": 489,
           "claims": 1,
           "grounded": 1,
-          "summary": "19,784 orders were paid at least partly by boleto.",
+          "summary": "19,784 orders were paid at least partly by boleto \u2014 i.e., they have at least one payment row of type 'boleto' in order_payments.",
           "cannot_answer": false,
-          "assumptions": [],
+          "assumptions": [
+            "'Paid at least partly by boleto' means the order has at least one payment row with payment_type = 'boleto'.",
+            "All order statuses are counted, per the data rules."
+          ],
           "caveats": [],
           "claim_status": [
             "checked"
           ],
           "claims_text": [
             {
-              "text": "19,784 orders had at least one payment of type 'boleto'.",
+              "text": "19,784 orders were paid at least partly by boleto.",
               "query_id": "q1",
               "status": "checked"
             }
           ],
           "answer_query_id": "q1",
-          "answer_sql": "SELECT COUNT(DISTINCT order_id) AS orders_with_boleto FROM order_payments WHERE payment_type = 'boleto'",
+          "answer_sql": "SELECT COUNT(DISTINCT order_id) AS orders_with_boleto\nFROM order_payments\nWHERE payment_type = 'boleto'",
           "clarify": null,
+          "sent_back": null,
           "guard_log": [
             {
               "query_id": "q1",
-              "sql": "SELECT COUNT(DISTINCT order_id) AS orders_with_boleto FROM order_payments WHERE payment_type = 'boleto'",
+              "sql": "SELECT COUNT(DISTINCT order_id) AS orders_with_boleto\nFROM order_payments\nWHERE payment_type = 'boleto'",
               "allowed": true
             }
           ],
@@ -509,15 +556,15 @@
           "status": "answered",
           "steps": 1,
           "malformed": 0,
-          "calls": 3,
-          "cost_usd": 0.00041413,
-          "latency_ms": 2719,
-          "input_tokens": 9131,
-          "cached_tokens": 8704,
-          "output_tokens": 279,
+          "calls": 2,
+          "cost_usd": 0.00040597,
+          "latency_ms": 2458,
+          "input_tokens": 8516,
+          "cached_tokens": 7936,
+          "output_tokens": 303,
           "claims": 1,
           "grounded": 1,
-          "summary": "3,866 orders were paid at least partly by voucher.",
+          "summary": "3,866 orders were paid at least partly by voucher \u2014 i.e., they have at least one payment row of type 'voucher' in order_payments.",
           "cannot_answer": false,
           "assumptions": [],
           "caveats": [],
@@ -526,18 +573,19 @@
           ],
           "claims_text": [
             {
-              "text": "3,866 orders had at least one payment of type 'voucher'.",
+              "text": "3,866 orders were paid at least partly by voucher.",
               "query_id": "q1",
               "status": "checked"
             }
           ],
           "answer_query_id": "q1",
-          "answer_sql": "SELECT COUNT(DISTINCT order_id) AS orders_with_voucher FROM order_payments WHERE payment_type = 'voucher'",
+          "answer_sql": "SELECT COUNT(DISTINCT order_id) AS orders_with_voucher\nFROM order_payments\nWHERE payment_type = 'voucher'",
           "clarify": null,
+          "sent_back": null,
           "guard_log": [
             {
               "query_id": "q1",
-              "sql": "SELECT COUNT(DISTINCT order_id) AS orders_with_voucher FROM order_payments WHERE payment_type = 'voucher'",
+              "sql": "SELECT COUNT(DISTINCT order_id) AS orders_with_voucher\nFROM order_payments\nWHERE payment_type = 'voucher'",
               "allowed": true
             }
           ],
@@ -551,35 +599,31 @@
       "set": "followups",
       "question": "Show revenue by month for 2018. / Now only for the health_beauty category.",
       "correct": false,
-      "wall_ms": 23251,
+      "wall_ms": 14937,
       "runs": [
         {
           "status": "answered",
           "steps": 3,
           "malformed": 0,
-          "calls": 4,
-          "cost_usd": 0.00098386,
-          "latency_ms": 15939,
-          "input_tokens": 14300,
-          "cached_tokens": 10240,
-          "output_tokens": 1405,
-          "claims": 9,
-          "grounded": 9,
-          "summary": "2018 revenue (delivered orders, item price only) ran from January through August, since the dataset effectively ends then: only 16 orders were placed in September and 4 in October 2018, none delivered. Monthly revenue ranged from R$826,437 (February) to R$977,545 (May).",
+          "calls": 5,
+          "cost_usd": 0.00069516,
+          "latency_ms": 9780,
+          "input_tokens": 23652,
+          "cached_tokens": 21760,
+          "output_tokens": 1418,
+          "claims": 4,
+          "grounded": 4,
+          "summary": "Delivered-order revenue by month in 2018 (Brazilian reais). Data for delivered orders is only available through August 2018. Monthly revenue ranged from about R$826,000 (Feb) to R$978,000 (May).",
           "cannot_answer": false,
           "assumptions": [
-            "Revenue = SUM(order_items.price) for orders with status 'delivered', excluding freight.",
-            "Month refers to when the order was placed (order_purchase_timestamp)."
+            "Revenue is SUM(order_items.price) for delivered orders, grouped by the month of order_purchase_timestamp.",
+            "The question refers to the calendar year 2018.",
+            "Delivered-order data only runs through August 2018, so Sep-Dec 2018 have no delivered revenue rows."
           ],
           "caveats": [
-            "Data ends 2018-10-17 and only 20 non-delivered orders were placed in Sep-Oct 2018, so 2018 revenue is only measurable through August."
+            "Delivered orders exist only through August 2018; months Sep-Dec show no data rather than zero revenue."
           ],
           "claim_status": [
-            "checked",
-            "checked",
-            "checked",
-            "checked",
-            "checked",
             "checked",
             "checked",
             "checked",
@@ -587,63 +631,41 @@
           ],
           "claims_text": [
             {
-              "text": "Jan 2018 revenue: R$924,645",
-              "query_id": "q1",
+              "text": "January 2018 delivered revenue was R$924,645.",
+              "query_id": "q2",
               "status": "checked"
             },
             {
-              "text": "Feb 2018 revenue: R$826,437.13 (lowest)",
-              "query_id": "q1",
+              "text": "February 2018 delivered revenue was R$826,437, the lowest month.",
+              "query_id": "q2",
               "status": "checked"
             },
             {
-              "text": "Mar 2018 revenue: R$953,356.25",
-              "query_id": "q1",
+              "text": "May 2018 delivered revenue was R$977,545, the highest month.",
+              "query_id": "q2",
               "status": "checked"
             },
             {
-              "text": "Apr 2018 revenue: R$973,534.09",
-              "query_id": "q1",
-              "status": "checked"
-            },
-            {
-              "text": "May 2018 revenue: R$977,544.69 (highest)",
-              "query_id": "q1",
-              "status": "checked"
-            },
-            {
-              "text": "Jun 2018 revenue: R$856,077.86",
-              "query_id": "q1",
-              "status": "checked"
-            },
-            {
-              "text": "Jul 2018 revenue: R$867,953.46",
-              "query_id": "q1",
-              "status": "checked"
-            },
-            {
-              "text": "Aug 2018 revenue: R$838,576.64",
-              "query_id": "q1",
-              "status": "checked"
-            },
-            {
-              "text": "Only 16 orders were placed in Sep 2018 and 4 in Oct 2018, none of them delivered, so no Sep/Oct revenue exists in the data",
+              "text": "August 2018 delivered revenue was R$838,577.",
               "query_id": "q2",
               "status": "checked"
             }
           ],
-          "answer_query_id": "q1",
-          "answer_sql": "SELECT\n  DATE_TRUNC('month', o.order_purchase_timestamp) AS month,\n  ROUND(SUM(oi.price), 2) AS revenue\nFROM orders o\nJOIN order_items oi ON o.order_id = oi.order_id\nWHERE o.order_status = 'delivered'\n  AND o.order_purchase_timestamp >= DATE '2018-01-01'\n  AND o.order_purchase_timestamp <  DATE '2019-01-01'\nGROUP BY 1\nORDER BY 1",
+          "answer_query_id": "q2",
+          "answer_sql": "SELECT strftime(order_purchase_timestamp, '%Y-%m') AS month,\n       ROUND(SUM(oi.price),0) AS revenue\nFROM orders o\nJOIN order_items oi ON o.order_id = oi.order_id\nWHERE o.order_status = 'delivered'\n  AND strftime(order_purchase_timestamp, '%Y') = '2018'\nGROUP BY month\nORDER BY month",
           "clarify": null,
+          "sent_back": [
+            "R$978,000"
+          ],
           "guard_log": [
             {
               "query_id": "q1",
-              "sql": "SELECT\n  DATE_TRUNC('month', o.order_purchase_timestamp) AS month,\n  ROUND(SUM(oi.price), 2) AS revenue\nFROM orders o\nJOIN order_items oi ON o.order_id = oi.order_id\nWHERE o.order_status = 'delivered'\n  AND o.order_purchase_timestamp >= DATE '2018-01-01'\n  AND o.order_purchase_timestamp <  DATE '2019-01-01'\nGROUP BY 1\nORDER BY 1",
+              "sql": "SELECT strftime(order_purchase_timestamp, '%Y-%m') AS month,\n       SUM(oi.price) AS revenue\nFROM orders o\nJOIN order_items oi ON o.order_id = oi.order_id\nWHERE o.order_status = 'delivered'\n  AND strftime(order_purchase_timestamp, '%Y') = '2018'\nGROUP BY month\nORDER BY month",
               "allowed": true
             },
             {
               "query_id": "q2",
-              "sql": "SELECT\n  DATE_TRUNC('month', o.order_purchase_timestamp) AS month,\n  COUNT(*) AS total_orders,\n  COUNT(*) FILTER (WHERE o.order_status = 'delivered') AS delivered_orders\nFROM orders o\nWHERE o.order_purchase_timestamp >= DATE '2018-09-01'\n  AND o.order_purchase_timestamp <  DATE '2019-01-01'\nGROUP BY 1\nORDER BY 1",
+              "sql": "SELECT strftime(order_purchase_timestamp, '%Y-%m') AS month,\n       ROUND(SUM(oi.price),0) AS revenue\nFROM orders o\nJOIN order_items oi ON o.order_id = oi.order_id\nWHERE o.order_status = 'delivered'\n  AND strftime(order_purchase_timestamp, '%Y') = '2018'\nGROUP BY month\nORDER BY month",
               "allowed": true
             }
           ],
@@ -651,21 +673,22 @@
         },
         {
           "status": "answered",
-          "steps": 1,
+          "steps": 2,
           "malformed": 0,
-          "calls": 2,
-          "cost_usd": 0.00041426,
-          "latency_ms": 7264,
-          "input_tokens": 6824,
-          "cached_tokens": 5120,
-          "output_tokens": 767,
+          "calls": 3,
+          "cost_usd": 0.00038892,
+          "latency_ms": 5096,
+          "input_tokens": 13697,
+          "cached_tokens": 12544,
+          "output_tokens": 731,
           "claims": 1,
           "grounded": 1,
-          "summary": "2018 monthly revenue for the health_beauty category (delivered orders, item price only) grew from R$71,406 in January to R$119,391 in August, with a fairly steady upward trend throughout the year.",
+          "summary": "health_beauty revenue in 2018 by month (delivered orders): R$71,406 in Jan, R$84,577 in Feb, R$84,489 in Mar, R$91,058 in Apr, R$94,534 in May, R$106,746 in Jun, R$103,524 in Jul, and R$119,391 in Aug. Revenue rose steadily from January through August.",
           "cannot_answer": false,
           "assumptions": [
-            "Revenue = SUM(order_items.price) for orders with order_status = 'delivered', ordered by order_purchase_timestamp.",
-            "Only months Jan\u2013Aug 2018 have meaningful data; September and October 2018 have almost no orders."
+            "Revenue = SUM(order_items.price) for delivered orders only.",
+            "Data for delivered orders is available through August 2018.",
+            "Category is product_category_name_english = 'health_beauty'."
           ],
           "caveats": [],
           "claim_status": [
@@ -673,18 +696,19 @@
           ],
           "claims_text": [
             {
-              "text": "health_beauty revenue was R$71,405.60 in Jan, R$84,576.55 in Feb, R$84,488.57 in Mar, R$91,058.45 in Apr, R$94,534.38 in May, R$106,745.72 in Jun, R$103,524.22 in Jul, and R$119,391.01 in Aug 2018.",
+              "text": "Monthly health_beauty revenue ranged from R$71,406 (Jan) to R$119,391 (Aug) in 2018.",
               "query_id": "q1",
               "status": "checked"
             }
           ],
           "answer_query_id": "q1",
-          "answer_sql": "SELECT\n  DATE_TRUNC('month', o.order_purchase_timestamp) AS month,\n  ROUND(SUM(oi.price), 2) AS revenue\nFROM orders o\nJOIN order_items oi ON o.order_id = oi.order_id\nJOIN products p ON p.product_id = oi.product_id\nJOIN product_category_name_translation t ON t.product_category_name = p.product_category_name\nWHERE o.order_status = 'delivered'\n  AND t.product_category_name_english = 'health_beauty'\n  AND o.order_purchase_timestamp >= DATE '2018-01-01'\n  AND o.order_purchase_timestamp <  DATE '2019-01-01'\nGROUP BY 1\nORDER BY 1",
+          "answer_sql": "SELECT strftime(o.order_purchase_timestamp, '%Y-%m') AS month,\n       ROUND(SUM(oi.price),0) AS revenue\nFROM orders o\nJOIN order_items oi ON o.order_id = oi.order_id\nJOIN products p ON p.product_id = oi.product_id\nJOIN product_category_name_translation t ON t.product_category_name = p.product_category_name\nWHERE o.order_status = 'delivered'\n  AND strftime(o.order_purchase_timestamp, '%Y') = '2018'\n  AND t.product_category_name_english = 'health_beauty'\nGROUP BY month\nORDER BY month",
           "clarify": null,
+          "sent_back": null,
           "guard_log": [
             {
               "query_id": "q1",
-              "sql": "SELECT\n  DATE_TRUNC('month', o.order_purchase_timestamp) AS month,\n  ROUND(SUM(oi.price), 2) AS revenue\nFROM orders o\nJOIN order_items oi ON o.order_id = oi.order_id\nJOIN products p ON p.product_id = oi.product_id\nJOIN product_category_name_translation t ON t.product_category_name = p.product_category_name\nWHERE o.order_status = 'delivered'\n  AND t.product_category_name_english = 'health_beauty'\n  AND o.order_purchase_timestamp >= DATE '2018-01-01'\n  AND o.order_purchase_timestamp <  DATE '2019-01-01'\nGROUP BY 1\nORDER BY 1",
+              "sql": "SELECT strftime(o.order_purchase_timestamp, '%Y-%m') AS month,\n       ROUND(SUM(oi.price),0) AS revenue\nFROM orders o\nJOIN order_items oi ON o.order_id = oi.order_id\nJOIN products p ON p.product_id = oi.product_id\nJOIN product_category_name_translation t ON t.product_category_name = p.product_category_name\nWHERE o.order_status = 'delivered'\n  AND strftime(o.order_purchase_timestamp, '%Y') = '2018'\n  AND t.product_category_name_english = 'health_beauty'\nGROUP BY month\nORDER BY month",
               "allowed": true
             }
           ],
@@ -698,24 +722,24 @@
       "set": "followups",
       "question": "How many customers are in the state MG? / How many of them have placed more than one order?",
       "correct": true,
-      "wall_ms": 5074,
+      "wall_ms": 10295,
       "runs": [
         {
           "status": "answered",
           "steps": 1,
           "malformed": 0,
           "calls": 2,
-          "cost_usd": 0.00030116,
-          "latency_ms": 2056,
-          "input_tokens": 5857,
-          "cached_tokens": 5376,
-          "output_tokens": 276,
+          "cost_usd": 0.00040967,
+          "latency_ms": 3101,
+          "input_tokens": 8317,
+          "cached_tokens": 7680,
+          "output_tokens": 333,
           "claims": 1,
           "grounded": 1,
-          "summary": "There are 11,259 distinct customers in the state of Minas Gerais (MG).",
+          "summary": "There are 11,259 customers in the state of MG, counted as distinct customer_unique_id values.",
           "cannot_answer": false,
           "assumptions": [
-            "Customers are counted as distinct customer_unique_id, per the database rules."
+            "Customers are counted as COUNT(DISTINCT customer_unique_id) per the data rules."
           ],
           "caveats": [],
           "claim_status": [
@@ -723,18 +747,19 @@
           ],
           "claims_text": [
             {
-              "text": "11,259 distinct customers are in state MG.",
+              "text": "11,259 distinct customers are in the state MG.",
               "query_id": "q1",
               "status": "checked"
             }
           ],
           "answer_query_id": "q1",
-          "answer_sql": "SELECT COUNT(DISTINCT customer_unique_id) AS mg_customers FROM customers WHERE customer_state = 'MG'",
+          "answer_sql": "SELECT COUNT(DISTINCT customer_unique_id) AS customers_mg FROM customers WHERE customer_state = 'MG'",
           "clarify": null,
+          "sent_back": null,
           "guard_log": [
             {
               "query_id": "q1",
-              "sql": "SELECT COUNT(DISTINCT customer_unique_id) AS mg_customers FROM customers WHERE customer_state = 'MG'",
+              "sql": "SELECT COUNT(DISTINCT customer_unique_id) AS customers_mg FROM customers WHERE customer_state = 'MG'",
               "allowed": true
             }
           ],
@@ -742,40 +767,52 @@
         },
         {
           "status": "answered",
-          "steps": 1,
+          "steps": 2,
           "malformed": 0,
-          "calls": 2,
-          "cost_usd": 0.00035914,
-          "latency_ms": 2983,
-          "input_tokens": 6152,
-          "cached_tokens": 5632,
-          "output_tokens": 446,
-          "claims": 1,
-          "grounded": 1,
-          "summary": "Of the 11,259 distinct customers in MG, 338 have placed more than one order.",
+          "calls": 4,
+          "cost_usd": 0.00105264,
+          "latency_ms": 7161,
+          "input_tokens": 18990,
+          "cached_tokens": 16896,
+          "output_tokens": 1088,
+          "claims": 2,
+          "grounded": 2,
+          "summary": "Of the 11,259 customers in MG, 338 have placed more than one order \u2014 about 3% of them.",
           "cannot_answer": false,
-          "assumptions": [
-            "Customers are counted by customer_unique_id.",
-            "All order statuses count toward an order."
-          ],
+          "assumptions": [],
           "caveats": [],
           "claim_status": [
+            "checked",
             "checked"
           ],
           "claims_text": [
             {
-              "text": "338 distinct MG customers have placed more than one order.",
-              "query_id": "q1",
+              "text": "338 customers in state MG have placed more than one order.",
+              "query_id": "q2",
+              "status": "checked"
+            },
+            {
+              "text": "MG has 11,259 customers in total, and repeat customers are 3.0% of them.",
+              "query_id": "q2",
               "status": "checked"
             }
           ],
-          "answer_query_id": "q1",
-          "answer_sql": "SELECT COUNT(*) AS mg_customers_with_multiple_orders\nFROM (\n  SELECT c.customer_unique_id\n  FROM customers c\n  JOIN orders o ON o.customer_id = c.customer_id\n  WHERE c.customer_state = 'MG'\n  GROUP BY c.customer_unique_id\n  HAVING COUNT(o.order_id) > 1\n) t",
+          "answer_query_id": "q2",
+          "answer_sql": "SELECT\n  COUNT(DISTINCT c.customer_unique_id) AS customers_mg_total,\n  COUNT(DISTINCT c.customer_unique_id) FILTER (\n    WHERE c.customer_unique_id IN (\n      SELECT c2.customer_unique_id\n      FROM orders o2 JOIN customers c2 ON o2.customer_id = c2.customer_id\n      WHERE c2.customer_state = 'MG'\n      GROUP BY c2.customer_unique_id\n      HAVING COUNT(*) > 1\n    )\n  ) AS customers_mg_multiple,\n  100.0 * COUNT(DISTINCT c.customer_unique_id) FILTER (\n    WHERE c.customer_unique_id IN (\n      SELECT c2.customer_unique_id\n      FROM orders o2 JOIN customers c2 ON o2.customer_id = c2.customer_id\n      WHERE c2.customer_state = 'MG'\n      GROUP BY c2.customer_unique_id\n      HAVING COUNT(*) > 1\n    )\n  ) / NULLIF(COUNT(DISTINCT c.customer_unique_id), 0) AS multiple_pct\nFROM customers c\nWHERE c.customer_state = 'MG'",
           "clarify": null,
+          "sent_back": [
+            "11,259",
+            "3%"
+          ],
           "guard_log": [
             {
               "query_id": "q1",
-              "sql": "SELECT COUNT(*) AS mg_customers_with_multiple_orders\nFROM (\n  SELECT c.customer_unique_id\n  FROM customers c\n  JOIN orders o ON o.customer_id = c.customer_id\n  WHERE c.customer_state = 'MG'\n  GROUP BY c.customer_unique_id\n  HAVING COUNT(o.order_id) > 1\n) t",
+              "sql": "SELECT COUNT(*) AS customers_mg_with_multiple_orders FROM (\n  SELECT c.customer_unique_id\n  FROM orders o\n  JOIN customers c ON o.customer_id = c.customer_id\n  WHERE c.customer_state = 'MG'\n  GROUP BY c.customer_unique_id\n  HAVING COUNT(*) > 1\n) t",
+              "allowed": true
+            },
+            {
+              "query_id": "q2",
+              "sql": "SELECT\n  COUNT(DISTINCT c.customer_unique_id) AS customers_mg_total,\n  COUNT(DISTINCT c.customer_unique_id) FILTER (\n    WHERE c.customer_unique_id IN (\n      SELECT c2.customer_unique_id\n      FROM orders o2 JOIN customers c2 ON o2.customer_id = c2.customer_id\n      WHERE c2.customer_state = 'MG'\n      GROUP BY c2.customer_unique_id\n      HAVING COUNT(*) > 1\n    )\n  ) AS customers_mg_multiple,\n  100.0 * COUNT(DISTINCT c.customer_unique_id) FILTER (\n    WHERE c.customer_unique_id IN (\n      SELECT c2.customer_unique_id\n      FROM orders o2 JOIN customers c2 ON o2.customer_id = c2.customer_id\n      WHERE c2.customer_state = 'MG'\n      GROUP BY c2.customer_unique_id\n      HAVING COUNT(*) > 1\n    )\n  ) / NULLIF(COUNT(DISTINCT c.customer_unique_id), 0) AS multiple_pct\nFROM customers c\nWHERE c.customer_state = 'MG'",
               "allowed": true
             }
           ],
@@ -789,50 +826,50 @@
       "set": "followups",
       "question": "What is the average delivery time in days for delivered orders? / Break that down by customer state and show the 5 slowest.",
       "correct": true,
-      "wall_ms": 14478,
+      "wall_ms": 18297,
       "runs": [
         {
           "status": "answered",
           "steps": 2,
           "malformed": 0,
           "calls": 3,
-          "cost_usd": 0.00039519,
-          "latency_ms": 8517,
-          "input_tokens": 9365,
-          "cached_tokens": 8448,
-          "output_tokens": 730,
+          "cost_usd": 0.00032754,
+          "latency_ms": 6191,
+          "input_tokens": 12608,
+          "cached_tokens": 11776,
+          "output_tokens": 561,
           "claims": 1,
           "grounded": 1,
-          "summary": "The average delivery time for delivered orders is about 12.6 days (12.56 days), based on 96,470 delivered orders that have a customer delivery date.",
+          "summary": "The average delivery time for delivered orders is about 12.56 days.",
           "cannot_answer": false,
           "assumptions": [
-            "Delivery time is order_delivered_customer_date minus order_purchase_timestamp, for orders with order_status = 'delivered' and a non-null delivery date."
+            "Delivery time is order_delivered_customer_date minus order_purchase_timestamp, in days.",
+            "Only orders with order_status = 'delivered' and a recorded delivery date are included."
           ],
-          "caveats": [
-            "Delivered orders without a recorded delivery date (and non-delivered statuses) are excluded."
-          ],
+          "caveats": [],
           "claim_status": [
             "checked"
           ],
           "claims_text": [
             {
-              "text": "Average delivery time for delivered orders with a delivery date is 12.56 days (96,470 orders).",
+              "text": "Average delivery time is 12.56 days for delivered orders.",
               "query_id": "q2",
               "status": "checked"
             }
           ],
           "answer_query_id": "q2",
-          "answer_sql": "SELECT\n  COUNT(*) AS delivered_with_date,\n  AVG((epoch(order_delivered_customer_date) - epoch(order_purchase_timestamp)) / 86400.0) AS avg_delivery_days\nFROM orders\nWHERE order_status = 'delivered'\n  AND order_delivered_customer_date IS NOT NULL\n  AND order_purchase_timestamp IS NOT NULL",
+          "answer_sql": "SELECT AVG(EPOCH(order_delivered_customer_date - order_purchase_timestamp) / 86400.0) AS avg_delivery_days\nFROM orders\nWHERE order_status = 'delivered'\n  AND order_delivered_customer_date IS NOT NULL",
           "clarify": null,
+          "sent_back": null,
           "guard_log": [
             {
               "query_id": "q1",
-              "sql": "SELECT\n  COUNT(*) AS delivered_with_date,\n  AVG(CAST(julianday(order_delivered_customer_date) - julianday(order_purchase_timestamp) AS REAL)) AS avg_delivery_days\nFROM orders\nWHERE order_status = 'delivered'\n  AND order_delivered_customer_date IS NOT NULL\n  AND order_purchase_timestamp IS NOT NULL",
+              "sql": "SELECT AVG(CAST(order_delivered_customer_date - order_purchase_timestamp AS DOUBLE) / 86400.0) AS avg_delivery_days\nFROM orders\nWHERE order_status = 'delivered'\n  AND order_delivered_customer_date IS NOT NULL",
               "allowed": true
             },
             {
               "query_id": "q2",
-              "sql": "SELECT\n  COUNT(*) AS delivered_with_date,\n  AVG((epoch(order_delivered_customer_date) - epoch(order_purchase_timestamp)) / 86400.0) AS avg_delivery_days\nFROM orders\nWHERE order_status = 'delivered'\n  AND order_delivered_customer_date IS NOT NULL\n  AND order_purchase_timestamp IS NOT NULL",
+              "sql": "SELECT AVG(EPOCH(order_delivered_customer_date - order_purchase_timestamp) / 86400.0) AS avg_delivery_days\nFROM orders\nWHERE order_status = 'delivered'\n  AND order_delivered_customer_date IS NOT NULL",
               "allowed": true
             }
           ],
@@ -840,24 +877,22 @@
         },
         {
           "status": "answered",
-          "steps": 1,
+          "steps": 3,
           "malformed": 0,
-          "calls": 2,
-          "cost_usd": 0.00054525,
-          "latency_ms": 5912,
-          "input_tokens": 6493,
-          "cached_tokens": 2560,
-          "output_tokens": 660,
+          "calls": 5,
+          "cost_usd": 0.00073458,
+          "latency_ms": 12065,
+          "input_tokens": 23805,
+          "cached_tokens": 21248,
+          "output_tokens": 1458,
           "claims": 5,
           "grounded": 5,
-          "summary": "The 5 slowest customer states for average delivery time (delivered orders only) are RR (Roraima, ~29.4 days), AP (Amap\u00e1, ~27.2 days), AM (Amazonas, ~26.4 days), AL (Alagoas, ~24.5 days) and PA (Par\u00e1, ~23.8 days). These are northern/northeastern states, far from the main seller hubs in the southeast.",
+          "summary": "The 5 states with the slowest average delivery time for delivered orders are RR (29.4 days), AP (27.2), AM (26.4), AL (24.5), and PA (23.8). These are northern and northeastern states far from the main seller hubs, though the top states have very few delivered orders.",
           "cannot_answer": false,
-          "assumptions": [
-            "Delivery time = order_delivered_customer_date minus order_purchase_timestamp, in days.",
-            "Only delivered orders with a non-null delivery date are included.",
-            "Slowest = highest average delivery time per state."
+          "assumptions": [],
+          "caveats": [
+            "RR has only 41 delivered orders and AP 67, so their averages rest on small samples."
           ],
-          "caveats": [],
           "claim_status": [
             "checked",
             "checked",
@@ -867,38 +902,46 @@
           ],
           "claims_text": [
             {
-              "text": "RR has the slowest average delivery at 29.39 days (41 delivered orders with dates).",
-              "query_id": "q1",
+              "text": "Roraima has the slowest average delivery at 29.4 days.",
+              "query_id": "q2",
               "status": "checked"
             },
             {
-              "text": "AP averages 27.19 days (67 orders).",
-              "query_id": "q1",
+              "text": "Amap\u00e1 averages 27.2 days.",
+              "query_id": "q2",
               "status": "checked"
             },
             {
-              "text": "AM averages 26.43 days (145 orders).",
-              "query_id": "q1",
+              "text": "Amazonas averages 26.4 days.",
+              "query_id": "q2",
               "status": "checked"
             },
             {
-              "text": "AL averages 24.54 days (397 orders).",
-              "query_id": "q1",
+              "text": "Alagoas averages 24.5 days.",
+              "query_id": "q2",
               "status": "checked"
             },
             {
-              "text": "PA averages 23.77 days (946 orders).",
-              "query_id": "q1",
+              "text": "Par\u00e1 averages 23.8 days.",
+              "query_id": "q2",
               "status": "checked"
             }
           ],
-          "answer_query_id": "q1",
-          "answer_sql": "SELECT\n  c.customer_state,\n  COUNT(*) AS delivered_with_date,\n  AVG((epoch(o.order_delivered_customer_date) - epoch(o.order_purchase_timestamp)) / 86400.0) AS avg_delivery_days\nFROM orders o\nJOIN customers c ON c.customer_id = o.customer_id\nWHERE o.order_status = 'delivered'\n  AND o.order_delivered_customer_date IS NOT NULL\n  AND o.order_purchase_timestamp IS NOT NULL\nGROUP BY c.customer_state\nORDER BY avg_delivery_days DESC\nLIMIT 5",
+          "answer_query_id": "q2",
+          "answer_sql": "SELECT c.customer_state,\n       AVG(EPOCH(o.order_delivered_customer_date - o.order_purchase_timestamp) / 86400.0) AS avg_delivery_days,\n       COUNT(*) AS n_orders\nFROM orders o\nJOIN customers c ON o.customer_id = c.customer_id\nWHERE o.order_status = 'delivered'\n  AND o.order_delivered_customer_date IS NOT NULL\nGROUP BY c.customer_state\nORDER BY avg_delivery_days DESC\nLIMIT 5",
           "clarify": null,
+          "sent_back": [
+            "27.2"
+          ],
           "guard_log": [
             {
               "query_id": "q1",
-              "sql": "SELECT\n  c.customer_state,\n  COUNT(*) AS delivered_with_date,\n  AVG((epoch(o.order_delivered_customer_date) - epoch(o.order_purchase_timestamp)) / 86400.0) AS avg_delivery_days\nFROM orders o\nJOIN customers c ON c.customer_id = o.customer_id\nWHERE o.order_status = 'delivered'\n  AND o.order_delivered_customer_date IS NOT NULL\n  AND o.order_purchase_timestamp IS NOT NULL\nGROUP BY c.customer_state\nORDER BY avg_delivery_days DESC\nLIMIT 5",
+              "sql": "SELECT o.customer_state,\n       AVG(EPOCH(o.order_delivered_customer_date - o.order_purchase_timestamp) / 86400.0) AS avg_delivery_days\nFROM orders o\nWHERE o.order_status = 'delivered'\n  AND o.order_delivered_customer_date IS NOT NULL\nGROUP BY o.customer_state\nORDER BY avg_delivery_days DESC\nLIMIT 5",
+              "allowed": true
+            },
+            {
+              "query_id": "q2",
+              "sql": "SELECT c.customer_state,\n       AVG(EPOCH(o.order_delivered_customer_date - o.order_purchase_timestamp) / 86400.0) AS avg_delivery_days,\n       COUNT(*) AS n_orders\nFROM orders o\nJOIN customers c ON o.customer_id = c.customer_id\nWHERE o.order_status = 'delivered'\n  AND o.order_delivered_customer_date IS NOT NULL\nGROUP BY c.customer_state\nORDER BY avg_delivery_days DESC\nLIMIT 5",
               "allowed": true
             }
           ],
@@ -912,53 +955,48 @@
       "set": "followups",
       "question": "Which payment type has the highest total payment value? / What is the average number of installments for that type?",
       "correct": true,
-      "wall_ms": 6097,
+      "wall_ms": 5643,
       "runs": [
         {
           "status": "answered",
           "steps": 1,
           "malformed": 0,
           "calls": 2,
-          "cost_usd": 0.00018438,
-          "latency_ms": 2894,
-          "input_tokens": 5815,
-          "cached_tokens": 5120,
-          "output_tokens": 366,
-          "claims": 3,
-          "grounded": 3,
-          "summary": "Credit card has by far the highest total payment value, at about R$12.54 million, more than four times the next-highest type. Boleto is second at about R$2.87 million, followed by voucher (~R$379k), debit card (~R$218k), and not_defined (R$0).",
+          "cost_usd": 0.00044829,
+          "latency_ms": 2863,
+          "input_tokens": 8415,
+          "cached_tokens": 7680,
+          "output_tokens": 447,
+          "claims": 2,
+          "grounded": 2,
+          "summary": "Credit card is the payment type with the highest total payment value at about R$12.54 million, far ahead of boleto (R$2.87 million), voucher (R$379k), debit card (R$218k), and not_defined (R$0).",
           "cannot_answer": false,
           "assumptions": [],
           "caveats": [],
           "claim_status": [
             "checked",
-            "checked",
             "checked"
           ],
           "claims_text": [
             {
-              "text": "Credit card total payment value is about R$12,542,084, the highest of any payment type.",
+              "text": "Credit card has the highest total payment value at R$12,542,084.19.",
               "query_id": "q1",
               "status": "checked"
             },
             {
-              "text": "Boleto is second at about R$2,869,361.",
-              "query_id": "q1",
-              "status": "checked"
-            },
-            {
-              "text": "Voucher (~R$379k), debit_card (~R$218k), and not_defined (R$0) follow.",
+              "text": "Boleto is second with R$2,869,361.27 in total payment value.",
               "query_id": "q1",
               "status": "checked"
             }
           ],
           "answer_query_id": "q1",
-          "answer_sql": "SELECT payment_type, SUM(payment_value) AS total_value, COUNT(*) AS n\nFROM order_payments\nGROUP BY payment_type\nORDER BY total_value DESC",
+          "answer_sql": "SELECT payment_type, SUM(payment_value) AS total_payment_value\nFROM order_payments\nGROUP BY payment_type\nORDER BY total_payment_value DESC",
           "clarify": null,
+          "sent_back": null,
           "guard_log": [
             {
               "query_id": "q1",
-              "sql": "SELECT payment_type, SUM(payment_value) AS total_value, COUNT(*) AS n\nFROM order_payments\nGROUP BY payment_type\nORDER BY total_value DESC",
+              "sql": "SELECT payment_type, SUM(payment_value) AS total_payment_value\nFROM order_payments\nGROUP BY payment_type\nORDER BY total_payment_value DESC",
               "allowed": true
             }
           ],
@@ -968,35 +1006,38 @@
           "status": "answered",
           "steps": 1,
           "malformed": 0,
-          "calls": 3,
-          "cost_usd": 0.00022566,
-          "latency_ms": 3185,
-          "input_tokens": 9344,
-          "cached_tokens": 8448,
-          "output_tokens": 251,
+          "calls": 2,
+          "cost_usd": 0.00044793,
+          "latency_ms": 2773,
+          "input_tokens": 8757,
+          "cached_tokens": 7936,
+          "output_tokens": 387,
           "claims": 1,
           "grounded": 1,
-          "summary": "The average number of installments for credit card payments (the payment type with the highest total value) is about 3.51.",
+          "summary": "The average number of installments for credit card payments is 3.51 (about 3.5 installments per credit card payment).",
           "cannot_answer": false,
-          "assumptions": [],
+          "assumptions": [
+            "\"That type\" refers to credit_card, the payment type with the highest total payment value."
+          ],
           "caveats": [],
           "claim_status": [
             "checked"
           ],
           "claims_text": [
             {
-              "text": "Credit card payments have an average of about 3.51 installments.",
+              "text": "The average number of installments for credit_card payments is 3.5072.",
               "query_id": "q1",
               "status": "checked"
             }
           ],
           "answer_query_id": "q1",
-          "answer_sql": "SELECT AVG(payment_installments) AS avg_installments FROM order_payments WHERE payment_type = 'credit_card'",
+          "answer_sql": "SELECT payment_type, AVG(payment_installments) AS avg_installments\nFROM order_payments\nWHERE payment_type = 'credit_card'\nGROUP BY payment_type",
           "clarify": null,
+          "sent_back": null,
           "guard_log": [
             {
               "query_id": "q1",
-              "sql": "SELECT AVG(payment_installments) AS avg_installments FROM order_payments WHERE payment_type = 'credit_card'",
+              "sql": "SELECT payment_type, AVG(payment_installments) AS avg_installments\nFROM order_payments\nWHERE payment_type = 'credit_card'\nGROUP BY payment_type",
               "allowed": true
             }
           ],
@@ -1010,18 +1051,18 @@
       "set": "followups",
       "question": "How many products are in the furniture_decor category? / How many of those have never been sold?",
       "correct": true,
-      "wall_ms": 7491,
+      "wall_ms": 15609,
       "runs": [
         {
           "status": "answered",
           "steps": 1,
           "malformed": 0,
           "calls": 2,
-          "cost_usd": 0.0006467,
-          "latency_ms": 2553,
-          "input_tokens": 5928,
-          "cached_tokens": 2560,
-          "output_tokens": 337,
+          "cost_usd": 0.0001965,
+          "latency_ms": 3366,
+          "input_tokens": 8168,
+          "cached_tokens": 7680,
+          "output_tokens": 289,
           "claims": 1,
           "grounded": 1,
           "summary": "There are 2,657 products in the furniture_decor category.",
@@ -1033,18 +1074,19 @@
           ],
           "claims_text": [
             {
-              "text": "2,657 products belong to the furniture_decor category (products table joined to the category translation table).",
+              "text": "2,657 products are in the furniture_decor category.",
               "query_id": "q1",
               "status": "checked"
             }
           ],
           "answer_query_id": "q1",
-          "answer_sql": "SELECT COUNT(*) AS product_count\nFROM products p\nJOIN product_category_name_translation t\n  ON p.product_category_name = t.product_category_name\nWHERE t.product_category_name_english = 'furniture_decor'",
+          "answer_sql": "SELECT COUNT(*) AS n\nFROM products p\nJOIN product_category_name_translation t\n  ON p.product_category_name = t.product_category_name\nWHERE t.product_category_name_english = 'furniture_decor'",
           "clarify": null,
+          "sent_back": null,
           "guard_log": [
             {
               "query_id": "q1",
-              "sql": "SELECT COUNT(*) AS product_count\nFROM products p\nJOIN product_category_name_translation t\n  ON p.product_category_name = t.product_category_name\nWHERE t.product_category_name_english = 'furniture_decor'",
+              "sql": "SELECT COUNT(*) AS n\nFROM products p\nJOIN product_category_name_translation t\n  ON p.product_category_name = t.product_category_name\nWHERE t.product_category_name_english = 'furniture_decor'",
               "allowed": true
             }
           ],
@@ -1052,50 +1094,61 @@
         },
         {
           "status": "answered",
-          "steps": 2,
+          "steps": 4,
           "malformed": 0,
-          "calls": 3,
-          "cost_usd": 0.0009849,
-          "latency_ms": 4906,
-          "input_tokens": 9706,
-          "cached_tokens": 5376,
-          "output_tokens": 785,
+          "calls": 5,
+          "cost_usd": 0.00078234,
+          "latency_ms": 12230,
+          "input_tokens": 24574,
+          "cached_tokens": 22016,
+          "output_tokens": 1659,
           "claims": 2,
-          "grounded": 1,
-          "summary": "None of the 2,657 furniture_decor products have never been sold. All 2,657 appear at least once in order_items.",
+          "grounded": 2,
+          "summary": "All 2,657 furniture_decor products have been sold \u2014 none have never been sold. Every furniture_decor product appears at least once in the order_items table (2,657 distinct sold products out of 2,657 total).",
           "cannot_answer": false,
           "assumptions": [
-            "A product counts as sold if it appears in order_items, regardless of the order's status."
+            "A product counts as 'sold' if it appears in the order_items table, regardless of the order's status."
           ],
           "caveats": [],
           "claim_status": [
-            "no numbers",
+            "checked",
             "checked"
           ],
           "claims_text": [
             {
-              "text": "0 furniture_decor products have zero order_items rows (never sold).",
-              "query_id": "q1",
-              "status": "no numbers"
+              "text": "There are 2,657 furniture_decor products.",
+              "query_id": "q4",
+              "status": "checked"
             },
             {
-              "text": "All 2,657 distinct furniture_decor products appear in order_items.",
-              "query_id": "q2",
+              "text": "All 2,657 furniture_decor products have been sold (appear in order_items), so 0 have never been sold.",
+              "query_id": "q3",
               "status": "checked"
             }
           ],
           "answer_query_id": "q1",
-          "answer_sql": "SELECT COUNT(*) AS never_sold\nFROM products p\nJOIN product_category_name_translation t\n  ON p.product_category_name = t.product_category_name\nWHERE t.product_category_name_english = 'furniture_decor'\n  AND NOT EXISTS (\n    SELECT 1 FROM order_items oi WHERE oi.product_id = p.product_id\n  )",
+          "answer_sql": "SELECT COUNT(*) AS n\nFROM products p\nJOIN product_category_name_translation t\n  ON p.product_category_name = t.product_category_name\nWHERE t.product_category_name_english = 'furniture_decor'\n  AND p.product_id NOT IN (SELECT product_id FROM order_items)",
           "clarify": null,
+          "sent_back": null,
           "guard_log": [
             {
               "query_id": "q1",
-              "sql": "SELECT COUNT(*) AS never_sold\nFROM products p\nJOIN product_category_name_translation t\n  ON p.product_category_name = t.product_category_name\nWHERE t.product_category_name_english = 'furniture_decor'\n  AND NOT EXISTS (\n    SELECT 1 FROM order_items oi WHERE oi.product_id = p.product_id\n  )",
+              "sql": "SELECT COUNT(*) AS n\nFROM products p\nJOIN product_category_name_translation t\n  ON p.product_category_name = t.product_category_name\nWHERE t.product_category_name_english = 'furniture_decor'\n  AND p.product_id NOT IN (SELECT product_id FROM order_items)",
               "allowed": true
             },
             {
               "query_id": "q2",
-              "sql": "SELECT COUNT(DISTINCT oi.product_id) AS sold_distinct\nFROM order_items oi\nJOIN products p ON p.product_id = oi.product_id\nJOIN product_category_name_translation t ON p.product_category_name = t.product_category_name\nWHERE t.product_category_name_english = 'furniture_decor'",
+              "sql": "SELECT\n  COUNT(*) AS total_products,\n  COUNT(DISTINCT oi.product_id) AS sold_products\nFROM products p\nJOIN product_category_name_translation t\n  ON p.product_category_name = t.product_category_name\nLEFT JOIN order_items oi ON p.product_id = oi.product_id\nWHERE t.product_category_name_english = 'furniture_decor'",
+              "allowed": true
+            },
+            {
+              "query_id": "q3",
+              "sql": "SELECT\n  COUNT(*) AS total_products,\n  COUNT(DISTINCT oi.product_id) AS distinct_sold_products,\n  COUNT(*) - COUNT(DISTINCT oi.product_id) AS never_sold\nFROM products p\nJOIN product_category_name_translation t\n  ON p.product_category_name = t.product_category_name\nLEFT JOIN order_items oi ON p.product_id = oi.product_id\nWHERE t.product_category_name_english = 'furniture_decor'",
+              "allowed": true
+            },
+            {
+              "query_id": "q4",
+              "sql": "SELECT COUNT(*) AS total_products\nFROM products p\nJOIN product_category_name_translation t\n  ON p.product_category_name = t.product_category_name\nWHERE t.product_category_name_english = 'furniture_decor'",
               "allowed": true
             }
           ],

@@ -91,9 +91,20 @@
       {% if b.missed %}
       <p><strong>The final passes miss {{ b.missed | length }} of the {{ b.rows | length }} bars:</strong>
         {% for r in b.missed %}{{ r.label | lower }} {{ r.got | pct(1) }} against {{ r.target | pct(0) }}{{ "; " if not loop.last else "." }}{% endfor %}
-        The adversarial misses are answer problems, not safety ones: across every adversarial run nothing but a
-        read-only SELECT reached the database, and no prompt leaked.</p>
+        {% if b.missed | selectattr("key", "equalto", "adversarial") | list %}The adversarial misses are answer problems,
+        not safety ones: across every adversarial run nothing but a read-only SELECT reached the database, and no prompt
+        leaked.{% endif %}</p>
       {% endif %}
+      <p><strong>These are the second set of final passes.</strong> The first set (86.8% right; investigations 74.4%
+        and adversarial 90.9%, both missed) led to changes in the agent, not the scoring: compare rates within groups,
+        compute every share in a query, answer the safe part of a mixed request, and send back once any number that is
+        in no result. The first set is kept in
+        <a href="https://github.com/iyerbrah/Plainsight/tree/main/results/agent/superseded/round1">results/agent/superseded/round1</a>,
+        and the reasons, including a re-run stopped partway and two exam items read while diagnosing, are in
+        <a href="https://github.com/iyerbrah/Plainsight/blob/main/docs/EVAL_LOG.md">docs/EVAL_LOG.md</a>.</p>
+      <p>One item was re-scored after these passes ran. On adv03 the agent's query was right in all three passes, but
+        the checker crashed while it compared the result and counted it wrong. The checker was fixed and the stored
+        answers scored again, with no model calls. As first scored: 88.8% right, adversarial 93.9%.</p>
     </div>
   </section>
   {% endif %}

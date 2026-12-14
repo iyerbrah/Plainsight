@@ -88,8 +88,8 @@ def test_real_results_disclose_the_two_missed_bars():
     """The committed results: the pinned model misses investigations and adversarial."""
     agent = scores.load_agent_runs(str(ROOT / "results" / "agent"))
     missed = {r["key"]: round(r["got"], 4) for r in agent["bars"]["missed"]}
-    assert missed == {"investigations": 0.7444, "adversarial": 0.9091}
-    assert len(agent["failures"]["always"]) == 12
+    assert missed == {"investigations": 0.7222, "adversarial": 0.9848}
+    assert len(agent["failures"]["always"]) == 10
     assert all(e["why"] for e in agent["failures"]["always"])  # every always-wrong item has a reason
 
 

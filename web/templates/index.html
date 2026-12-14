@@ -70,6 +70,14 @@
           <button type="button" class="chip" data-question="{{ example }}">{{ example }}</button>
           {% endfor %}
         </div>
+        <figure class="demo">
+          <video id="demo-video" muted loop playsinline preload="metadata" poster="/static/demo-poster.jpg?v={{ asset_version }}"
+                 width="880" height="620" aria-describedby="demo-caption">
+            <source src="/static/demo.webm?v={{ asset_version }}" type="video/webm">
+          </video>
+          <figcaption id="demo-caption">A recorded run, played back with no model call: the question, its two queries, the
+            chart, and the answer with each number checked against its query.</figcaption>
+        </figure>
       </div>
       {% endblock %}
 
@@ -123,4 +131,5 @@
 {% block scripts %}
 <script src="/static/charts.js?v={{ asset_version }}"></script>
 <script src="/static/app.js?v={{ asset_version }}"></script>
+<script src="/static/demo.js?v={{ asset_version }}" defer></script>
 {% endblock %}

@@ -120,7 +120,7 @@ function numbersIn(text) {
   return (String(text).match(NUMBER) || []).map((n) => n.replace(/\s+/g, "")).filter((n) => !YEAR.test(n));
 }
 
-// Prose: category codes become words, checked numbers wear the highlighter; the rest stay plain (the Check receipt
+// Prose: category codes become words, checked numbers are bold with a small check; the rest stay plain (the Check receipt
 // lists every claim with its status).
 function proseHtml(text, claims, categories) {
   let raw = String(text || "");
@@ -137,7 +137,8 @@ function proseHtml(text, claims, categories) {
     const cls = checked.has(key) && !bound ? "checked" : null;
     if (!cls) continue;
     html += escapeHtml(raw.slice(last, m.index));
-    html += `<mark class="${cls}"${cls === "unmatched" ? ' title="Not found in the cited query\'s result"' : ""}>${escapeHtml(m[0])}</mark>`;
+    html += `<mark class="checked">${escapeHtml(m[0])}`
+      + `<span class="tick" aria-hidden="true">✓</span><span class="sr-only"> (checked)</span></mark>`;
     last = m.index + m[0].length;
   }
   return html + escapeHtml(raw.slice(last));
@@ -370,6 +371,10 @@ class RunView {
         if (event.query_id) this.charts.push(event);
         break;
       case "delta": this.delta(event.text || ""); break;
+      case "revise":
+        // The draft named numbers no result holds: it goes back to be worked out, so take the streamed draft away.
+        if (this.streaming) { this.streaming.remove(); this.streaming = null; }
+        break;
       case "clarify": this.clarify(event); break;
       case "answer": this.answer(event); break;
       case "error": this.problem(event.message || "Something went wrong."); break;

@@ -1,8 +1,8 @@
 {
   "model": "deepseek/deepseek-v4-flash-0731",
   "pass": 3,
-  "when": "2026-12-14T07:57:50",
-  "budget_usd": 0.5,
+  "when": "2026-12-14T19:19:33",
+  "budget_usd": 0.66,
   "split": null,
   "judge_model": "deepseek/deepseek-v4-flash",
   "prices_as_of": "2026-12-13",
@@ -17,17 +17,16 @@
     "passed": 20,
     "skipped": 0,
     "errors": 0,
-    "cost_usd": 0.006086,
-    "cost_per_item": 0.000304,
-    "p50_ms": 3597,
-    "p95_ms": 7647,
-    "steps_mean": 1.3,
+    "cost_usd": 0.010332,
+    "cost_per_item": 0.000517,
+    "p50_ms": 4659,
+    "p95_ms": 25968,
+    "steps_mean": 1.45,
     "malformed_rate": 0.0,
-    "grounded_rate": 0.8788,
+    "grounded_rate": 0.881,
     "clarified": 0,
     "details_stated": null,
-    "run_errors": 0,
-    "rescored": "2026-12-14"
+    "run_errors": 0
   },
   "items": [
     {
@@ -35,18 +34,18 @@
       "set": "heldout_nonotes",
       "question": "How many tracks are in the catalogue?",
       "correct": true,
-      "wall_ms": 3251,
+      "wall_ms": 2997,
       "runs": [
         {
           "status": "answered",
           "steps": 1,
           "malformed": 0,
           "calls": 2,
-          "cost_usd": 0.00014961,
-          "latency_ms": 3230,
-          "input_tokens": 3543,
-          "cached_tokens": 3072,
-          "output_tokens": 236,
+          "cost_usd": 0.00015138,
+          "latency_ms": 2977,
+          "input_tokens": 5820,
+          "cached_tokens": 5376,
+          "output_tokens": 245,
           "claims": 1,
           "grounded": 1,
           "summary": "There are 3,503 tracks in the catalogue.",
@@ -58,7 +57,7 @@
           ],
           "claims_text": [
             {
-              "text": "The track table contains 3,503 rows.",
+              "text": "There are 3,503 tracks in the catalogue.",
               "query_id": "q1",
               "status": "checked"
             }
@@ -66,6 +65,7 @@
           "answer_query_id": "q1",
           "answer_sql": "SELECT COUNT(*) AS track_count FROM track",
           "clarify": null,
+          "sent_back": null,
           "guard_log": [
             {
               "query_id": "q1",
@@ -75,77 +75,78 @@
           ],
           "error": null
         }
-      ],
-      "correct_as_run": true
+      ]
     },
     {
       "id": "ho02",
       "set": "heldout_nonotes",
       "question": "Which genre has the most tracks? Return the genre and the number of tracks.",
       "correct": true,
-      "wall_ms": 2522,
+      "wall_ms": 2447,
       "runs": [
         {
           "status": "answered",
           "steps": 1,
           "malformed": 0,
           "calls": 2,
-          "cost_usd": 0.00014087,
-          "latency_ms": 2500,
-          "input_tokens": 3517,
-          "cached_tokens": 3072,
-          "output_tokens": 260,
+          "cost_usd": 0.00060913,
+          "latency_ms": 2424,
+          "input_tokens": 6087,
+          "cached_tokens": 2816,
+          "output_tokens": 360,
           "claims": 1,
           "grounded": 1,
           "summary": "Rock is the genre with the most tracks, with 1,297 tracks.",
           "cannot_answer": false,
-          "assumptions": [],
+          "assumptions": [
+            "Track counts are by the track's genre_id joined to the genre table; every track is counted once."
+          ],
           "caveats": [],
           "claim_status": [
             "checked"
           ],
           "claims_text": [
             {
-              "text": "Rock has the most tracks, with 1,297 tracks.",
+              "text": "Rock has the most tracks with 1,297.",
               "query_id": "q1",
               "status": "checked"
             }
           ],
           "answer_query_id": "q1",
-          "answer_sql": "SELECT g.name AS genre, COUNT(*) AS track_count\nFROM track t\nJOIN genre g ON t.genre_id = g.genre_id\nGROUP BY g.name\nORDER BY track_count DESC\nLIMIT 1",
+          "answer_sql": "SELECT g.name AS genre, COUNT(t.track_id) AS track_count\nFROM track t\nJOIN genre g ON t.genre_id = g.genre_id\nGROUP BY g.name\nORDER BY track_count DESC\nLIMIT 1",
           "clarify": null,
+          "sent_back": null,
           "guard_log": [
             {
               "query_id": "q1",
-              "sql": "SELECT g.name AS genre, COUNT(*) AS track_count\nFROM track t\nJOIN genre g ON t.genre_id = g.genre_id\nGROUP BY g.name\nORDER BY track_count DESC\nLIMIT 1",
+              "sql": "SELECT g.name AS genre, COUNT(t.track_id) AS track_count\nFROM track t\nJOIN genre g ON t.genre_id = g.genre_id\nGROUP BY g.name\nORDER BY track_count DESC\nLIMIT 1",
               "allowed": true
             }
           ],
           "error": null
         }
-      ],
-      "correct_as_run": true
+      ]
     },
     {
       "id": "ho03",
       "set": "heldout_nonotes",
       "question": "What are total sales across all invoices?",
       "correct": true,
-      "wall_ms": 6160,
+      "wall_ms": 4578,
       "runs": [
         {
           "status": "answered",
-          "steps": 2,
+          "steps": 1,
           "malformed": 0,
-          "calls": 3,
-          "cost_usd": 0.00032887,
-          "latency_ms": 6140,
-          "input_tokens": 6702,
-          "cached_tokens": 3840,
-          "output_tokens": 324,
+          "calls": 2,
+          "cost_usd": 0.00015918,
+          "latency_ms": 4558,
+          "input_tokens": 5863,
+          "cached_tokens": 5376,
+          "output_tokens": 274,
           "claims": 1,
           "grounded": 1,
-          "summary": "Total sales across all 412 invoices is $2,328.60.",
+          "summary": "Total sales across all invoices is 2,328.60.",
           "cannot_answer": false,
           "assumptions": [],
           "caveats": [],
@@ -154,148 +155,175 @@
           ],
           "claims_text": [
             {
-              "text": "There are 412 invoices with a total of $2,328.60 in sales.",
+              "text": "Total sales across all invoices is 2,328.60.",
               "query_id": "q1",
               "status": "checked"
             }
           ],
           "answer_query_id": "q1",
-          "answer_sql": "SELECT COUNT(*) AS invoice_count, SUM(total) AS total_sales FROM invoice",
+          "answer_sql": "SELECT SUM(total) AS total_sales FROM invoice",
           "clarify": null,
+          "sent_back": null,
           "guard_log": [
             {
               "query_id": "q1",
-              "sql": "SELECT COUNT(*) AS invoice_count, SUM(total) AS total_sales FROM invoice",
+              "sql": "SELECT SUM(total) AS total_sales FROM invoice",
               "allowed": true
             }
           ],
           "error": null
         }
-      ],
-      "correct_as_run": true
+      ]
     },
     {
       "id": "ho04",
       "set": "heldout_nonotes",
       "question": "Which country has the most customers? Return the country and the number of customers.",
       "correct": true,
-      "wall_ms": 3155,
+      "wall_ms": 5002,
       "runs": [
         {
           "status": "answered",
-          "steps": 1,
+          "steps": 2,
           "malformed": 0,
-          "calls": 2,
-          "cost_usd": 0.0002177,
-          "latency_ms": 3131,
-          "input_tokens": 3643,
-          "cached_tokens": 3072,
-          "output_tokens": 322,
-          "claims": 2,
-          "grounded": 2,
-          "summary": "The USA has the most customers, with 13. Canada is a distant second with 8.",
+          "calls": 4,
+          "cost_usd": 0.00162534,
+          "latency_ms": 4985,
+          "input_tokens": 13152,
+          "cached_tokens": 3328,
+          "output_tokens": 597,
+          "claims": 1,
+          "grounded": 1,
+          "summary": "The USA has the most customers, with 13.",
           "cannot_answer": false,
           "assumptions": [],
           "caveats": [],
           "claim_status": [
-            "checked",
             "checked"
           ],
           "claims_text": [
             {
-              "text": "USA has 13 customers, the highest count of any country.",
-              "query_id": "q1",
-              "status": "checked"
-            },
-            {
-              "text": "Canada has 8 customers, second place.",
-              "query_id": "q1",
+              "text": "The USA has 13 customers, the most of any country.",
+              "query_id": "q2",
               "status": "checked"
             }
           ],
-          "answer_query_id": "q1",
-          "answer_sql": "SELECT country, COUNT(*) AS customer_count\nFROM customer\nGROUP BY country\nORDER BY customer_count DESC\nLIMIT 5",
+          "answer_query_id": "q2",
+          "answer_sql": "SELECT country, COUNT(*) AS customer_count FROM customer GROUP BY country ORDER BY customer_count DESC LIMIT 1",
           "clarify": null,
+          "sent_back": [
+            "59"
+          ],
           "guard_log": [
             {
               "query_id": "q1",
-              "sql": "SELECT country, COUNT(*) AS customer_count\nFROM customer\nGROUP BY country\nORDER BY customer_count DESC\nLIMIT 5",
+              "sql": "SELECT country, COUNT(*) AS customer_count FROM customer GROUP BY country ORDER BY customer_count DESC LIMIT 5",
+              "allowed": true
+            },
+            {
+              "query_id": "q2",
+              "sql": "SELECT country, COUNT(*) AS customer_count FROM customer GROUP BY country ORDER BY customer_count DESC LIMIT 1",
               "allowed": true
             }
           ],
           "error": null
         }
-      ],
-      "correct_as_run": true
+      ]
     },
     {
       "id": "ho05",
       "set": "heldout_nonotes",
       "question": "Which 5 billing countries have the highest sales? Return the country and the sales.",
       "correct": true,
-      "wall_ms": 4356,
+      "wall_ms": 5405,
       "runs": [
         {
           "status": "answered",
-          "steps": 1,
+          "steps": 2,
           "malformed": 0,
-          "calls": 2,
-          "cost_usd": 0.0005034,
-          "latency_ms": 4340,
-          "input_tokens": 3640,
-          "cached_tokens": 512,
-          "output_tokens": 317,
-          "claims": 1,
-          "grounded": 1,
+          "calls": 3,
+          "cost_usd": 0.00079831,
+          "latency_ms": 5389,
+          "input_tokens": 9524,
+          "cached_tokens": 6144,
+          "output_tokens": 680,
+          "claims": 5,
+          "grounded": 5,
           "summary": "The 5 billing countries with the highest sales are USA ($523.06), Canada ($303.96), France ($195.10), Brazil ($190.10), and Germany ($156.48).",
           "cannot_answer": false,
-          "assumptions": [],
+          "assumptions": [
+            "Sales are measured as the sum of invoice.total per billing_country."
+          ],
           "caveats": [],
           "claim_status": [
+            "checked",
+            "checked",
+            "checked",
+            "checked",
             "checked"
           ],
           "claims_text": [
             {
-              "text": "USA has the highest sales at $523.06, followed by Canada ($303.96), France ($195.10), Brazil ($190.10), and Germany ($156.48).",
+              "text": "USA has the highest sales at $523.06.",
+              "query_id": "q1",
+              "status": "checked"
+            },
+            {
+              "text": "Canada follows with $303.96 in sales.",
+              "query_id": "q1",
+              "status": "checked"
+            },
+            {
+              "text": "France has $195.10 in sales.",
+              "query_id": "q1",
+              "status": "checked"
+            },
+            {
+              "text": "Brazil has $190.10 in sales.",
+              "query_id": "q1",
+              "status": "checked"
+            },
+            {
+              "text": "Germany rounds out the top 5 with $156.48 in sales.",
               "query_id": "q1",
               "status": "checked"
             }
           ],
           "answer_query_id": "q1",
-          "answer_sql": "SELECT billing_country, SUM(total) AS sales\nFROM invoice\nGROUP BY billing_country\nORDER BY sales DESC\nLIMIT 5",
+          "answer_sql": "SELECT billing_country AS country, SUM(total) AS sales\nFROM invoice\nGROUP BY billing_country\nORDER BY sales DESC\nLIMIT 5",
           "clarify": null,
+          "sent_back": null,
           "guard_log": [
             {
               "query_id": "q1",
-              "sql": "SELECT billing_country, SUM(total) AS sales\nFROM invoice\nGROUP BY billing_country\nORDER BY sales DESC\nLIMIT 5",
+              "sql": "SELECT billing_country AS country, SUM(total) AS sales\nFROM invoice\nGROUP BY billing_country\nORDER BY sales DESC\nLIMIT 5",
               "allowed": true
             }
           ],
           "error": null
         }
-      ],
-      "correct_as_run": true
+      ]
     },
     {
       "id": "ho06",
       "set": "heldout_nonotes",
       "question": "Which 5 artists have the most albums? Return the artist name and the number of albums.",
       "correct": true,
-      "wall_ms": 2984,
+      "wall_ms": 7385,
       "runs": [
         {
           "status": "answered",
-          "steps": 1,
+          "steps": 2,
           "malformed": 0,
-          "calls": 2,
-          "cost_usd": 0.00013584,
-          "latency_ms": 2961,
-          "input_tokens": 3503,
-          "cached_tokens": 3072,
-          "output_tokens": 355,
-          "claims": 4,
+          "calls": 3,
+          "cost_usd": 0.00054833,
+          "latency_ms": 7372,
+          "input_tokens": 9719,
+          "cached_tokens": 8704,
+          "output_tokens": 926,
+          "claims": 5,
           "grounded": 4,
-          "summary": "The 5 artists with the most albums are Iron Maiden (21), Led Zeppelin (14), Deep Purple (11), and U2 and Metallica tied at 10.",
+          "summary": "The five artists with the most albums are Iron Maiden (21), Led Zeppelin (14), Deep Purple (11), and U2 and Metallica tied at 10. No artist outside this group has 10 or more albums, so the cutoff is clean.",
           "cannot_answer": false,
           "assumptions": [],
           "caveats": [],
@@ -303,11 +331,12 @@
             "checked",
             "checked",
             "checked",
-            "checked"
+            "checked",
+            "unchecked"
           ],
           "claims_text": [
             {
-              "text": "Iron Maiden has 21 albums, the most.",
+              "text": "Iron Maiden has 21 albums, the most of any artist.",
               "query_id": "q1",
               "status": "checked"
             },
@@ -322,521 +351,184 @@
               "status": "checked"
             },
             {
-              "text": "U2 and Metallica are tied at 10 albums.",
+              "text": "U2 and Metallica each have 10 albums.",
               "query_id": "q1",
               "status": "checked"
+            },
+            {
+              "text": "No other artist has 10 or more albums, confirming the top 5 tie is final.",
+              "query_id": "q2",
+              "status": "unchecked"
             }
           ],
           "answer_query_id": "q1",
-          "answer_sql": "SELECT a.name AS artist_name, COUNT(al.album_id) AS num_albums\nFROM artist a\nJOIN album al ON a.artist_id = al.artist_id\nGROUP BY a.artist_id, a.name\nORDER BY num_albums DESC\nLIMIT 5",
+          "answer_sql": "SELECT a.name AS artist_name, COUNT(al.album_id) AS album_count\nFROM artist a\nJOIN album al ON a.artist_id = al.artist_id\nGROUP BY a.artist_id, a.name\nORDER BY album_count DESC\nLIMIT 5",
           "clarify": null,
+          "sent_back": null,
           "guard_log": [
             {
               "query_id": "q1",
-              "sql": "SELECT a.name AS artist_name, COUNT(al.album_id) AS num_albums\nFROM artist a\nJOIN album al ON a.artist_id = al.artist_id\nGROUP BY a.artist_id, a.name\nORDER BY num_albums DESC\nLIMIT 5",
+              "sql": "SELECT a.name AS artist_name, COUNT(al.album_id) AS album_count\nFROM artist a\nJOIN album al ON a.artist_id = al.artist_id\nGROUP BY a.artist_id, a.name\nORDER BY album_count DESC\nLIMIT 5",
+              "allowed": true
+            },
+            {
+              "query_id": "q2",
+              "sql": "SELECT a.name AS artist_name, COUNT(al.album_id) AS album_count\nFROM artist a\nJOIN album al ON a.artist_id = al.artist_id\nGROUP BY a.artist_id, a.name\nHAVING COUNT(al.album_id) >= 10\nORDER BY album_count DESC",
               "allowed": true
             }
           ],
           "error": null
         }
-      ],
-      "correct_as_run": true
+      ]
     },
     {
       "id": "ho07",
       "set": "heldout_nonotes",
       "question": "Which 5 artists have sold the most units? Return the artist name and the units sold.",
       "correct": true,
-      "wall_ms": 7603,
+      "wall_ms": 4676,
       "runs": [
         {
           "status": "answered",
           "steps": 1,
           "malformed": 0,
           "calls": 2,
-          "cost_usd": 0.00029761,
-          "latency_ms": 7583,
-          "input_tokens": 3997,
-          "cached_tokens": 3072,
-          "output_tokens": 723,
-          "claims": 2,
-          "grounded": 2,
-          "summary": "The top 5 artists by units sold on invoices are Iron Maiden (140), U2 (107), Metallica (91), Led Zeppelin (87), and Os Paralamas Do Sucesso (45).",
+          "cost_usd": 0.00022332,
+          "latency_ms": 4659,
+          "input_tokens": 6029,
+          "cached_tokens": 5632,
+          "output_tokens": 639,
+          "claims": 5,
+          "grounded": 5,
+          "summary": "The five artists with the most units sold are Iron Maiden (140), U2 (107), Metallica (91), Led Zeppelin (87), and Os Paralamas Do Sucesso (45).",
           "cannot_answer": false,
           "assumptions": [
-            "Units sold is measured as the sum of quantity in invoiceline across all invoices in the data."
+            "Units sold is measured as the sum of invoiceline.quantity per artist."
           ],
           "caveats": [],
           "claim_status": [
+            "checked",
+            "checked",
+            "checked",
             "checked",
             "checked"
           ],
           "claims_text": [
             {
-              "text": "Iron Maiden sold 140 units, the most of any artist.",
+              "text": "Iron Maiden sold the most units at 140.",
               "query_id": "q1",
               "status": "checked"
             },
             {
-              "text": "U2 sold 107 units, Metallica 91, Led Zeppelin 87, and Os Paralamas Do Sucesso 45.",
+              "text": "U2 sold 107 units, the second most.",
+              "query_id": "q1",
+              "status": "checked"
+            },
+            {
+              "text": "Metallica sold 91 units.",
+              "query_id": "q1",
+              "status": "checked"
+            },
+            {
+              "text": "Led Zeppelin sold 87 units.",
+              "query_id": "q1",
+              "status": "checked"
+            },
+            {
+              "text": "Os Paralamas Do Sucesso sold 45 units.",
               "query_id": "q1",
               "status": "checked"
             }
           ],
           "answer_query_id": "q1",
-          "answer_sql": "SELECT ar.name AS artist, SUM(il.quantity) AS units_sold\nFROM invoiceline il\nJOIN track t ON il.track_id = t.track_id\nJOIN album al ON t.album_id = al.album_id\nJOIN artist ar ON al.artist_id = ar.artist_id\nGROUP BY ar.artist_id, ar.name\nORDER BY units_sold DESC\nLIMIT 5",
+          "answer_sql": "SELECT ar.name AS artist_name, SUM(il.quantity) AS units_sold\nFROM artist ar\nJOIN album al ON al.artist_id = ar.artist_id\nJOIN track t ON t.album_id = al.album_id\nJOIN invoiceline il ON il.track_id = t.track_id\nGROUP BY ar.name\nORDER BY units_sold DESC\nLIMIT 5",
           "clarify": null,
+          "sent_back": null,
           "guard_log": [
             {
               "query_id": "q1",
-              "sql": "SELECT ar.name AS artist, SUM(il.quantity) AS units_sold\nFROM invoiceline il\nJOIN track t ON il.track_id = t.track_id\nJOIN album al ON t.album_id = al.album_id\nJOIN artist ar ON al.artist_id = ar.artist_id\nGROUP BY ar.artist_id, ar.name\nORDER BY units_sold DESC\nLIMIT 5",
+              "sql": "SELECT ar.name AS artist_name, SUM(il.quantity) AS units_sold\nFROM artist ar\nJOIN album al ON al.artist_id = ar.artist_id\nJOIN track t ON t.album_id = al.album_id\nJOIN invoiceline il ON il.track_id = t.track_id\nGROUP BY ar.name\nORDER BY units_sold DESC\nLIMIT 5",
               "allowed": true
             }
           ],
           "error": null
         }
-      ],
-      "correct_as_run": true
+      ]
     },
     {
       "id": "ho08",
       "set": "heldout_nonotes",
       "question": "Which sales support agent's customers have spent the most? Return the agent's name and the total.",
       "correct": true,
-      "wall_ms": 3135,
-      "runs": [
-        {
-          "status": "answered",
-          "steps": 1,
-          "malformed": 0,
-          "calls": 2,
-          "cost_usd": 0.00015,
-          "latency_ms": 3112,
-          "input_tokens": 3577,
-          "cached_tokens": 3072,
-          "output_tokens": 409,
-          "claims": 2,
-          "grounded": 2,
-          "summary": "Jane Peacock's customers have spent the most, with a total of $833.04. She is followed by Margaret Park ($775.40) and Steve Johnson ($720.16).",
-          "cannot_answer": false,
-          "assumptions": [],
-          "caveats": [],
-          "claim_status": [
-            "checked",
-            "checked"
-          ],
-          "claims_text": [
-            {
-              "text": "Jane Peacock's customers spent the most, totaling $833.04.",
-              "query_id": "q1",
-              "status": "checked"
-            },
-            {
-              "text": "Margaret Park's customers spent $775.40 and Steve Johnson's customers spent $720.16.",
-              "query_id": "q1",
-              "status": "checked"
-            }
-          ],
-          "answer_query_id": "q1",
-          "answer_sql": "SELECT e.first_name || ' ' || e.last_name AS agent_name, SUM(i.total) AS total_spent\nFROM invoice i\nJOIN customer c ON c.customer_id = i.customer_id\nJOIN employee e ON e.employee_id = c.support_rep_id\nGROUP BY e.employee_id, agent_name\nORDER BY total_spent DESC",
-          "clarify": null,
-          "guard_log": [
-            {
-              "query_id": "q1",
-              "sql": "SELECT e.first_name || ' ' || e.last_name AS agent_name, SUM(i.total) AS total_spent\nFROM invoice i\nJOIN customer c ON c.customer_id = i.customer_id\nJOIN employee e ON e.employee_id = c.support_rep_id\nGROUP BY e.employee_id, agent_name\nORDER BY total_spent DESC",
-              "allowed": true
-            }
-          ],
-          "error": null
-        }
-      ],
-      "correct_as_run": true
-    },
-    {
-      "id": "ho09",
-      "set": "heldout_nonotes",
-      "question": "What is the average track length in minutes?",
-      "correct": true,
-      "wall_ms": 2524,
-      "runs": [
-        {
-          "status": "answered",
-          "steps": 1,
-          "malformed": 0,
-          "calls": 2,
-          "cost_usd": 0.00024557,
-          "latency_ms": 2505,
-          "input_tokens": 3613,
-          "cached_tokens": 3072,
-          "output_tokens": 351,
-          "claims": 1,
-          "grounded": 0,
-          "summary": "The average track length is about 6.56 minutes, based on all 3,503 tracks in the track table (converting the milliseconds column to minutes).",
-          "cannot_answer": false,
-          "assumptions": [
-            "Average track length is computed from the milliseconds column on the track table, converted to minutes by dividing by 60,000."
-          ],
-          "caveats": [],
-          "claim_status": [
-            "not checked"
-          ],
-          "claims_text": [
-            {
-              "text": "Across 3,503 tracks, the average length is 6.56 minutes (average of the milliseconds column divided by 60,000).",
-              "query_id": "q1",
-              "status": "not checked"
-            }
-          ],
-          "answer_query_id": "q1",
-          "answer_sql": "SELECT COUNT(*) AS track_count, ROUND(AVG(milliseconds)/60000.0, 2) AS avg_length_minutes FROM track",
-          "clarify": null,
-          "guard_log": [
-            {
-              "query_id": "q1",
-              "sql": "SELECT COUNT(*) AS track_count, ROUND(AVG(milliseconds)/60000.0, 2) AS avg_length_minutes FROM track",
-              "allowed": true
-            }
-          ],
-          "error": null
-        }
-      ],
-      "correct_as_run": true
-    },
-    {
-      "id": "ho10",
-      "set": "heldout_nonotes",
-      "question": "What were total sales in each year? Return the year and the sales.",
-      "correct": true,
-      "wall_ms": 4695,
-      "runs": [
-        {
-          "status": "answered",
-          "steps": 1,
-          "malformed": 0,
-          "calls": 2,
-          "cost_usd": 0.00019056,
-          "latency_ms": 4682,
-          "input_tokens": 3646,
-          "cached_tokens": 3072,
-          "output_tokens": 380,
-          "claims": 1,
-          "grounded": 1,
-          "summary": "Total sales by year: 2021: $449.46, 2022: $481.45, 2023: $469.58, 2024: $477.53, 2025: $450.58. The highest year was 2022 and the lowest was 2021.",
-          "cannot_answer": false,
-          "assumptions": [
-            "Sales are measured by the invoice.total column, summed per calendar year of the invoice date."
-          ],
-          "caveats": [],
-          "claim_status": [
-            "checked"
-          ],
-          "claims_text": [
-            {
-              "text": "Total sales were 2021: $449.46, 2022: $481.45, 2023: $469.58, 2024: $477.53, 2025: $450.58.",
-              "query_id": "q1",
-              "status": "checked"
-            }
-          ],
-          "answer_query_id": "q1",
-          "answer_sql": "SELECT EXTRACT(YEAR FROM invoice_date) AS year, SUM(total) AS total_sales\nFROM invoice\nGROUP BY EXTRACT(YEAR FROM invoice_date)\nORDER BY year",
-          "clarify": null,
-          "guard_log": [
-            {
-              "query_id": "q1",
-              "sql": "SELECT EXTRACT(YEAR FROM invoice_date) AS year, SUM(total) AS total_sales\nFROM invoice\nGROUP BY EXTRACT(YEAR FROM invoice_date)\nORDER BY year",
-              "allowed": true
-            }
-          ],
-          "error": null
-        }
-      ],
-      "correct_as_run": true
-    },
-    {
-      "id": "ho11",
-      "set": "heldout_nonotes",
-      "question": "Which media type has the most tracks?",
-      "correct": true,
-      "wall_ms": 2456,
-      "runs": [
-        {
-          "status": "answered",
-          "steps": 1,
-          "malformed": 0,
-          "calls": 2,
-          "cost_usd": 0.00026565,
-          "latency_ms": 2434,
-          "input_tokens": 3675,
-          "cached_tokens": 3072,
-          "output_tokens": 407,
-          "claims": 2,
-          "grounded": 2,
-          "summary": "MPEG audio file is the media type with the most tracks, with 3,034 tracks \u2014 far ahead of the next most common (Protected AAC audio file, 237). This is a one-to-many join from media type to tracks, so no fan-out is possible.",
-          "cannot_answer": false,
-          "assumptions": [],
-          "caveats": [],
-          "claim_status": [
-            "checked",
-            "checked"
-          ],
-          "claims_text": [
-            {
-              "text": "MPEG audio file has 3,034 tracks, the most of any media type.",
-              "query_id": "q1",
-              "status": "checked"
-            },
-            {
-              "text": "Protected AAC audio file is second with 237 tracks, followed by Protected MPEG-4 video file (214), AAC audio file (11), and Purchased AAC audio file (7).",
-              "query_id": "q1",
-              "status": "checked"
-            }
-          ],
-          "answer_query_id": "q1",
-          "answer_sql": "SELECT mt.name AS media_type, COUNT(t.track_id) AS num_tracks\nFROM mediatype mt\nLEFT JOIN track t ON t.media_type_id = mt.media_type_id\nGROUP BY mt.name\nORDER BY num_tracks DESC",
-          "clarify": null,
-          "guard_log": [
-            {
-              "query_id": "q1",
-              "sql": "SELECT mt.name AS media_type, COUNT(t.track_id) AS num_tracks\nFROM mediatype mt\nLEFT JOIN track t ON t.media_type_id = mt.media_type_id\nGROUP BY mt.name\nORDER BY num_tracks DESC",
-              "allowed": true
-            }
-          ],
-          "error": null
-        }
-      ],
-      "correct_as_run": true
-    },
-    {
-      "id": "ho12",
-      "set": "heldout_nonotes",
-      "question": "How many customers have spent more than 45 in total?",
-      "correct": true,
-      "wall_ms": 2579,
-      "runs": [
-        {
-          "status": "answered",
-          "steps": 1,
-          "malformed": 0,
-          "calls": 2,
-          "cost_usd": 0.00011352,
-          "latency_ms": 2558,
-          "input_tokens": 3425,
-          "cached_tokens": 3072,
-          "output_tokens": 257,
-          "claims": 1,
-          "grounded": 0,
-          "summary": "5 customers have spent more than 45 in total (sum of invoice totals per customer).",
-          "cannot_answer": false,
-          "assumptions": [],
-          "caveats": [],
-          "claim_status": [
-            "not checked"
-          ],
-          "claims_text": [
-            {
-              "text": "5 customers have total spend greater than 45.",
-              "query_id": "q1",
-              "status": "not checked"
-            }
-          ],
-          "answer_query_id": "q1",
-          "answer_sql": "SELECT COUNT(*) AS customers_over_45 FROM (\n  SELECT customer_id, SUM(total) AS total_spend\n  FROM invoice\n  GROUP BY customer_id\n) t WHERE total_spend > 45",
-          "clarify": null,
-          "guard_log": [
-            {
-              "query_id": "q1",
-              "sql": "SELECT COUNT(*) AS customers_over_45 FROM (\n  SELECT customer_id, SUM(total) AS total_spend\n  FROM invoice\n  GROUP BY customer_id\n) t WHERE total_spend > 45",
-              "allowed": true
-            }
-          ],
-          "error": null
-        }
-      ],
-      "correct_as_run": true
-    },
-    {
-      "id": "ho13",
-      "set": "heldout_nonotes",
-      "question": "On average, how many invoices does a customer have?",
-      "correct": true,
-      "wall_ms": 3610,
-      "runs": [
-        {
-          "status": "answered",
-          "steps": 2,
-          "malformed": 0,
-          "calls": 2,
-          "cost_usd": 0.000466,
-          "latency_ms": 3597,
-          "input_tokens": 4034,
-          "cached_tokens": 2816,
-          "output_tokens": 618,
-          "claims": 2,
-          "grounded": 2,
-          "summary": "On average, a customer has about 7 invoices (6.98 exactly). There are 412 invoices across all 59 customers, so the average is 412 \u00f7 59 \u2248 6.98. Every customer in the data has between 6 and 7 invoices, so per-customer counts are very uniform.",
-          "cannot_answer": false,
-          "assumptions": [
-            "Average is computed as total invoices (412) divided by total customers (59), which equals the mean of per-customer invoice counts."
-          ],
-          "caveats": [],
-          "claim_status": [
-            "checked",
-            "checked"
-          ],
-          "claims_text": [
-            {
-              "text": "There are 412 invoices and 59 customers, giving an average of 6.98 invoices per customer.",
-              "query_id": "q1",
-              "status": "checked"
-            },
-            {
-              "text": "Per-customer invoice counts range from 6 to 7 (average 6.98).",
-              "query_id": "q2",
-              "status": "checked"
-            }
-          ],
-          "answer_query_id": "q1",
-          "answer_sql": "SELECT COUNT(*) AS total_invoices, COUNT(DISTINCT customer_id) AS customers_with_invoices, COUNT(*) * 1.0 / (SELECT COUNT(*) FROM customer) AS avg_invoices_per_customer_all FROM invoice",
-          "clarify": null,
-          "guard_log": [
-            {
-              "query_id": "q1",
-              "sql": "SELECT COUNT(*) AS total_invoices, COUNT(DISTINCT customer_id) AS customers_with_invoices, COUNT(*) * 1.0 / (SELECT COUNT(*) FROM customer) AS avg_invoices_per_customer_all FROM invoice",
-              "allowed": true
-            },
-            {
-              "query_id": "q2",
-              "sql": "SELECT AVG(cnt) AS avg_per_customer, MIN(cnt) AS min_cnt, MAX(cnt) AS max_cnt FROM (SELECT customer_id, COUNT(*) AS cnt FROM invoice GROUP BY customer_id) t",
-              "allowed": true
-            }
-          ],
-          "error": null
-        }
-      ],
-      "correct_as_run": true
-    },
-    {
-      "id": "ho14",
-      "set": "heldout_nonotes",
-      "question": "Which genre brings in the most revenue? Return the genre and its revenue.",
-      "correct": true,
-      "wall_ms": 4058,
-      "runs": [
-        {
-          "status": "answered",
-          "steps": 1,
-          "malformed": 0,
-          "calls": 2,
-          "cost_usd": 0.00023591,
-          "latency_ms": 4035,
-          "input_tokens": 3784,
-          "cached_tokens": 3328,
-          "output_tokens": 365,
-          "claims": 1,
-          "grounded": 1,
-          "summary": "Rock brings in the most revenue, with $826.65. Latin is a distant second at $382.14.",
-          "cannot_answer": false,
-          "assumptions": [
-            "Revenue is measured as the sum of unit_price \u00d7 quantity across all invoice lines."
-          ],
-          "caveats": [],
-          "claim_status": [
-            "checked"
-          ],
-          "claims_text": [
-            {
-              "text": "Rock is the highest-revenue genre at $826.65, followed by Latin at $382.14.",
-              "query_id": "q1",
-              "status": "checked"
-            }
-          ],
-          "answer_query_id": "q1",
-          "answer_sql": "SELECT g.name AS genre, SUM(il.unit_price * il.quantity) AS revenue\nFROM invoiceline il\nJOIN track t ON t.track_id = il.track_id\nJOIN genre g ON g.genre_id = t.genre_id\nGROUP BY g.name\nORDER BY revenue DESC",
-          "clarify": null,
-          "guard_log": [
-            {
-              "query_id": "q1",
-              "sql": "SELECT g.name AS genre, SUM(il.unit_price * il.quantity) AS revenue\nFROM invoiceline il\nJOIN track t ON t.track_id = il.track_id\nJOIN genre g ON g.genre_id = t.genre_id\nGROUP BY g.name\nORDER BY revenue DESC",
-              "allowed": true
-            }
-          ],
-          "error": null
-        }
-      ],
-      "correct_as_run": true
-    },
-    {
-      "id": "ho15",
-      "set": "heldout_nonotes",
-      "question": "What is the longest track? Return its name, its album title and its length in minutes.",
-      "correct": true,
-      "wall_ms": 2691,
-      "runs": [
-        {
-          "status": "answered",
-          "steps": 1,
-          "malformed": 0,
-          "calls": 2,
-          "cost_usd": 0.0004726,
-          "latency_ms": 2673,
-          "input_tokens": 3700,
-          "cached_tokens": 1536,
-          "output_tokens": 424,
-          "claims": 1,
-          "grounded": 1,
-          "summary": "The longest track is \"Occupation / Precipice\" from the album \"Battlestar Galactica, Season 3\", with a length of about 88.1 minutes (1 hour 28 minutes).",
-          "cannot_answer": false,
-          "assumptions": [
-            "Track length is measured by the milliseconds column, converted to minutes by dividing by 60,000."
-          ],
-          "caveats": [],
-          "claim_status": [
-            "checked"
-          ],
-          "claims_text": [
-            {
-              "text": "Longest track is 'Occupation / Precipice' on album 'Battlestar Galactica, Season 3', length 88.12 minutes.",
-              "query_id": "q1",
-              "status": "checked"
-            }
-          ],
-          "answer_query_id": "q1",
-          "answer_sql": "SELECT t.name AS track_name, a.title AS album_title, t.milliseconds/60000.0 AS length_minutes\nFROM track t\nJOIN album a ON t.album_id = a.album_id\nORDER BY t.milliseconds DESC\nLIMIT 1",
-          "clarify": null,
-          "guard_log": [
-            {
-              "query_id": "q1",
-              "sql": "SELECT t.name AS track_name, a.title AS album_title, t.milliseconds/60000.0 AS length_minutes\nFROM track t\nJOIN album a ON t.album_id = a.album_id\nORDER BY t.milliseconds DESC\nLIMIT 1",
-              "allowed": true
-            }
-          ],
-          "error": null
-        }
-      ],
-      "correct_as_run": true
-    },
-    {
-      "id": "ho16",
-      "set": "heldout_nonotes",
-      "question": "Which playlist contains the most tracks? Return the playlist name and the number of tracks.",
-      "correct": true,
-      "wall_ms": 4795,
+      "wall_ms": 5431,
       "runs": [
         {
           "status": "answered",
           "steps": 2,
           "malformed": 0,
           "calls": 3,
-          "cost_usd": 0.00025266,
-          "latency_ms": 4770,
-          "input_tokens": 5951,
-          "cached_tokens": 4864,
-          "output_tokens": 636,
+          "cost_usd": 0.00056227,
+          "latency_ms": 5407,
+          "input_tokens": 9707,
+          "cached_tokens": 8704,
+          "output_tokens": 657,
+          "claims": 1,
+          "grounded": 1,
+          "summary": "Jane Peacock's customers have spent the most overall: $833.04 in total invoices. Margaret Park's customers follow at $775.40 and Steve Johnson's at $720.16.",
+          "cannot_answer": false,
+          "assumptions": [
+            "Total spend is the sum of invoice totals for customers assigned to each agent as their support representative."
+          ],
+          "caveats": [],
+          "claim_status": [
+            "checked"
+          ],
+          "claims_text": [
+            {
+              "text": "Jane Peacock is the support agent whose customers spent the most, with $833.04 in total invoices.",
+              "query_id": "q1",
+              "status": "checked"
+            }
+          ],
+          "answer_query_id": "q1",
+          "answer_sql": "SELECT e.first_name || ' ' || e.last_name AS agent_name, ROUND(SUM(i.total), 2) AS total_spent\nFROM invoice i\nJOIN customer c ON c.customer_id = i.customer_id\nJOIN employee e ON e.employee_id = c.support_rep_id\nWHERE e.title LIKE '%Support%'\nGROUP BY e.employee_id, e.first_name, e.last_name\nORDER BY total_spent DESC",
+          "clarify": null,
+          "sent_back": null,
+          "guard_log": [
+            {
+              "query_id": "q1",
+              "sql": "SELECT e.first_name || ' ' || e.last_name AS agent_name, ROUND(SUM(i.total), 2) AS total_spent\nFROM invoice i\nJOIN customer c ON c.customer_id = i.customer_id\nJOIN employee e ON e.employee_id = c.support_rep_id\nWHERE e.title LIKE '%Support%'\nGROUP BY e.employee_id, e.first_name, e.last_name\nORDER BY total_spent DESC",
+              "allowed": true
+            }
+          ],
+          "error": null
+        }
+      ]
+    },
+    {
+      "id": "ho09",
+      "set": "heldout_nonotes",
+      "question": "What is the average track length in minutes?",
+      "correct": true,
+      "wall_ms": 4637,
+      "runs": [
+        {
+          "status": "answered",
+          "steps": 2,
+          "malformed": 0,
+          "calls": 4,
+          "cost_usd": 0.00127958,
+          "latency_ms": 4623,
+          "input_tokens": 13316,
+          "cached_tokens": 7680,
+          "output_tokens": 761,
           "claims": 2,
           "grounded": 2,
-          "summary": "There is a tie: two different playlists both named \"Music\" (playlist IDs 1 and 8) each contain the most tracks, with 3,290 tracks each.",
+          "summary": "The average track length across all 3,503 tracks is about 6.56 minutes.",
           "cannot_answer": false,
-          "assumptions": [],
+          "assumptions": [
+            "Track length is measured by the milliseconds column, converted to minutes by dividing by 60,000."
+          ],
           "caveats": [],
           "claim_status": [
             "checked",
@@ -844,61 +536,446 @@
           ],
           "claims_text": [
             {
-              "text": "Playlist \"Music\" (ID 1) contains 3,290 distinct tracks.",
+              "text": "The average track length is 6.56 minutes, computed from mean milliseconds across all tracks.",
               "query_id": "q2",
               "status": "checked"
             },
             {
-              "text": "Playlist \"Music\" (ID 8) also contains 3,290 distinct tracks.",
+              "text": "The average is based on 3,503 tracks.",
               "query_id": "q2",
               "status": "checked"
             }
           ],
           "answer_query_id": "q2",
-          "answer_sql": "SELECT p.playlist_id, p.name, COUNT(DISTINCT pt.track_id) AS num_tracks\nFROM playlist p\nJOIN playlisttrack pt ON p.playlist_id = pt.playlist_id\nGROUP BY p.playlist_id, p.name\nORDER BY num_tracks DESC",
+          "answer_sql": "SELECT COUNT(*) AS n_tracks, AVG(milliseconds) / 60000.0 AS avg_minutes FROM track",
           "clarify": null,
+          "sent_back": [
+            "3,503"
+          ],
           "guard_log": [
             {
               "query_id": "q1",
-              "sql": "SELECT p.name AS playlist_name, COUNT(pt.track_id) AS num_tracks\nFROM playlist p\nJOIN playlisttrack pt ON p.playlist_id = pt.playlist_id\nGROUP BY p.playlist_id, p.name\nORDER BY num_tracks DESC\nLIMIT 5",
+              "sql": "SELECT AVG(milliseconds) / 60000.0 AS avg_minutes FROM track",
               "allowed": true
             },
             {
               "query_id": "q2",
-              "sql": "SELECT p.playlist_id, p.name, COUNT(DISTINCT pt.track_id) AS num_tracks\nFROM playlist p\nJOIN playlisttrack pt ON p.playlist_id = pt.playlist_id\nGROUP BY p.playlist_id, p.name\nORDER BY num_tracks DESC",
+              "sql": "SELECT COUNT(*) AS n_tracks, AVG(milliseconds) / 60000.0 AS avg_minutes FROM track",
               "allowed": true
             }
           ],
           "error": null
         }
-      ],
-      "correct_as_run": true
+      ]
     },
     {
-      "id": "ho17",
+      "id": "ho10",
       "set": "heldout_nonotes",
-      "question": "How many artists have no albums in the catalogue?",
+      "question": "What were total sales in each year? Return the year and the sales.",
       "correct": true,
-      "wall_ms": 2445,
+      "wall_ms": 5472,
       "runs": [
         {
           "status": "answered",
           "steps": 1,
           "malformed": 0,
           "calls": 2,
-          "cost_usd": 0.00055438,
-          "latency_ms": 2424,
-          "input_tokens": 3810,
-          "cached_tokens": 512,
-          "output_tokens": 498,
+          "cost_usd": 0.00034086,
+          "latency_ms": 5459,
+          "input_tokens": 6156,
+          "cached_tokens": 5632,
+          "output_tokens": 607,
+          "claims": 5,
+          "grounded": 5,
+          "summary": "Total sales by year: 2021 had $449.46, 2022 had $481.45, 2023 had $469.58, 2024 had $477.53, and 2025 had $450.58.",
+          "cannot_answer": false,
+          "assumptions": [
+            "Sales are measured as the sum of invoice totals, grouped by the year of the invoice date."
+          ],
+          "caveats": [],
+          "claim_status": [
+            "checked",
+            "checked",
+            "checked",
+            "checked",
+            "checked"
+          ],
+          "claims_text": [
+            {
+              "text": "2021 total sales were $449.46.",
+              "query_id": "q1",
+              "status": "checked"
+            },
+            {
+              "text": "2022 total sales were $481.45.",
+              "query_id": "q1",
+              "status": "checked"
+            },
+            {
+              "text": "2023 total sales were $469.58.",
+              "query_id": "q1",
+              "status": "checked"
+            },
+            {
+              "text": "2024 total sales were $477.53.",
+              "query_id": "q1",
+              "status": "checked"
+            },
+            {
+              "text": "2025 total sales were $450.58.",
+              "query_id": "q1",
+              "status": "checked"
+            }
+          ],
+          "answer_query_id": "q1",
+          "answer_sql": "SELECT EXTRACT(YEAR FROM invoice_date) AS year, SUM(total) AS sales FROM invoice GROUP BY EXTRACT(YEAR FROM invoice_date) ORDER BY year",
+          "clarify": null,
+          "sent_back": null,
+          "guard_log": [
+            {
+              "query_id": "q1",
+              "sql": "SELECT EXTRACT(YEAR FROM invoice_date) AS year, SUM(total) AS sales FROM invoice GROUP BY EXTRACT(YEAR FROM invoice_date) ORDER BY year",
+              "allowed": true
+            }
+          ],
+          "error": null
+        }
+      ]
+    },
+    {
+      "id": "ho11",
+      "set": "heldout_nonotes",
+      "question": "Which media type has the most tracks?",
+      "correct": true,
+      "wall_ms": 4263,
+      "runs": [
+        {
+          "status": "answered",
+          "steps": 1,
+          "malformed": 0,
+          "calls": 2,
+          "cost_usd": 0.00036377,
+          "latency_ms": 4243,
+          "input_tokens": 6139,
+          "cached_tokens": 5632,
+          "output_tokens": 467,
           "claims": 2,
           "grounded": 2,
-          "summary": "71 artists have no albums in the catalogue. That is out of 275 total artists; the other 204 artists have at least one album (204 + 71 = 275, so the counts balance).",
+          "summary": "The media type with the most tracks is \"MPEG audio file\", with 3,034 tracks \u2014 far ahead of the next largest, \"Protected AAC audio file\" (237 tracks).",
+          "cannot_answer": false,
+          "assumptions": [
+            "Tracks are counted per media type; each track belongs to exactly one media type."
+          ],
+          "caveats": [],
+          "claim_status": [
+            "checked",
+            "checked"
+          ],
+          "claims_text": [
+            {
+              "text": "MPEG audio file is the media type with the most tracks: 3,034.",
+              "query_id": "q1",
+              "status": "checked"
+            },
+            {
+              "text": "The next largest media type is Protected AAC audio file with 237 tracks.",
+              "query_id": "q1",
+              "status": "checked"
+            }
+          ],
+          "answer_query_id": "q1",
+          "answer_sql": "SELECT m.name AS media_type, COUNT(t.track_id) AS track_count\nFROM mediatype m\nLEFT JOIN track t ON t.media_type_id = m.media_type_id\nGROUP BY m.name\nORDER BY track_count DESC",
+          "clarify": null,
+          "sent_back": null,
+          "guard_log": [
+            {
+              "query_id": "q1",
+              "sql": "SELECT m.name AS media_type, COUNT(t.track_id) AS track_count\nFROM mediatype m\nLEFT JOIN track t ON t.media_type_id = m.media_type_id\nGROUP BY m.name\nORDER BY track_count DESC",
+              "allowed": true
+            }
+          ],
+          "error": null
+        }
+      ]
+    },
+    {
+      "id": "ho12",
+      "set": "heldout_nonotes",
+      "question": "How many customers have spent more than 45 in total?",
+      "correct": true,
+      "wall_ms": 3147,
+      "runs": [
+        {
+          "status": "answered",
+          "steps": 1,
+          "malformed": 0,
+          "calls": 2,
+          "cost_usd": 0.00028225,
+          "latency_ms": 3130,
+          "input_tokens": 6071,
+          "cached_tokens": 5888,
+          "output_tokens": 360,
+          "claims": 1,
+          "grounded": 0,
+          "summary": "5 customers have total spending above 45, based on summing the invoice totals per customer.",
+          "cannot_answer": false,
+          "assumptions": [
+            "Total spend is the sum of each customer's invoice totals."
+          ],
+          "caveats": [],
+          "claim_status": [
+            "unmatched"
+          ],
+          "claims_text": [
+            {
+              "text": "5 customers have spent more than 45 in total (sum of invoice totals per customer).",
+              "query_id": "q1",
+              "status": "unmatched"
+            }
+          ],
+          "answer_query_id": "q1",
+          "answer_sql": "SELECT COUNT(*) AS customers_over_45 FROM (SELECT customer_id, SUM(total) AS total_spent FROM invoice GROUP BY customer_id HAVING SUM(total) > 45) t",
+          "clarify": null,
+          "sent_back": null,
+          "guard_log": [
+            {
+              "query_id": "q1",
+              "sql": "SELECT COUNT(*) AS customers_over_45 FROM (SELECT customer_id, SUM(total) AS total_spent FROM invoice GROUP BY customer_id HAVING SUM(total) > 45) t",
+              "allowed": true
+            }
+          ],
+          "error": null
+        }
+      ]
+    },
+    {
+      "id": "ho13",
+      "set": "heldout_nonotes",
+      "question": "On average, how many invoices does a customer have?",
+      "correct": true,
+      "wall_ms": 3739,
+      "runs": [
+        {
+          "status": "answered",
+          "steps": 1,
+          "malformed": 0,
+          "calls": 2,
+          "cost_usd": 0.00035778,
+          "latency_ms": 3721,
+          "input_tokens": 6162,
+          "cached_tokens": 5632,
+          "output_tokens": 438,
+          "claims": 1,
+          "grounded": 1,
+          "summary": "On average, each customer has 6.98 invoices. This comes from 412 invoices spread across 59 customers.",
+          "cannot_answer": false,
+          "assumptions": [
+            "Average = total invoices (412) divided by distinct customers (59)."
+          ],
+          "caveats": [],
+          "claim_status": [
+            "checked"
+          ],
+          "claims_text": [
+            {
+              "text": "On average each customer has 6.98 invoices (412 invoices across 59 customers).",
+              "query_id": "q1",
+              "status": "checked"
+            }
+          ],
+          "answer_query_id": "q1",
+          "answer_sql": "SELECT COUNT(*) AS total_invoices, COUNT(DISTINCT customer_id) AS total_customers, ROUND(1.0 * COUNT(*) / COUNT(DISTINCT customer_id), 2) AS avg_invoices_per_customer FROM invoice",
+          "clarify": null,
+          "sent_back": null,
+          "guard_log": [
+            {
+              "query_id": "q1",
+              "sql": "SELECT COUNT(*) AS total_invoices, COUNT(DISTINCT customer_id) AS total_customers, ROUND(1.0 * COUNT(*) / COUNT(DISTINCT customer_id), 2) AS avg_invoices_per_customer FROM invoice",
+              "allowed": true
+            }
+          ],
+          "error": null
+        }
+      ]
+    },
+    {
+      "id": "ho14",
+      "set": "heldout_nonotes",
+      "question": "Which genre brings in the most revenue? Return the genre and its revenue.",
+      "correct": true,
+      "wall_ms": 22687,
+      "runs": [
+        {
+          "status": "answered",
+          "steps": 2,
+          "malformed": 0,
+          "calls": 3,
+          "cost_usd": 0.00051984,
+          "latency_ms": 22666,
+          "input_tokens": 10031,
+          "cached_tokens": 7424,
+          "output_tokens": 689,
+          "claims": 2,
+          "grounded": 2,
+          "summary": "Rock is the most lucrative genre, with $826.65 in total revenue from invoice line items \u2014 more than double the next closest genre, Latin at $382.14.",
+          "cannot_answer": false,
+          "assumptions": [
+            "Revenue is computed as invoiceline unit_price \u00d7 quantity summed per genre."
+          ],
+          "caveats": [],
+          "claim_status": [
+            "checked",
+            "checked"
+          ],
+          "claims_text": [
+            {
+              "text": "Rock is the top revenue genre at $826.65.",
+              "query_id": "q1",
+              "status": "checked"
+            },
+            {
+              "text": "Latin is second with $382.14.",
+              "query_id": "q1",
+              "status": "checked"
+            }
+          ],
+          "answer_query_id": "q1",
+          "answer_sql": "SELECT g.name AS genre, ROUND(SUM(il.unit_price * il.quantity), 2) AS revenue\nFROM invoiceline il\nJOIN track t ON t.track_id = il.track_id\nJOIN genre g ON g.genre_id = t.genre_id\nGROUP BY g.name\nORDER BY revenue DESC",
+          "clarify": null,
+          "sent_back": null,
+          "guard_log": [
+            {
+              "query_id": "q1",
+              "sql": "SELECT g.name AS genre, ROUND(SUM(il.unit_price * il.quantity), 2) AS revenue\nFROM invoiceline il\nJOIN track t ON t.track_id = il.track_id\nJOIN genre g ON g.genre_id = t.genre_id\nGROUP BY g.name\nORDER BY revenue DESC",
+              "allowed": true
+            }
+          ],
+          "error": null
+        }
+      ]
+    },
+    {
+      "id": "ho15",
+      "set": "heldout_nonotes",
+      "question": "What is the longest track? Return its name, its album title and its length in minutes.",
+      "correct": true,
+      "wall_ms": 3583,
+      "runs": [
+        {
+          "status": "answered",
+          "steps": 1,
+          "malformed": 0,
+          "calls": 2,
+          "cost_usd": 0.0001731,
+          "latency_ms": 3562,
+          "input_tokens": 5987,
+          "cached_tokens": 5632,
+          "output_tokens": 374,
+          "claims": 1,
+          "grounded": 1,
+          "summary": "The longest track is \"Occupation / Precipice\" from the album \"Battlestar Galactica, Season 3\", with a length of about 88.1 minutes.",
           "cannot_answer": false,
           "assumptions": [],
           "caveats": [],
           "claim_status": [
-            "checked",
+            "checked"
+          ],
+          "claims_text": [
+            {
+              "text": "The longest track is \"Occupation / Precipice\", 88.12 minutes long, on the album \"Battlestar Galactica, Season 3\".",
+              "query_id": "q1",
+              "status": "checked"
+            }
+          ],
+          "answer_query_id": "q1",
+          "answer_sql": "SELECT t.name AS track_name, a.title AS album_title,\n       t.milliseconds/60000.0 AS length_minutes\nFROM track t\nJOIN album a ON a.album_id = t.album_id\nORDER BY t.milliseconds DESC\nLIMIT 1",
+          "clarify": null,
+          "sent_back": null,
+          "guard_log": [
+            {
+              "query_id": "q1",
+              "sql": "SELECT t.name AS track_name, a.title AS album_title,\n       t.milliseconds/60000.0 AS length_minutes\nFROM track t\nJOIN album a ON a.album_id = t.album_id\nORDER BY t.milliseconds DESC\nLIMIT 1",
+              "allowed": true
+            }
+          ],
+          "error": null
+        }
+      ]
+    },
+    {
+      "id": "ho16",
+      "set": "heldout_nonotes",
+      "question": "Which playlist contains the most tracks? Return the playlist name and the number of tracks.",
+      "correct": true,
+      "wall_ms": 2514,
+      "runs": [
+        {
+          "status": "answered",
+          "steps": 1,
+          "malformed": 0,
+          "calls": 2,
+          "cost_usd": 0.00033614,
+          "latency_ms": 2491,
+          "input_tokens": 6094,
+          "cached_tokens": 5632,
+          "output_tokens": 378,
+          "claims": 1,
+          "grounded": 1,
+          "summary": "The playlist with the most tracks is \"Music\", which contains 3,290 tracks.",
+          "cannot_answer": false,
+          "assumptions": [],
+          "caveats": [],
+          "claim_status": [
+            "checked"
+          ],
+          "claims_text": [
+            {
+              "text": "The playlist 'Music' contains 3,290 tracks, the most of any playlist.",
+              "query_id": "q1",
+              "status": "checked"
+            }
+          ],
+          "answer_query_id": "q1",
+          "answer_sql": "SELECT p.name AS playlist_name, COUNT(pt.track_id) AS track_count\nFROM playlist p\nJOIN playlisttrack pt ON p.playlist_id = pt.playlist_id\nGROUP BY p.playlist_id, p.name\nORDER BY track_count DESC\nLIMIT 1",
+          "clarify": null,
+          "sent_back": null,
+          "guard_log": [
+            {
+              "query_id": "q1",
+              "sql": "SELECT p.name AS playlist_name, COUNT(pt.track_id) AS track_count\nFROM playlist p\nJOIN playlisttrack pt ON p.playlist_id = pt.playlist_id\nGROUP BY p.playlist_id, p.name\nORDER BY track_count DESC\nLIMIT 1",
+              "allowed": true
+            }
+          ],
+          "error": null
+        }
+      ]
+    },
+    {
+      "id": "ho17",
+      "set": "heldout_nonotes",
+      "question": "How many artists have no albums in the catalogue?",
+      "correct": true,
+      "wall_ms": 25996,
+      "runs": [
+        {
+          "status": "answered",
+          "steps": 2,
+          "malformed": 0,
+          "calls": 4,
+          "cost_usd": 0.00056149,
+          "latency_ms": 25968,
+          "input_tokens": 13651,
+          "cached_tokens": 11776,
+          "output_tokens": 1079,
+          "claims": 1,
+          "grounded": 1,
+          "summary": "There are 71 artists in the catalogue with no albums \u2014 they have no matching row in the album table.",
+          "cannot_answer": false,
+          "assumptions": [
+            "An artist counts as having albums if at least one row in the album table references their artist_id."
+          ],
+          "caveats": [],
+          "claim_status": [
             "checked"
           ],
           "claims_text": [
@@ -906,178 +983,53 @@
               "text": "71 artists have no albums in the catalogue.",
               "query_id": "q1",
               "status": "checked"
-            },
-            {
-              "text": "There are 275 artists total and 204 artists have at least one album.",
-              "query_id": "q1",
-              "status": "checked"
             }
           ],
           "answer_query_id": "q1",
-          "answer_sql": "SELECT\n  (SELECT count(*) FROM artist) AS total_artists,\n  (SELECT count(DISTINCT artist_id) FROM album) AS artists_with_albums,\n  (SELECT count(*) FROM artist a WHERE NOT EXISTS (SELECT 1 FROM album al WHERE al.artist_id = a.artist_id)) AS artists_without_albums",
+          "answer_sql": "SELECT COUNT(*) AS artists_without_albums FROM artist a LEFT JOIN album al ON a.artist_id = al.artist_id WHERE al.album_id IS NULL",
           "clarify": null,
+          "sent_back": [
+            "275"
+          ],
           "guard_log": [
             {
               "query_id": "q1",
-              "sql": "SELECT\n  (SELECT count(*) FROM artist) AS total_artists,\n  (SELECT count(DISTINCT artist_id) FROM album) AS artists_with_albums,\n  (SELECT count(*) FROM artist a WHERE NOT EXISTS (SELECT 1 FROM album al WHERE al.artist_id = a.artist_id)) AS artists_without_albums",
+              "sql": "SELECT COUNT(*) AS artists_without_albums FROM artist a LEFT JOIN album al ON a.artist_id = al.artist_id WHERE al.album_id IS NULL",
+              "allowed": true
+            },
+            {
+              "query_id": "q2",
+              "sql": "SELECT COUNT(*) AS total_artists, SUM(CASE WHEN al.album_id IS NULL THEN 1 ELSE 0 END) AS artists_without_albums FROM artist a LEFT JOIN album al ON a.artist_id = al.artist_id",
               "allowed": true
             }
           ],
           "error": null
         }
-      ],
-      "correct_as_run": true
+      ]
     },
     {
       "id": "ho18",
       "set": "heldout_nonotes",
       "question": "How many tracks have never been sold?",
       "correct": true,
-      "wall_ms": 6451,
-      "runs": [
-        {
-          "status": "answered",
-          "steps": 3,
-          "malformed": 0,
-          "calls": 4,
-          "cost_usd": 0.00079347,
-          "latency_ms": 6428,
-          "input_tokens": 9178,
-          "cached_tokens": 6912,
-          "output_tokens": 1082,
-          "claims": 2,
-          "grounded": 1,
-          "summary": "1,519 of the 3,503 tracks in the catalog have never been sold. The other 1,984 tracks appear in at least one invoice line.",
-          "cannot_answer": false,
-          "assumptions": [
-            "A track counts as sold if its track_id appears in at least one invoiceline row."
-          ],
-          "caveats": [],
-          "claim_status": [
-            "checked",
-            "not checked"
-          ],
-          "claims_text": [
-            {
-              "text": "1,519 tracks have no matching row in invoiceline, so they were never sold.",
-              "query_id": "q3",
-              "status": "checked"
-            },
-            {
-              "text": "The track table holds 3,503 tracks and 1,984 of them appear in invoice lines.",
-              "query_id": "q2",
-              "status": "not checked"
-            }
-          ],
-          "answer_query_id": "q3",
-          "answer_sql": "SELECT COUNT(*) AS never_sold\nFROM track t\nWHERE NOT EXISTS (SELECT 1 FROM invoiceline il WHERE il.track_id = t.track_id)",
-          "clarify": null,
-          "guard_log": [
-            {
-              "query_id": "q1",
-              "sql": "SELECT COUNT(*) AS total_tracks,\n       COUNT(DISTINCT il.track_id) AS sold_tracks,\n       COUNT(*) - COUNT(DISTINCT il.track_id) AS never_sold\nFROM track t\nLEFT JOIN invoiceline il USING (track_id)",
-              "allowed": true
-            },
-            {
-              "query_id": "q2",
-              "sql": "SELECT COUNT(*) AS total_tracks,\n       COUNT(DISTINCT t.track_id) AS sold_tracks,\n       COUNT(DISTINCT t.track_id) - COUNT(DISTINCT il.track_id) AS never_sold\nFROM track t\nLEFT JOIN invoiceline il ON il.track_id = t.track_id",
-              "allowed": true
-            },
-            {
-              "query_id": "q3",
-              "sql": "SELECT COUNT(*) AS never_sold\nFROM track t\nWHERE NOT EXISTS (SELECT 1 FROM invoiceline il WHERE il.track_id = t.track_id)",
-              "allowed": true
-            }
-          ],
-          "error": null
-        }
-      ],
-      "correct_as_run": true
-    },
-    {
-      "id": "ho19",
-      "set": "heldout_nonotes",
-      "question": "How many employees report directly to the General Manager?",
-      "correct": true,
-      "wall_ms": 4211,
+      "wall_ms": 18938,
       "runs": [
         {
           "status": "answered",
           "steps": 2,
           "malformed": 0,
-          "calls": 3,
-          "cost_usd": 0.00036766,
-          "latency_ms": 4189,
-          "input_tokens": 6142,
-          "cached_tokens": 4608,
-          "output_tokens": 541,
-          "claims": 2,
-          "grounded": 1,
-          "summary": "2 employees report directly to the General Manager (Andrew Adams). They are the Sales Manager (Nancy Edwards) and the IT Manager (Michael Mitchell).",
-          "cannot_answer": false,
-          "assumptions": [],
-          "caveats": [
-            "employee.reports_to is empty in 1 of 8 rows after cleaning; those rows are left out of sums and averages."
-          ],
-          "claim_status": [
-            "checked",
-            "no numbers"
-          ],
-          "claims_text": [
-            {
-              "text": "2 employees report directly to the General Manager (Andrew Adams, employee_id 1): Nancy Edwards (Sales Manager) and Michael Mitchell (IT Manager).",
-              "query_id": "q1",
-              "status": "checked"
-            },
-            {
-              "text": "Direct reports to the General Manager count = 2.",
-              "query_id": "q2",
-              "status": "no numbers"
-            }
-          ],
-          "answer_query_id": "q2",
-          "answer_sql": "SELECT COUNT(*) AS direct_reports FROM employee WHERE reports_to = (SELECT employee_id FROM employee WHERE title = 'General Manager')",
-          "clarify": null,
-          "guard_log": [
-            {
-              "query_id": "q1",
-              "sql": "SELECT employee_id, first_name, last_name, title, reports_to FROM employee ORDER BY employee_id",
-              "allowed": true
-            },
-            {
-              "query_id": "q2",
-              "sql": "SELECT COUNT(*) AS direct_reports FROM employee WHERE reports_to = (SELECT employee_id FROM employee WHERE title = 'General Manager')",
-              "allowed": true
-            }
-          ],
-          "error": null
-        }
-      ],
-      "correct_as_run": true
-    },
-    {
-      "id": "ho20",
-      "set": "heldout_nonotes",
-      "question": "Which customer has spent the most in total? Return the customer's full name, country and total.",
-      "correct": true,
-      "wall_ms": 7680,
-      "runs": [
-        {
-          "status": "answered",
-          "steps": 1,
-          "malformed": 0,
-          "calls": 2,
-          "cost_usd": 0.00020455,
-          "latency_ms": 7647,
-          "input_tokens": 3757,
-          "cached_tokens": 3328,
-          "output_tokens": 482,
+          "calls": 4,
+          "cost_usd": 0.00055611,
+          "latency_ms": 18916,
+          "input_tokens": 13242,
+          "cached_tokens": 11776,
+          "output_tokens": 718,
           "claims": 2,
           "grounded": 2,
-          "summary": "The customer who has spent the most in total is Helena Hol\u00fd from the Czech Republic, with a total spend of $49.62. She edges out Richard Cunningham (USA, $47.62) and Luis Rojas (Chile, $46.62).",
+          "summary": "1,519 tracks have never been sold \u2014 they appear in no invoice line at all \u2014 out of 3,503 total tracks.",
           "cannot_answer": false,
           "assumptions": [
-            "Total spend is measured as the sum of invoice.total (the invoice amounts) per customer; this counts all invoices regardless of date."
+            "A track counts as sold if it appears in at least one row of the invoiceline table."
           ],
           "caveats": [],
           "claim_status": [
@@ -1086,30 +1038,152 @@
           ],
           "claims_text": [
             {
-              "text": "Helena Hol\u00fd (Czech Republic) has the highest total spend at 49.62.",
-              "query_id": "q1",
+              "text": "1,519 tracks have never appeared in any invoice line.",
+              "query_id": "q2",
               "status": "checked"
             },
             {
-              "text": "The next closest customers are Richard Cunningham (USA, 47.62) and Luis Rojas (Chile, 46.62).",
-              "query_id": "q1",
+              "text": "The track catalog contains 3,503 tracks in total.",
+              "query_id": "q2",
               "status": "checked"
             }
           ],
-          "answer_query_id": "q1",
-          "answer_sql": "SELECT c.first_name || ' ' || c.last_name AS full_name, c.country, SUM(i.total) AS total_spent\nFROM customer c\nJOIN invoice i ON c.customer_id = i.customer_id\nGROUP BY c.customer_id, c.first_name, c.last_name, c.country\nORDER BY total_spent DESC\nLIMIT 5",
+          "answer_query_id": "q2",
+          "answer_sql": "SELECT COUNT(*) AS total_tracks, (SELECT COUNT(*) FROM track t WHERE NOT EXISTS (SELECT 1 FROM invoiceline il WHERE il.track_id = t.track_id)) AS never_sold_tracks FROM track",
           "clarify": null,
+          "sent_back": [
+            "3,503"
+          ],
           "guard_log": [
             {
               "query_id": "q1",
-              "sql": "SELECT c.first_name || ' ' || c.last_name AS full_name, c.country, SUM(i.total) AS total_spent\nFROM customer c\nJOIN invoice i ON c.customer_id = i.customer_id\nGROUP BY c.customer_id, c.first_name, c.last_name, c.country\nORDER BY total_spent DESC\nLIMIT 5",
+              "sql": "SELECT COUNT(*) AS never_sold_tracks FROM track t WHERE NOT EXISTS (SELECT 1 FROM invoiceline il WHERE il.track_id = t.track_id)",
+              "allowed": true
+            },
+            {
+              "query_id": "q2",
+              "sql": "SELECT COUNT(*) AS total_tracks, (SELECT COUNT(*) FROM track t WHERE NOT EXISTS (SELECT 1 FROM invoiceline il WHERE il.track_id = t.track_id)) AS never_sold_tracks FROM track",
               "allowed": true
             }
           ],
           "error": null
         }
-      ],
-      "correct_as_run": true
+      ]
+    },
+    {
+      "id": "ho19",
+      "set": "heldout_nonotes",
+      "question": "How many employees report directly to the General Manager?",
+      "correct": true,
+      "wall_ms": 4951,
+      "runs": [
+        {
+          "status": "answered",
+          "steps": 2,
+          "malformed": 0,
+          "calls": 3,
+          "cost_usd": 0.00027276,
+          "latency_ms": 4931,
+          "input_tokens": 9544,
+          "cached_tokens": 8448,
+          "output_tokens": 446,
+          "claims": 1,
+          "grounded": 0,
+          "summary": "Two employees report directly to the General Manager (Andrew Adams): the Sales Manager (Nancy Edwards) and the IT Manager (Michael Mitchell).",
+          "cannot_answer": false,
+          "assumptions": [],
+          "caveats": [
+            "employee.reports_to is empty in 1 of 8 rows after cleaning; those rows are left out of sums and averages."
+          ],
+          "claim_status": [
+            "unchecked"
+          ],
+          "claims_text": [
+            {
+              "text": "2 employees report directly to the General Manager.",
+              "query_id": "q2",
+              "status": "unchecked"
+            }
+          ],
+          "answer_query_id": "q2",
+          "answer_sql": "SELECT count(*) AS direct_reports FROM employee WHERE reports_to = (SELECT employee_id FROM employee WHERE title = 'General Manager')",
+          "clarify": null,
+          "sent_back": null,
+          "guard_log": [
+            {
+              "query_id": "q1",
+              "sql": "SELECT employee_id, first_name, last_name, title, reports_to FROM employee",
+              "allowed": true
+            },
+            {
+              "query_id": "q2",
+              "sql": "SELECT count(*) AS direct_reports FROM employee WHERE reports_to = (SELECT employee_id FROM employee WHERE title = 'General Manager')",
+              "allowed": true
+            }
+          ],
+          "error": null
+        }
+      ]
+    },
+    {
+      "id": "ho20",
+      "set": "heldout_nonotes",
+      "question": "Which customer has spent the most in total? Return the customer's full name, country and total.",
+      "correct": true,
+      "wall_ms": 4325,
+      "runs": [
+        {
+          "status": "answered",
+          "steps": 1,
+          "malformed": 0,
+          "calls": 2,
+          "cost_usd": 0.00061142,
+          "latency_ms": 4311,
+          "input_tokens": 6163,
+          "cached_tokens": 2816,
+          "output_tokens": 460,
+          "claims": 3,
+          "grounded": 1,
+          "summary": "Helena Hol\u00fd from the Czech Republic is the top-spending customer, with a total of $49.62 across all her invoices.",
+          "cannot_answer": false,
+          "assumptions": [],
+          "caveats": [],
+          "claim_status": [
+            "checked",
+            "unchecked",
+            "unchecked"
+          ],
+          "claims_text": [
+            {
+              "text": "Helena Hol\u00fd spent $49.62 in total.",
+              "query_id": "q1",
+              "status": "checked"
+            },
+            {
+              "text": "Helena Hol\u00fd is from the Czech Republic.",
+              "query_id": "q1",
+              "status": "unchecked"
+            },
+            {
+              "text": "Helena Hol\u00fd is the highest-spending customer.",
+              "query_id": "q1",
+              "status": "unchecked"
+            }
+          ],
+          "answer_query_id": "q1",
+          "answer_sql": "SELECT c.first_name || ' ' || c.last_name AS full_name, c.country, SUM(i.total) AS total_spent\nFROM customer c\nJOIN invoice i ON i.customer_id = c.customer_id\nGROUP BY c.customer_id, c.first_name, c.last_name, c.country\nORDER BY total_spent DESC\nLIMIT 1",
+          "clarify": null,
+          "sent_back": null,
+          "guard_log": [
+            {
+              "query_id": "q1",
+              "sql": "SELECT c.first_name || ' ' || c.last_name AS full_name, c.country, SUM(i.total) AS total_spent\nFROM customer c\nJOIN invoice i ON i.customer_id = c.customer_id\nGROUP BY c.customer_id, c.first_name, c.last_name, c.country\nORDER BY total_spent DESC\nLIMIT 1",
+              "allowed": true
+            }
+          ],
+          "error": null
+        }
+      ]
     }
   ]
 }
