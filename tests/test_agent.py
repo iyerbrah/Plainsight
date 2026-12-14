@@ -1,4 +1,6 @@
 """The agent loop, with a scripted model: tools, guards, diagnostics, grounding, budgets."""
+import json
+
 import pytest
 
 import agent
@@ -260,3 +262,54 @@ def test_flag_only_issues_become_plain_caveats(olist, scripted):
     caveats = run_agent("How many?", src, client=client)["answer"]["caveats"]
     assert "12 orders look like near-duplicates of each other." in caveats
     assert not any("negative price" in c or "problem that wasn't cleaned" in c for c in caveats)
+
+
+class StreamingClient:
+    """A model that streams: each reply is a list of (tool, args) calls, sent as small argument chunks."""
+
+    def __init__(self, *replies):
+        from types import SimpleNamespace as NS
+
+        self.ns = NS
+        self.replies = list(replies)
+        self.chat = NS(completions=NS(create=self._create))
+
+    def _create(self, **kwargs):
+        assert kwargs.get("stream") is True
+        NS = self.ns
+        reply = self.replies.pop(0)
+
+        def chunks():
+            for i, (name, args) in enumerate(reply):
+                text = json.dumps(args)
+                yield NS(choices=[NS(delta=NS(content=None, tool_calls=[
+                    NS(index=i, id=f"c{i}", function=NS(name=name, arguments=""))]))], usage=None)
+                for k in range(0, len(text), 7):
+                    yield NS(choices=[NS(delta=NS(content=None, tool_calls=[
+                        NS(index=i, id=None, function=NS(name=None, arguments=text[k:k + 7]))]))], usage=None)
+            yield NS(choices=[], usage=NS(prompt_tokens=10, completion_tokens=5, prompt_tokens_details=None,
+                                          cost=0.0001, model_extra={}))
+        return chunks()
+
+
+def test_streamed_summary_arrives_as_deltas(olist):
+    client = StreamingClient(
+        [("run_sql", {"sql": "SELECT count(*) AS orders FROM orders", "purpose": "count"})],
+        [("final_answer", {"summary": 'There are 99,441 orders \u2014 "all" of them.', "answer_query_id": "q1",
+                           "claims": [{"text": "There are 99,441 orders.", "query_id": "q1"}]})],
+    )
+    events = []
+    result = run_agent("How many?", olist, client=client, emit=events.append, stream=True)
+    deltas = "".join(e["text"] for e in events if e["type"] == "delta")
+    assert deltas == result["answer"]["summary"] == 'There are 99,441 orders — "all" of them.'
+    assert result["answer"]["claims"][0]["status"] == "checked" and result["cost_usd"] == pytest.approx(0.0002)
+
+
+def test_python_gets_the_whole_result_not_the_preview(olist, scripted):
+    client = scripted(
+        [("run_sql", {"sql": "SELECT order_id FROM orders", "purpose": "every order"})],
+        [("run_python", {"code": "result = {'rows': len(q1)}", "inputs": ["q1"], "purpose": "count rows"})],
+        [("final_answer", {"summary": "x", "claims": [{"text": "99,441 rows reached Python.", "query_id": "p1"}]})],
+    )
+    result = run_agent("rows?", olist, client=client)
+    assert result["answer"]["claims"][0]["status"] == "checked"

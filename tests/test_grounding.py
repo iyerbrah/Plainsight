@@ -1,6 +1,6 @@
 """Stricter grounding, offline: a claim's number must sit in the column and row the claim names.
 
-The cases live in bench/planted_claims.yaml, so evaluate_agent.py --set planted reports the same numbers."""
+The cases live in bench/planted_claims.yaml, so evaluate_agent.py --set planted_claims reports the same numbers."""
 from types import SimpleNamespace
 
 import pandas as pd

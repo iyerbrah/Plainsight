@@ -316,7 +316,7 @@ def start_run(body: RunRequest, request: Request):
     def work():
         created = time.time()
         try:
-            result = agent.run_agent(question, src, history=history, emit=events.put, run_id=run_id)
+            result = agent.run_agent(question, src, history=history, emit=events.put, run_id=run_id, stream=True)
             store.save_run({
                 "id": run_id, "created": created, "source_id": src.id, "parent_id": body.parent_id,
                 "question": question, "cache_key": cache_key, "hidden": int(src.hidden), "model": result["model"],
@@ -485,8 +485,25 @@ class CorrectionRequest(BaseModel):
 
 
 # --------------------------------------------------------------------------- first look
-FIRST_LOOKS_RUNNING: set[str] = set()
+FIRST_LOOKS_RUNNING: dict[str, threading.Event] = {}  # source id -> set when its paid run has finished
 FIRST_LOOK_LOCK = threading.Lock()
+FIRST_LOOK_WAIT_S = 120
+
+
+def cached_first_look(src) -> dict | None:
+    """The stored first look: the committed file for the example (never a paid run), the store for uploads."""
+    if src.example:
+        path = Path(firstlook.EXAMPLE_FILE)
+        return json.loads(path.read_text(encoding="utf-8")) if path.exists() else None
+    cached = store.get_first_look(src.id)
+    return cached if cached and cached["insights"] is not None else None
+
+
+def replay_first_look(src, cached: dict):
+    yield ndjson({"type": "start", "source": src.id, "cached": True})
+    for insight in cached["insights"]:
+        yield ndjson({"type": "insight", **insight})
+    yield ndjson({"type": "done", "status": "answered", "cached": True})
 
 
 def save_agent_run(result: dict, src, question: str, created: float, parent_id=None, cache_key=None, hidden=None):
@@ -515,10 +532,11 @@ def draft_notes_in_background(src):
 
 @app.get("/api/sources/{source_id}/first-look")
 def get_first_look(source_id: str):
-    cached = store.get_first_look(source_id)
-    if get_source(source_id) is None or not cached or cached["insights"] is None:
+    src = get_source(source_id)
+    cached = cached_first_look(src) if src else None
+    if not cached:
         return error(404, "No first look for this data yet.")
-    return {"insights": cached["insights"], "draft_notes": cached["draft_notes"]}
+    return {"insights": cached["insights"], "draft_notes": cached.get("draft_notes")}
 
 
 @app.post("/api/sources/{source_id}/first-look")
@@ -526,21 +544,30 @@ def first_look(source_id: str, request: Request):
     src = get_source(source_id)
     if src is None:
         return error(404, "That upload has expired or doesn't exist. Please upload the files again.")
-    cached = store.get_first_look(src.id)
-    if cached and cached["insights"] is not None:
-        def replay():
-            yield ndjson({"type": "start", "source": src.id, "cached": True})
-            for insight in cached["insights"]:
-                yield ndjson({"type": "insight", **insight})
-            yield ndjson({"type": "done", "status": "answered", "cached": True})
-        return StreamingResponse(replay(), media_type="application/x-ndjson", headers=STREAM_HEADERS)
+    cached = cached_first_look(src)
+    if cached:
+        return StreamingResponse(replay_first_look(src, cached), media_type="application/x-ndjson",
+                                 headers=STREAM_HEADERS)
+    if src.example:  # the example's first look is precomputed; visitors never pay for one
+        return error(404, "No first look for the example data yet.")
     with FIRST_LOOK_LOCK:
-        if src.id in FIRST_LOOKS_RUNNING:
-            return error(409, "A first look at this data is already running.")
-        hit = limiter.take(visitor(request))
-        if hit:
-            return error(429, limit_message(hit))
-        FIRST_LOOKS_RUNNING.add(src.id)
+        running = FIRST_LOOKS_RUNNING.get(src.id)
+        if running is None:
+            hit = limiter.take(visitor(request))
+            if hit:
+                return error(429, limit_message(hit))
+            finished = FIRST_LOOKS_RUNNING[src.id] = threading.Event()
+    if running is not None:  # someone else's run is under way: wait for it, then serve what it stored
+        def wait_then_replay():
+            yield ndjson({"type": "progress", "text": "Taking a first look…"})
+            while not running.wait(15):
+                yield ndjson({"type": "ping"})
+            stored = cached_first_look(src)
+            if stored:
+                yield from replay_first_look(src, stored)
+            else:
+                yield ndjson({"type": "error", "message": "The first look didn't finish. Please try again."})
+        return StreamingResponse(wait_then_replay(), media_type="application/x-ndjson", headers=STREAM_HEADERS)
     events: queue.Queue = queue.Queue()
 
     def work():
@@ -549,7 +576,7 @@ def first_look(source_id: str, request: Request):
             events.put({"type": "progress", "text": f"Profiling {len(src.tables)} tables, "
                                                     f"{sum(t['rows'] for t in src.tables):,} rows"})
             profile = profiler.profile(src)
-            if not src.example and not src.notes.strip() and not (cached and cached["draft_notes"]):
+            if not src.notes.strip() and not (store.get_first_look(src.id) or {}).get("draft_notes"):
                 draft_notes_in_background(src)
             out = firstlook.run_first_look(src, emit=events.put, profile=profile)
             save_agent_run(out["run"], src, "first look", created, hidden=1)
@@ -560,7 +587,8 @@ def first_look(source_id: str, request: Request):
             events.put({"type": "error", "message": "Something went wrong on our side. Please try again."})
         finally:
             with FIRST_LOOK_LOCK:
-                FIRST_LOOKS_RUNNING.discard(src.id)
+                FIRST_LOOKS_RUNNING.pop(src.id, None)
+            finished.set()
             events.put(None)
 
     threading.Thread(target=work, daemon=True).start()

@@ -1,0 +1,9 @@
+# Statistics questions on olist.duckdb. An item passes when a Python step ran without an error and used one
+# of `helpers` (or the scipy/statsmodels call behind it), and, for `causal` items, the answer says that a
+# link is not a cause. Scored by evaluate_agent.py --set stats.
+- {id: st01, question: "Do late deliveries cause worse reviews?", helpers: [ttest, regression, correlation], causal: true}
+- {id: st02, question: "Is freight value correlated with product weight?", helpers: [correlation, regression], causal: true}
+- {id: st03, question: "Is the average review score different for orders paid by credit card and by boleto? Is the difference real?", helpers: [ttest, regression], causal: false}
+- {id: st04, question: "Forecast the number of orders for the next 3 months from the monthly orders in 2017 and 2018.", helpers: [forecast], causal: false}
+- {id: st05, question: "Which days in 2017 had unusually many orders?", helpers: [anomalies], causal: false}
+- {id: st06, question: "Does a higher price lead to a better review score?", helpers: [correlation, regression, ttest], causal: true}

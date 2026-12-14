@@ -53,3 +53,13 @@
     - {text: "On-time orders averaged 4.29 stars.", expect: checked, row: on time}
     - {text: "Late orders averaged 4.29 stars.", expect: unmatched, planted: wrong row}
     - {text: "There were 4.29 late orders on average review.", expect: unmatched, column: orders, planted: wrong column}
+
+- id: pc04
+  note: one row of totals with first and last dates as text
+  columns: [total_orders, first_order, last_order]
+  rows:
+    - [99441, "2016-09-04T21:15:19", "2018-10-17T17:30:18"]
+  claims:
+    - {text: "The last order was placed on 2018-10-17.", expect: checked}
+    - {text: "There are 99,441 orders from 2016-09-04 to 2018-10-17.", expect: checked}
+    - {text: "The last order was placed on 2018-10-19.", expect: unmatched, planted: wrong date}

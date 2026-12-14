@@ -57,18 +57,59 @@ def client(monkeypatch, tmp_path):
     return TestClient(main.app)
 
 
+def upload_like(monkeypatch):
+    """The example's tables standing in for an upload, so the scripted queries run."""
+    import dataclasses
+
+    up = dataclasses.replace(sources.example_source(), id="up1", example=False, notes="Some notes.")
+    real = main.get_source
+    monkeypatch.setattr(main, "get_source", lambda sid: up if sid == "up1" else real(sid))
+    return up
+
+
 def test_first_look_endpoint_streams_then_serves_the_cache(client, monkeypatch, scripted):
+    upload_like(monkeypatch)
     fake = script(scripted)
     monkeypatch.setattr(models, "make_client", lambda model=None: fake)
-    assert client.get("/api/sources/olist/first-look").status_code == 404
-    response = client.post("/api/sources/olist/first-look")
+    assert client.get("/api/sources/up1/first-look").status_code == 404
+    response = client.post("/api/sources/up1/first-look")
     events = [json.loads(line) for line in response.text.splitlines() if line.strip()]
     kinds = [e["type"] for e in events]
     assert kinds[0] == "progress" and "start" in kinds and kinds.count("insight") == 4 and kinds[-1] == "done"
-    cached = client.get("/api/sources/olist/first-look").json()
+    cached = client.get("/api/sources/up1/first-look").json()
     assert len(cached["insights"]) == 4 and cached["insights"][0]["title"] == "São Paulo dominates"
-    again = [json.loads(line) for line in client.post("/api/sources/olist/first-look").text.splitlines()]
+    again = [json.loads(line) for line in client.post("/api/sources/up1/first-look").text.splitlines()]
     assert [e["type"] for e in again].count("insight") == 4 and again[0]["cached"] is True
     assert not fake.replies  # the second call used no model
     assert main.store.spent_today() > 0  # it counts against the same spend cap
     assert client.post("/api/sources/nope/first-look").status_code == 404
+
+
+def test_a_second_caller_waits_for_the_running_first_look(client, monkeypatch):
+    import threading
+
+    upload_like(monkeypatch)
+    running = threading.Event()
+    main.FIRST_LOOKS_RUNNING["up1"] = running
+    try:
+        def finish():
+            main.store.save_first_look("up1", [{"title": "Stored", "text": "x", "chart": None, "query_id": "q1",
+                                                "claims": [], "followup": ""}])
+            running.set()
+        threading.Timer(0.2, finish).start()
+        events = [json.loads(line) for line in client.post("/api/sources/up1/first-look").text.splitlines()]
+    finally:
+        main.FIRST_LOOKS_RUNNING.pop("up1", None)
+    assert [e["type"] for e in events] == ["progress", "start", "insight", "done"]
+    assert events[2]["title"] == "Stored" and main.store.spent_today() == 0  # no second paid run
+
+
+def test_the_example_first_look_comes_from_the_committed_file(client, monkeypatch, tmp_path):
+    monkeypatch.setattr(firstlook, "EXAMPLE_FILE", str(tmp_path / "none.json"))
+    assert client.post("/api/sources/olist/first-look").status_code == 404  # never a paid run on the example
+    path = tmp_path / "example.json"
+    path.write_text(json.dumps({"insights": [{"title": "Precomputed"}]}))
+    monkeypatch.setattr(firstlook, "EXAMPLE_FILE", str(path))
+    assert client.get("/api/sources/olist/first-look").json()["insights"][0]["title"] == "Precomputed"
+    events = [json.loads(line) for line in client.post("/api/sources/olist/first-look").text.splitlines()]
+    assert [e["type"] for e in events] == ["start", "insight", "done"]

@@ -58,3 +58,8 @@ def test_python_results_are_chartable_and_build_checks_columns():
     with pytest.raises(ValueError):
         charts.build(df, "pie", "name", ["value"])
     assert charts.auto(pd.DataFrame({"a": []}), "q1") is None
+
+
+def test_a_bar_of_a_continuous_measure_becomes_a_histogram():
+    df = pd.DataFrame({"price": np.linspace(1, 500, 300)})
+    assert charts.build(df, "bar", "price", ["price"])["type"] == "histogram"

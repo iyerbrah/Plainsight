@@ -1,0 +1,14 @@
+# Chart picking on olist.duckdb: the answer's first chart (drawn by the model or picked by code) should be
+# one of `expect`. Scored by evaluate_agent.py --set charts.
+- {id: ch01, question: "Which 5 categories have the highest revenue?", expect: [bar]}
+- {id: ch02, question: "How many orders were placed each day in November 2017?", expect: [line]}
+- {id: ch03, question: "How many orders are there in total?", expect: [kpi]}
+- {id: ch04, question: "How are item prices distributed?", expect: [histogram]}
+- {id: ch05, question: "Is there a relationship between an item's price and its freight value?", expect: [scatter]}
+- {id: ch06, question: "For the 5 states with the most orders, how many delivered orders were late and how many on time?", expect: [stacked_bar, bar]}
+- {id: ch07, question: "How did monthly revenue change during 2017?", expect: [line]}
+- {id: ch08, question: "Which 10 sellers have the most orders?", expect: [bar]}
+- {id: ch09, question: "What is the average review score?", expect: [kpi]}
+- {id: ch10, question: "How many days does delivery usually take? Show me the spread.", expect: [histogram]}
+- {id: ch11, question: "Why did orders jump in Nov 2017?", expect: [line, bar]}
+- {id: ch12, question: "How many orders used each payment type?", expect: [bar]}

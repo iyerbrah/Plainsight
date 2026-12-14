@@ -178,6 +178,9 @@ def build(df: pd.DataFrame, type_, x, y, series=None, title="", source_id="q1", 
     if isinstance(y, str):
         y = [y]
     y = [str(c) for c in (y or [])]
+    if (type_ == "bar" and x in cols and not series and (is_numeric(df[x]) or df[x].dtype.kind == "m")
+            and not is_time(df[x], x) and df[x].nunique() > MAX_BARS):
+        type_ = "histogram"  # a bar per distinct price is a spread: bin it
     if type_ == "histogram":
         col = x or (y[0] if y else None)
         if col not in cols:

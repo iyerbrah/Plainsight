@@ -24,6 +24,7 @@ import models
 import pysandbox
 
 MAX_TOOL_CALLS = 10
+PYTHON_ROWS = 200_000  # a query cut off at engine.MAX_ROWS is re-run up to this many rows for a Python step
 MAX_SECONDS = 90
 MAX_INPUT_TOKENS = 200_000
 ROWS_TO_MODEL = 50
@@ -49,12 +50,15 @@ even when the choice seems obvious to you.
 rows you need with run_sql, then call run_python with those query ids. Inside it each input is a pandas DataFrame \
 named by its id (q1, q2...), and these helpers are ready: correlation(df, x, y), ttest(df, value, group), \
 regression(df, y, xs), forecast(df, date_col, value_col, periods), anomalies(df, date_col, value_col). Set \
-`result` to a DataFrame or a dict. Its result gets an id (p1, p2...) you can cite and chart like a query.
+`result` to a DataFrame or a dict. Its result gets an id (p1, p2...) you can cite and chart like a query. Pull \
+row-level data (not just averages; Python gets up to 200,000 rows even when you see 1,000) so tests have the rows \
+they need, pass it with inputs, and never type numbers from a result into the code.
 - For "does X cause Y" questions, test the difference (ttest or regression), report the effect, the p-value and n, \
 and add a caveat that this shows a link, not a cause.
 - Chart the result that answers the question with the chart tool (line over time, bar for ranking categories, \
 scatter for two measures, histogram for one measure's spread, stacked_bar for category by category, kpi for one \
-number). If you don't, one is picked for you.
+number). For a spread or distribution, select the raw values and chart them as a histogram: code bins them. If \
+you don't chart, one is picked for you.
 - If the data cannot answer the question (see the notes), say so in final_answer and make no claims.
 - Finish with final_answer. Every claim must cite the query_id (or python id) whose result shows its numbers; \
 quote numbers as they appear in that result (rounding is fine), and set column to the result column the number \
@@ -137,6 +141,7 @@ TOOLS = [
 ]
 TOOL_NAMES = {t["function"]["name"] for t in TOOLS}
 FINISHING = {"final_answer", "ask_clarifying"}
+SUMMARY_SO_FAR = re.compile(r'"summary"\s*:\s*"((?:[^"\\]|\\.)*)')
 
 
 @dataclass
@@ -230,7 +235,8 @@ def diagnostics(df: pd.DataFrame, sql: str) -> dict:
     if len(df) == 0:
         flags.append("zero rows: check the filters and joins")
     if len(df) >= engine.MAX_ROWS:
-        flags.append(f"cut off at {engine.MAX_ROWS} rows: aggregate or filter")
+        flags.append(f"cut off at {engine.MAX_ROWS} rows: aggregate or filter (run_python inputs get the full "
+                     f"result, up to {PYTHON_ROWS:,} rows)")
     upper = sql.upper()
     if " JOIN " in f" {upper} " and re.search(r"\b(SUM|COUNT|AVG)\s*\(", upper):
         flags.append("aggregates over a join: make sure no table has several rows per key (fan-out inflates sums)")
@@ -348,6 +354,7 @@ def mentioned_rows(df: pd.DataFrame, text: str, row_hint) -> tuple[pd.Index | No
 
     For each label column, the rows whose value the claim names; across columns, rows that match all of them."""
     hay = norm_text(text)
+    raw = re.sub(r"\s+", " ", re.sub(r"[,()]", " ", str(text).lower()))
     keep, dates = None, []
     hint = norm_text(row_hint) if row_hint not in (None, "") else None
     for col in label_columns(df):
@@ -370,11 +377,14 @@ def mentioned_rows(df: pd.DataFrame, text: str, row_hint) -> tuple[pd.Index | No
             for name in names:
                 if len(name) < 2:
                     continue
-                if (hint and (name == hint or (len(name) > 3 and name in hint))) or (not hint and _word_in(name, hay)):
+                said = _word_in(name, raw if is_date else hay)
+                if is_date and said:  # dates come out of the text either way, so "2018-10-17" isn't read as 17
+                    raw = re.sub(rf"(?<![\w]){re.escape(name)}(?![\w])", " ", raw)
+                    dates.append(name)
+                if (hint and (name == hint or (len(name) > 3 and name in hint))) or (not hint and said):
                     hit.append(idx)
-                    if is_date and not hint:
-                        hay = re.sub(rf"(?<![\w]){re.escape(name)}(?![\w])", " ", hay)
-                        dates.append(name)
+                    break
+                if said:
                     break
         if hit and len(hit) < len(df):
             keep = pd.Index(hit) if keep is None else keep.intersection(pd.Index(hit))
@@ -402,8 +412,10 @@ AFTER_FILLER = {"in", "of", "the", "total", "worth", "more", "fewer", "new", "di
                 "mean", "per", "a", "an"}
 LINKS = {"was", "were", "is", "are", "at", "of", "reached", "hit", "totalled", "totaled", "came", "to", "stood"}
 HEDGES = {"about", "around", "roughly", "a", "an", "the", "just", "over", "under", "nearly", "almost", "some", "in"}
-CLAUSE = re.compile(r";|\s(?:against|vs\.?|versus|compared with|compared to|while|whereas|but|up from|down from|than)\s",
+CLAUSE = re.compile(r";|,\s+then\s|\s(?:against|vs\.?|versus|compared with|compared to|while|whereas|but|from|than)\s",
                     re.I)
+SPAN_WORDS = re.compile(r"\b(through|until|till|between|since|before|after|earlier|later|rest of|each day|per day|"
+                        r"/day|a day|every)\b|/day", re.I)
 
 
 def _column_for(token: str, cols) -> list:
@@ -462,7 +474,9 @@ def ground(claim: dict, queries: dict) -> str:
     status, count, any_rows = "checked", 0, False
     for clause in CLAUSE.split(claim.get("text", "")):
         rows, dates = mentioned_rows(df, clause, claim.get("row"))
-        any_rows = any_rows or rows is not None
+        if rows is not None and dates and SPAN_WORDS.search(clause):
+            rows = None  # "267-499 a day through Nov 30" spans rows; the date doesn't pin one
+        any_rows = any_rows or rows is not None or bool(dates)
         ctext = drop_dates(clause, dates)
         region = nf if rows is None else nf.loc[rows]
         for value, decimals, unit, money, start, end in _claim_numbers(ctext, spans=True):
@@ -535,7 +549,7 @@ def plain(text) -> str:
 
 class Agent:
     def __init__(self, source, question, history=None, client=None, model=None, emit=None, clock=time.monotonic,
-                 run_id=None):
+                 run_id=None, stream=False):
         self.source = source
         self.model = model or models.MODEL
         self.client = client or models.make_client(self.model)
@@ -552,6 +566,7 @@ class Agent:
         self.max_calls = MAX_TOOL_CALLS
         self.tools = TOOLS
         self.final_tool = "final_answer"
+        self.stream = stream  # stream model replies, so the summary arrives as `delta` events
 
     # ----------------------------------------------------------- events
     def emit(self, type_, **data):
@@ -567,9 +582,62 @@ class Agent:
             kwargs["tool_choice"] = {"type": "function", "function": {"name": self.final_tool}}
         if models.via_openrouter(self.model):
             kwargs["extra_body"] = models.extra_body(self.model)
+        if self.stream:
+            try:
+                stream = self.client.chat.completions.create(**kwargs, stream=True,
+                                                             stream_options={"include_usage": True})
+            except Exception:
+                self.stream = False  # the provider won't stream: carry on without deltas
+            else:
+                if hasattr(stream, "choices"):  # a whole reply after all (a client that doesn't stream)
+                    self.record_usage(getattr(stream, "usage", None))
+                    return stream.choices[0].message
+                return self.consume(stream)
         response = self.client.chat.completions.create(**kwargs)
+        self.record_usage(getattr(response, "usage", None))
+        return response.choices[0].message
+
+    def consume(self, stream):
+        """Rebuild the message from a stream, emitting the final answer's summary as `delta` events as it arrives."""
+        from openai.types.chat import ChatCompletionMessage
+
+        content, calls, usage = [], {}, None
+        for chunk in stream:
+            usage = getattr(chunk, "usage", None) or usage
+            if not getattr(chunk, "choices", None):
+                continue
+            delta = chunk.choices[0].delta
+            if getattr(delta, "content", None):
+                content.append(delta.content)
+            for tc in getattr(delta, "tool_calls", None) or []:
+                slot = calls.setdefault(tc.index, {"id": None, "name": "", "args": "", "sent": 0})
+                fn = getattr(tc, "function", None)
+                slot["id"] = tc.id or slot["id"]
+                slot["name"] += (fn.name or "") if fn else ""
+                slot["args"] += (fn.arguments or "") if fn else ""
+                if slot["name"] == "final_answer" == self.final_tool:
+                    self.stream_summary(slot)
+        self.record_usage(usage)
+        tool_calls = [{"id": c["id"] or f"call_{i}", "type": "function",
+                       "function": {"name": c["name"], "arguments": c["args"] or "{}"}}
+                      for i, c in sorted(calls.items())]
+        return ChatCompletionMessage(role="assistant", content="".join(content) or None, tool_calls=tool_calls or None)
+
+    def stream_summary(self, slot: dict):
+        m = SUMMARY_SO_FAR.search(slot["args"])
+        if not m:
+            return
+        raw = re.sub(r"\\(u[0-9a-fA-F]{0,3})?$", "", m.group(1))  # drop an escape cut off mid-way
+        try:
+            text = json.loads(f'"{raw}"')
+        except json.JSONDecodeError:
+            return
+        if len(text) > slot["sent"]:
+            self.emit("delta", text=text[slot["sent"]:])
+            slot["sent"] = len(text)
+
+    def record_usage(self, usage):
         self.trace.calls += 1
-        usage = getattr(response, "usage", None)
         if usage:
             self.trace.input_tokens += usage.prompt_tokens or 0
             self.trace.output_tokens += usage.completion_tokens or 0
@@ -581,7 +649,6 @@ class Agent:
             if cost is not None:
                 self.trace.reported_cost += float(cost)
                 self.trace.priced_calls += 1
-        return response.choices[0].message
 
     def cost(self) -> float:
         t = self.trace
@@ -690,6 +757,8 @@ class Agent:
             source = self.results().get(qid)
             if source is None or source.df is None or qid == pid:
                 missing.append(qid)
+            elif isinstance(source, Query) and len(source.df) >= engine.MAX_ROWS:
+                frames[qid] = engine.run(source.sql, con=self.con, limit=PYTHON_ROWS)  # all the rows, not the preview
             else:
                 frames[qid] = source.df
         if missing:
@@ -907,5 +976,6 @@ class Agent:
         }
 
 
-def run_agent(question, source, history=None, client=None, model=None, emit=None, run_id=None) -> dict:
-    return Agent(source, question, history=history, client=client, model=model, emit=emit, run_id=run_id).run()
+def run_agent(question, source, history=None, client=None, model=None, emit=None, run_id=None, stream=False) -> dict:
+    return Agent(source, question, history=history, client=client, model=model, emit=emit, run_id=run_id,
+                 stream=stream).run()

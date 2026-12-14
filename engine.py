@@ -131,14 +131,14 @@ def check(sql):
         raise ValueError("Only a single SELECT query is allowed.")
 
 
-def run(sql, path=None, con=None):
-    """Run one checked query with the timeout and the row cap. Reuses `con` when given."""
+def run(sql, path=None, con=None, limit=None):
+    """Run one checked query with the timeout and the row cap (MAX_ROWS, or `limit`). Reuses `con` when given."""
     own = con is None
     con = con or connect(path)
     timer = threading.Timer(QUERY_TIMEOUT_S, con.interrupt)
     timer.start()
     try:
-        return con.execute(f"SELECT * FROM ({sql}) LIMIT {MAX_ROWS}").df()
+        return con.execute(f"SELECT * FROM ({sql}) LIMIT {int(limit or MAX_ROWS)}").df()
     finally:
         timer.cancel()
         if own:
