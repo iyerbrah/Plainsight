@@ -67,7 +67,8 @@ you don't chart, one is picked for you.
 - If the data cannot answer the question (see the notes), say so in final_answer and make no claims.
 - Finish with final_answer. Every claim must cite the query_id (or python id) whose result shows its numbers; \
 quote numbers as they appear in that result (rounding is fine), and set column to the result column the number \
-comes from and row to the row label (category or date) when there is one. title is the finding in at most 8 words.
+comes from and row to the row label (category or date) when there is one. A claim cites one result: if its \
+numbers come from two results, make it two claims. title is the finding in at most 8 words.
 - Never do arithmetic in your head. Every percentage, share, ratio, difference or "times as many" you state must be \
 a value in a result: add it to the query as a column (ROUND(100.0 * late / total, 1) AS late_pct) or work it out in \
 run_python, then cite that result. Numbers that are in no result are sent back to you to compute.
@@ -285,7 +286,10 @@ def claim_numbers(text: str) -> list[tuple[float, int, str]]:
 
 def _claim_numbers(text: str, spans: bool = False) -> list[tuple]:
     out = []
+    skip = [(m.start(), m.end()) for m in NOT_CHECKED.finditer(text)]  # p-values, 4.2e-127
     for m in NUMBER.finditer(text):
+        if any(a <= m.start() < b for a, b in skip):
+            continue
         whole, frac, unit = m.group(1), m.group(2), (m.group(3) or "").lower()
         digits = whole.replace(",", "")
         if not frac and not unit and "," not in whole and (YEAR.match(digits) or int(digits) <= 12):
@@ -547,7 +551,8 @@ def _ground_result(claim: dict, queries: dict) -> str:
         # a number that is part of the row's own label ("top_100_share" for "the top 100 sellers") names the row
         labels = " ".join(norm_text(v) for c in label_columns(df) for v in df.loc[rows, c]) if rows is not None else ""
         for value, decimals, unit, money, start, end in _claim_numbers(ctext, spans=True):
-            if labels and not unit and _word_in(ctext[start:end].strip().replace(",", ""), labels):
+            digits = re.sub(r"[^\d.]", "", ctext[start:end])
+            if labels and digits and re.search(rf"(?<![\d.]){re.escape(digits)}(?![\d.])", labels):
                 continue
             count += 1
             # the claim's column, or the one the number's own label names ("53 orders, 305 units")
@@ -589,8 +594,9 @@ def revise_request(problems: list[dict]) -> str:
     lines = [f"- {p['number']}: {p['where']}" for p in problems[:8]]
     return ("Not shown yet. These numbers are in no query or Python result, so they can't be checked:\n"
             + "\n".join(lines)
-            + "\nWork each one out with run_sql (add the share, ratio or difference as a column) or run_python, cite "
-              "that result in the claim, and call final_answer again. Leave out any number you can't compute.")
+            + "\nWork each one out with run_sql (add the share, ratio or difference as a column) or run_python, and "
+              "cite the one result that holds it. A claim whose numbers come from two results is two claims, each "
+              "citing its own. Then call final_answer again. Leave out any number you can't compute.")
 
 
 # ---------------------------------------------------------------------------
@@ -961,7 +967,7 @@ class Agent:
                 add(text[n[4]:n[5]].strip(), where)
         summary = str(args.get("summary") or "")
         question = set(re.findall(r"\d[\d,.]*", self.trace.question))
-        text = NOT_CHECKED.sub(" ", DATE_TEXT.sub(" ", summary))
+        text = DATE_TEXT.sub(" ", summary)
         for n in _claim_numbers(text, spans=True):
             said = text[n[4]:n[5]].strip()
             if said.rstrip("%") in question or any(self.in_result(n, step, hedged=bool(HEDGE.search(text[:n[4]])))

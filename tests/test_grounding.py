@@ -81,3 +81,11 @@ def test_a_number_in_the_row_label_names_the_row():
     claim = {"query_id": "p1", "column": "value", "row": "top_100_share"}
     assert ground(claim | {"text": "The top 100 sellers hold 45.5% of revenue."}, results) == "checked"
     assert ground(claim | {"text": "The top 100 sellers hold 13.3% of revenue."}, results) == "unmatched"
+
+
+def test_a_percent_in_the_label_and_a_p_value_are_not_checked_as_values():
+    df = pd.DataFrame({"name": ["top_1pct_share", "top_5pct_share"], "value": [25.9, 53.1]})
+    results = {"p1": SimpleNamespace(df=df)}
+    claim = {"query_id": "p1", "column": "value", "row": "top_1pct_share"}
+    assert ground(claim | {"text": "The top 1% of sellers earn 25.9% of revenue."}, results) == "checked"
+    assert claim_numbers("a gap of 1.27 (p = 4.2e-127, n = 97,917)") == [(1.27, 2, ""), (97917.0, 0, "")]
