@@ -262,6 +262,8 @@ def agent_failures(folder="results/agent", model=None, labels_path="agent_failur
             run = json.load(f)
         if "items" not in run or (model and run.get("model") != model):
             continue
+        if run.get("set") in NEW_SETS:  # the workbench sets have their own panel, not the final-pass misses
+            continue
         p = run.get("pass")
         passes.add(p)
         for item in run["items"]:
