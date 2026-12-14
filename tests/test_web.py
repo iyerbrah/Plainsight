@@ -36,7 +36,7 @@ FINAL = [("final_answer", {"summary": "There are 99,441 orders.", "answer_query_
 
 def test_pages_render(client):
     home = client.get("/")
-    assert home.status_code == 200 and "What do you want to know?" in home.text
+    assert home.status_code == 200 and "Ask a question about your data." in home.text
     assert "10 questions left" in home.text and "Olist marketplace (example)" in home.text
     for path in ["/scorecard", "/ops", "/upload"]:
         assert client.get(path).status_code == 200, path
