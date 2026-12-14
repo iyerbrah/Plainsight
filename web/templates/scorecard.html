@@ -174,6 +174,34 @@
   </section>
   {% endif %}
 
+  {% if agent and agent.new_sets %}
+  <section id="new" class="proof">
+    <h2>New since the sprint</h2>
+    <p class="section-lede">Charts, statistics and the first look are new, so they have their own test sets. They are
+      not part of the figures above. A set with no result file yet says so; it isn't hidden.</p>
+    <div class="table-wrap proof-table new-sets">
+      <table class="ops">
+        <thead><tr><th>Task</th><th class="num">Items</th><th class="num">Right</th><th class="num">Range</th><th>Runs</th></tr></thead>
+        <tbody>
+          {% for r in agent.new_sets %}
+          <tr>
+            <td>{{ r.label }}{% if r.about %}<span class="sub">{{ r.about }}</span>{% endif %}</td>
+            {% if r.run %}
+            <td class="num">{{ r['items'] }}</td>
+            <td class="num">{{ r.rate | pct(1) }}<span class="sub">{{ r.right }} of {{ r.n }}</span></td>
+            <td class="num">{% if r.passes | length > 1 %}{{ r.low | pct }}–{{ r.high | pct }}{% else %}one run{% endif %}</td>
+            <td>{{ r.passes | length }} pass{{ "es" if r.passes | length != 1 }}{% if r.models %} on {{ r.models | map("model_name") | join(", ") }}{% endif %}</td>
+            {% else %}
+            <td class="num">–</td><td colspan="3"><span class="verdict">Not yet run</span></td>
+            {% endif %}
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </section>
+  {% endif %}
+
   {% if agent and agent.screening %}
   <section id="screening">
     <h2>Choosing the model</h2>

@@ -116,7 +116,7 @@ AGENT_SETS = {
 
 def load_agent_runs(folder="results/agent"):
     """Per model and set: accuracy of each pass, mean and range, cost per item, latency. Plus the screening runs."""
-    models, screening, excluded, choice, finals = {}, [], [], None, {}
+    models, screening, excluded, choice, finals, extra = {}, [], [], None, {}, []
     for path in sorted(glob.glob(os.path.join(folder, "*.json"))):
         with open(path, encoding="utf-8") as f:
             run = json.load(f)
@@ -133,6 +133,9 @@ def load_agent_runs(folder="results/agent"):
             continue
         if run.get("set") in ("screen", "smoke"):
             screening.append(run)
+            continue
+        if run["set"] not in AGENT_SETS:  # sets added since the final passes: shown on their own
+            extra.append(run)
             continue
         cell = models.setdefault(run["model"], {}).setdefault(run["set"], {"passes": [], "summaries": []})
         cell["passes"].append(run["summary"]["accuracy"])
@@ -154,6 +157,7 @@ def load_agent_runs(folder="results/agent"):
     out["bars"] = bars(out)
     pinned = (choice or {}).get("model") or (max(models, key=lambda m: len(models[m])) if models else None)
     out["failures"] = agent_failures(folder, pinned)
+    out["new_sets"] = new_sets(extra)
     return out
 
 
@@ -260,7 +264,7 @@ def agent_failures(folder="results/agent", model=None, labels_path="agent_failur
     for path in sorted(glob.glob(os.path.join(folder, "*__p[0-9]*.json"))):
         with open(path, encoding="utf-8") as f:
             run = json.load(f)
-        if "items" not in run or (model and run.get("model") != model):
+        if "items" not in run or run.get("set") not in AGENT_SETS or (model and run.get("model") != model):
             continue
         p = run.get("pass")
         passes.add(p)
@@ -297,3 +301,61 @@ def agent_failures(folder="results/agent", model=None, labels_path="agent_failur
         e.pop("first_wrong", None)
     return {"always": always, "sometimes": sometimes, "passes": len(passes), "items": len(by_item),
             "strict": sum(e["kind"] == "strict" for e in always)}
+
+
+# ---------------------------------------------------------------------------
+# Sets added since the final passes (charts, stats, first look, planted wrong numbers)
+# ---------------------------------------------------------------------------
+NEW_SETS = {
+    "charts": ("Chart choice", "Does the agent pick a chart that fits the question and the data?", "bench/charts.yaml"),
+    "stats": ("Statistics in Python", "Tests and correlations run in the sandbox, checked against reference values.",
+              "bench/stats.yaml"),
+    "first_look": ("First look at new data", "Are the first findings after an upload true and worth reading?",
+                   "bench/first_look.yaml"),
+    "planted_claims": ("Planted wrong numbers", "Answers with one wrong number planted in a claim: does the "
+                       "grounding check catch it? Offline, no model call.", None),
+}
+
+
+def _pass_rate(run):
+    """(right, n) for one result file: from its summary, else counted from its items."""
+    summary = run.get("summary") or {}
+    items = run.get("items") or []
+    n = summary.get("n", len(items))
+    if "passed" in summary:
+        right = summary["passed"]
+    elif "accuracy" in summary and n:
+        right = round(summary["accuracy"] * n)
+    else:
+        right = sum(bool(i.get("correct")) for i in items)
+    return right, n
+
+
+def new_sets(runs):
+    """One row per new set: its passes with right/n, or "not yet run". Sets not named in NEW_SETS but
+    present in the results are listed too, so nothing new is hidden."""
+    by_set = {}
+    for run in runs:
+        by_set.setdefault(run["set"], []).append(run)
+    rows = []
+    for key in [*NEW_SETS, *sorted(k for k in by_set if k not in NEW_SETS)]:
+        label, about, bench = NEW_SETS.get(key, (key.replace("_", " ").capitalize(), "", None))
+        found = sorted(by_set.get(key, []), key=lambda r: r.get("pass") or 0)
+        passes = []
+        for run in found:
+            right, n = _pass_rate(run)
+            passes.append({"pass": run.get("pass"), "right": right, "n": n, "rate": right / n if n else None,
+                           "model": run.get("model"), "when": run.get("when"),
+                           "cost_usd": (run.get("summary") or {}).get("cost_usd")})
+        total_right, total_n = sum(p["right"] for p in passes), sum(p["n"] for p in passes)
+        rows.append({
+            "key": key, "label": label, "about": about, "bench": bench, "passes": passes,
+            "run": bool(passes), "right": total_right, "n": total_n,
+            "rate": total_right / total_n if total_n else None,
+            "items": passes[0]["n"] if passes else None,
+            "low": min((p["rate"] for p in passes if p["rate"] is not None), default=None),
+            "high": max((p["rate"] for p in passes if p["rate"] is not None), default=None),
+            "models": sorted({p["model"] for p in passes if p["model"]}),
+            "cost_usd": sum(p["cost_usd"] or 0 for p in passes) if passes else None,
+        })
+    return rows

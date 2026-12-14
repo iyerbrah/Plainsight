@@ -128,3 +128,41 @@ def test_replay_partial_and_script_are_served():
     assert 'id="replay"' in html and "/static/replay.js" in html and "/static/replay.json" in html
     assert client().get("/static/replay.js").status_code == 200
     assert client().get("/static/replay.json").status_code == 200
+
+
+def test_new_sets_show_pass_rates_with_n_or_not_yet_run(tmp_path, monkeypatch):
+    folder = tmp_path / "agent"
+    write_agent_results(folder)
+    for p, passed in ((1, 7), (2, 8)):
+        (folder / f"charts__some-model__p{p}.json").write_text(json.dumps({
+            "set": "charts", "model": "some/model", "pass": p,
+            "summary": {"accuracy": passed / 10, "n": 10, "passed": passed},
+            "items": [{"id": "c1", "set": "charts", "question": "Plot it", "correct": False, "runs": []}]}))
+    (folder / "planted_claims__offline.json").write_text(json.dumps({  # no model, items only
+        "set": "planted_claims", "summary": {}, "items": [{"id": f"p{i}", "correct": i < 19} for i in range(20)]}))
+    agent = scores.load_agent_runs(str(folder))
+    rows = {r["key"]: r for r in agent["new_sets"]}
+    assert (rows["charts"]["right"], rows["charts"]["n"], rows["charts"]["items"]) == (15, 20, 10)
+    assert (rows["planted_claims"]["right"], rows["planted_claims"]["n"]) == (19, 20)
+    assert not rows["stats"]["run"] and not rows["first_look"]["run"]
+    assert "charts" not in agent["models"]["some/model"]  # kept out of the final-pass table
+    assert all(e["set"] in scores.AGENT_SETS for e in agent["failures"]["always"] + agent["failures"]["sometimes"])
+
+    real = scores.load_agent_runs
+    monkeypatch.setattr(main.scores, "load_agent_runs", lambda: real(str(folder)))
+    main.scorecard_data.cache_clear()
+    try:
+        page = client().get("/scorecard").text
+    finally:
+        main.scorecard_data.cache_clear()
+    assert "New since the sprint" in page
+    assert "75.0%" in page and "15 of 20" in page and "70%–80%" in page
+    assert "95.0%" in page and "19 of 20" in page and "one run" in page
+    assert page.count("Not yet run") == 2
+
+
+def test_new_sets_say_not_yet_run_when_there_are_no_files(tmp_path):
+    folder = tmp_path / "agent"
+    write_agent_results(folder)
+    rows = scores.load_agent_runs(str(folder))["new_sets"]
+    assert [r["key"] for r in rows] == list(scores.NEW_SETS) and not any(r["run"] for r in rows)
