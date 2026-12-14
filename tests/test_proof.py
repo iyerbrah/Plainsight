@@ -155,7 +155,7 @@ def test_new_sets_show_pass_rates_with_n_or_not_yet_run(tmp_path, monkeypatch):
         page = client().get("/scorecard").text
     finally:
         main.scorecard_data.cache_clear()
-    assert "New since the sprint" in page
+    assert "Charts, statistics and the first look" in page
     assert "75.0%" in page and "15 of 20" in page and "70%–80%" in page
     assert "95.0%" in page and "19 of 20" in page and "one run" in page
     assert page.count("Not yet run") == 2

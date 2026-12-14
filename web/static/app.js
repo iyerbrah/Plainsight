@@ -133,7 +133,8 @@ function proseHtml(text, claims, categories) {
   let html = "", last = 0;
   for (const m of raw.matchAll(NUMBER)) {
     const key = m[0].replace(/\s+/g, "");
-    const cls = checked.has(key) ? "checked" : null;
+    const bound = /[<>≤≥]\s*$/.test(raw.slice(Math.max(0, m.index - 3), m.index));  // "p < 0.001" is a threshold
+    const cls = checked.has(key) && !bound ? "checked" : null;
     if (!cls) continue;
     html += escapeHtml(raw.slice(last, m.index));
     html += `<mark class="${cls}"${cls === "unmatched" ? ' title="Not found in the cited query\'s result"' : ""}>${escapeHtml(m[0])}</mark>`;

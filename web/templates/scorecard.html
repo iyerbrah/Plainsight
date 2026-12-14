@@ -176,9 +176,12 @@
 
   {% if agent and agent.new_sets %}
   <section id="new" class="proof">
-    <h2>New since the sprint</h2>
-    <p class="section-lede">Charts, statistics and the first look are new, so they have their own test sets. They are
-      not part of the figures above. A set with no result file yet says so; it isn't hidden.</p>
+    <h2>Charts, statistics and the first look</h2>
+    <p class="section-lede">These features are newer, so they have their own small test sets, kept apart from the
+      figures above: one pass each on the code that is live. Earlier passes were redone after fixes (one was
+      re-scored after a rule change); each is kept, with the reason, in the
+      <a href="https://github.com/iyerbrah/Plainsight/blob/main/docs/EVAL_LOG.md">evaluation log</a>. A set with no
+      result file yet says so; it isn't hidden.</p>
     <div class="table-wrap proof-table new-sets">
       <table class="ops">
         <thead><tr><th>Task</th><th class="num">Items</th><th class="num">Right</th><th class="num">Range</th><th>Runs</th></tr></thead>
