@@ -25,4 +25,5 @@ def test_planted_set_scores_offline():
 
 def test_causal_caveat_is_recognised():
     assert ea.LINK.search("This shows a link, not a cause.")
+    assert ea.LINK.search("a strong association, not proof that lateness causes lower scores")
     assert not ea.LINK.search("Late orders score 1.7 stars lower.")

@@ -566,7 +566,7 @@ STATS_CALLS = {"ttest": ("ttest", "ttest_ind", "mannwhitneyu"),
                "forecast": ("forecast", "ExponentialSmoothing", "Holt"),
                "anomalies": ("anomalies", "zscore", "robust_z")}
 LINK = re.compile(r"not (necessarily )?(a |the )?caus|correlation (does not|doesn't|is not)|link, not|doesn't prove|"
-                  r"does not prove|cannot (prove|establish|show) caus|causal", re.I)
+                  r"does not prove|not proof|association, not|cannot (prove|establish|show) caus|causal", re.I)
 
 
 def score_stats(item, data, ctx):

@@ -57,7 +57,8 @@ they need, pass it with inputs, and never type numbers from a result into the co
 and add a caveat that this shows a link, not a cause.
 - Chart the result that answers the question with the chart tool (line over time, bar for ranking categories, \
 scatter for two measures, histogram for one measure's spread, stacked_bar for category by category, kpi for one \
-number). If you don't, one is picked for you.
+number). For a spread or distribution, select the raw values and chart them as a histogram: code bins them. If \
+you don't chart, one is picked for you.
 - If the data cannot answer the question (see the notes), say so in final_answer and make no claims.
 - Finish with final_answer. Every claim must cite the query_id (or python id) whose result shows its numbers; \
 quote numbers as they appear in that result (rounding is fine), and set column to the result column the number \
