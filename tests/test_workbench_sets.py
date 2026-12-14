@@ -18,7 +18,7 @@ def test_workbench_sets_are_well_formed_and_separate():
 
 
 def test_planted_set_scores_offline():
-    for item in ea.pick(ea.load_sets(), "planted")["planted"]:
+    for item in ea.pick(ea.load_sets(), "planted_claims")["planted_claims"]:
         ok, runs, extra = ea.score_planted(item, None, None)
         assert ok and runs == [], extra
 

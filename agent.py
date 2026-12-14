@@ -49,7 +49,9 @@ even when the choice seems obvious to you.
 rows you need with run_sql, then call run_python with those query ids. Inside it each input is a pandas DataFrame \
 named by its id (q1, q2...), and these helpers are ready: correlation(df, x, y), ttest(df, value, group), \
 regression(df, y, xs), forecast(df, date_col, value_col, periods), anomalies(df, date_col, value_col). Set \
-`result` to a DataFrame or a dict. Its result gets an id (p1, p2...) you can cite and chart like a query.
+`result` to a DataFrame or a dict. Its result gets an id (p1, p2...) you can cite and chart like a query. Pull \
+row-level data (not just averages) so tests have the rows they need, pass it with inputs, and never type numbers \
+from a result into the code.
 - For "does X cause Y" questions, test the difference (ttest or regression), report the effect, the p-value and n, \
 and add a caveat that this shows a link, not a cause.
 - Chart the result that answers the question with the chart tool (line over time, bar for ranking categories, \
@@ -402,8 +404,10 @@ AFTER_FILLER = {"in", "of", "the", "total", "worth", "more", "fewer", "new", "di
                 "mean", "per", "a", "an"}
 LINKS = {"was", "were", "is", "are", "at", "of", "reached", "hit", "totalled", "totaled", "came", "to", "stood"}
 HEDGES = {"about", "around", "roughly", "a", "an", "the", "just", "over", "under", "nearly", "almost", "some", "in"}
-CLAUSE = re.compile(r";|\s(?:against|vs\.?|versus|compared with|compared to|while|whereas|but|up from|down from|than)\s",
+CLAUSE = re.compile(r";|,\s+then\s|\s(?:against|vs\.?|versus|compared with|compared to|while|whereas|but|from|than)\s",
                     re.I)
+SPAN_WORDS = re.compile(r"\b(through|until|till|between|since|before|after|earlier|later|rest of|each day|per day|"
+                        r"/day|a day|every)\b|/day", re.I)
 
 
 def _column_for(token: str, cols) -> list:
@@ -462,6 +466,8 @@ def ground(claim: dict, queries: dict) -> str:
     status, count, any_rows = "checked", 0, False
     for clause in CLAUSE.split(claim.get("text", "")):
         rows, dates = mentioned_rows(df, clause, claim.get("row"))
+        if rows is not None and dates and SPAN_WORDS.search(clause):
+            rows = None  # "267-499 a day through Nov 30" spans rows; the date doesn't pin one
         any_rows = any_rows or rows is not None
         ctext = drop_dates(clause, dates)
         region = nf if rows is None else nf.loc[rows]

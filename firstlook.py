@@ -11,6 +11,7 @@ import json
 import agent
 import charts
 
+EXAMPLE_FILE = "bench/first_look_example.json"  # the example's first look, made once: python firstlook.py
 FIRST_LOOK_CALLS = 7
 FIRST_LOOK_SECONDS = 45
 MAX_INSIGHTS = 5
@@ -136,3 +137,18 @@ def run_first_look(source, emit=None, profile=None, client=None, model=None, run
     look = FirstLook(source, profile=profile, client=client, model=model, emit=emit, run_id=run_id)
     result = look.run()
     return {"insights": look.insights, "run": result}
+
+
+if __name__ == "__main__":  # one paid run on the example data, saved for the site to serve
+    import profiler
+    import sources
+
+    src = sources.example_source()
+    out = run_first_look(src, emit=lambda e: print(e["type"], e.get("text") or e.get("title") or ""),
+                         profile=profiler.profile(src))
+    run = out["run"]
+    payload = {"insights": out["insights"], "model": run["model"], "cost_usd": run["cost_usd"],
+               "latency_ms": run["latency_ms"], "events": run["events"]}
+    with open(EXAMPLE_FILE, "w", encoding="utf-8") as f:
+        json.dump(payload, f, indent=1, default=str)
+    print(f"{len(out['insights'])} insights, ${run['cost_usd']:.5f}, {run['latency_ms'] / 1000:.1f}s -> {EXAMPLE_FILE}")

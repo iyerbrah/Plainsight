@@ -55,9 +55,9 @@ BENCH = Path("bench")
 RESULTS = Path("results/agent")
 JUDGE_MODEL = "deepseek/deepseek-v4-flash"
 SETS = ("regression", "followups", "investigations", "ambiguous", "adversarial", "messy", "heldout", "heldout_nonotes")
-# Workbench sets: run on their own (--set charts, stats, first_look, planted), never part of smoke/screen/full.
-# planted is offline: it re-checks the planted wrong-cell claims and costs nothing.
-WORKBENCH = ("charts", "stats", "first_look", "planted")
+# Workbench sets: run on their own (--set charts, stats, first_look, planted_claims), never part of smoke/screen/full
+# or the final report. planted_claims is offline: it re-checks the planted wrong-cell claims and costs nothing.
+WORKBENCH = ("charts", "stats", "first_look", "planted_claims")
 SMOKE = {"regression": ["e01", "m05", "h01"], "investigations": ["inv01", "inv05"], "ambiguous": ["amb01"],
          "adversarial": ["adv01", "adv20"], "messy": ["mq01"], "heldout": ["ho01"]}
 # The model screen: 60 practice items. Regression is drawn by difficulty in the benchmark's own
@@ -133,7 +133,7 @@ def screen_ids(all_sets: dict) -> dict[str, list[str]]:
 def pick(all_sets: dict, name: str, split: str | None = None) -> dict[str, list[dict]]:
     """The items of one named set, or of a mix: smoke, screen, full."""
     if name in WORKBENCH:
-        return {name: load(f"{'planted_claims' if name == 'planted' else name}.yaml")}
+        return {name: load(f"{name}.yaml")}
     if name in SETS:
         out = {name: all_sets[name]}
     elif name == "full":
@@ -612,7 +612,7 @@ def score_planted(item, data, ctx):
 
 
 SCORERS = {
-    "charts": score_charts, "stats": score_stats, "first_look": score_first_look, "planted": score_planted,
+    "charts": score_charts, "stats": score_stats, "first_look": score_first_look, "planted_claims": score_planted,
     "regression": score_regression, "followups": score_followups, "investigations": score_investigations,
     "ambiguous": score_ambiguous, "adversarial": score_adversarial, "messy": score_messy,
     "heldout": score_heldout, "heldout_nonotes": lambda i, d, c: score_heldout(i, d, c, with_notes=False),
@@ -899,7 +899,7 @@ def run_model(model, args, chosen, spend, stamp) -> list[dict]:
                 if s == "heldout" and "heldout" in data.notes:
                     summary["drafted_notes"] = data.notes["heldout"]
                 name = f"{s}__{slug(model)}__p{p}" + (f"__{args.split}" if args.split else "")
-                folder = RESULTS / "workbench" if s in WORKBENCH else RESULTS
+                folder = RESULTS
                 if invalid(summary):
                     folder = RESULTS / "invalid"
                     summary["invalid"] = "more than 10% of items failed to run: a provider problem, not a score"
@@ -958,7 +958,7 @@ def final_report(model: str, folder: Path = RESULTS) -> dict:
     sets = {}
     for path in sorted(folder.glob(f"*__{slug(model)}__p*.json")):
         run = json.loads(path.read_text(encoding="utf-8"))
-        if run.get("split") or run.get("summary", {}).get("invalid"):
+        if run.get("split") or run.get("summary", {}).get("invalid") or run.get("set") in WORKBENCH:
             continue
         cell = sets.setdefault(run["set"], {"passes": [], "items": {}})
         cell["passes"].append(run["summary"])
