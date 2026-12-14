@@ -149,8 +149,12 @@ def load_agent_runs(folder="results/agent"):
                 extra={k: v for k, v in s[-1].items() if k not in ("accuracy", "n", "cost_usd", "p50_ms", "p95_ms")},
             )
     screening.sort(key=lambda r: r["summary"].get("cost_per_item", 0))
-    return {"models": models, "screening": screening, "excluded": excluded, "choice": choice, "finals": finals,
-            "order": list(AGENT_SETS)}
+    out = {"models": models, "screening": screening, "excluded": excluded, "choice": choice, "finals": finals,
+           "order": list(AGENT_SETS)}
+    out["bars"] = bars(out)
+    pinned = (choice or {}).get("model") or (max(models, key=lambda m: len(models[m])) if models else None)
+    out["failures"] = agent_failures(folder, pinned)
+    return out
 
 
 def benchmarked_agent_model(agent_runs):
@@ -159,3 +163,135 @@ def benchmarked_agent_model(agent_runs):
     if not models:
         return None
     return max(models, key=lambda m: sum(c["runs"] for c in models[m].values()))
+
+
+# ---------------------------------------------------------------------------
+# The honest part: the bars fixed before the screen, and what the agent got wrong
+# ---------------------------------------------------------------------------
+BAR_SETS = ["regression", "investigations", "ambiguous", "adversarial"]
+
+
+def bars(agent_runs):
+    """The bar fixed before any model ran, against the pinned model's three final passes.
+
+    One row per set the bar covers: target, the final-pass accuracy, and whether it met it. Plus what
+    the screen looked like before the scoring changes (`as_run`), so the page can say the model cleared
+    its bar only after rescoring.
+    """
+    choice = (agent_runs or {}).get("choice") or {}
+    target = choice.get("bar") or {}
+    final = ((agent_runs or {}).get("finals") or {}).get(choice.get("model")) or {}
+    rows = []
+    for key in BAR_SETS:
+        got = (final.get("sets") or {}).get(key, {}).get("accuracy")
+        if key in target:
+            rows.append({"key": key, "label": AGENT_SETS.get(key, key), "target": target[key], "got": got,
+                         "met": got is not None and got + 1e-9 >= target[key]})
+    if not rows:
+        return None
+    as_run = choice.get("as_run") or {}
+    return {
+        "model": choice.get("model"),
+        "rows": rows,
+        "missed": [r for r in rows if r["got"] is not None and not r["met"]],
+        "rescored": choice.get("rescored"),
+        "screen_accuracy": choice.get("accuracy"),
+        "as_run_model": as_run.get("model"),
+        "as_run_best": as_run.get("best_accuracy"),
+        "has_as_run": "as_run" in choice,
+    }
+
+
+def _load_yaml(path):
+    if not os.path.exists(path):
+        return None
+    with open(path, encoding="utf-8") as f:
+        return yaml.safe_load(f)
+
+
+def _findings_meta(path="bench/investigations.yaml"):
+    """finding id -> {describe, expect, essential}."""
+    meta = {}
+    for item in _load_yaml(path) or []:
+        for f in item.get("findings", []):
+            meta[f["id"]] = {"describe": f.get("describe", ""), "expect": f.get("expect"),
+                             "essential": f.get("essential", True)}
+    return meta
+
+
+def _trace(item, findings_meta):
+    """One failed item's steps, as the replay on the Scorecard shows them: per turn, the queries the
+    guard let through (SQL), the answer, and each claim with its check."""
+    turns = []
+    questions = item["question"].split(" / ") if item.get("set") == "followups" else [item["question"]]
+    for n, run in enumerate(item.get("runs") or []):
+        claims = [{"text": c.get("text", ""), "query_id": c.get("query_id"), "status": c.get("status", "")}
+                  for c in run.get("claims_text") or []]
+        turns.append({
+            "question": questions[n] if n < len(questions) else "",
+            "queries": [{"id": g["query_id"], "sql": g["sql"], "allowed": g.get("allowed", True)}
+                        for g in run.get("guard_log") or []],
+            "answer_query_id": run.get("answer_query_id"),
+            "summary": run.get("summary") or "",
+            "assumptions": run.get("assumptions") or [],
+            "claims": claims,
+            "unchecked": sum(c["status"] != "checked" for c in claims),
+            "clarify": run.get("clarify"),
+            "error": run.get("error"),
+            "status": run.get("status"),
+            "cost_usd": run.get("cost_usd"),
+            "latency_ms": run.get("latency_ms"),
+        })
+    missed = [findings_meta.get(k, {"describe": k}) | {"id": k}
+              for k, ok in (item.get("findings") or {}).items() if not ok]
+    missed = [m for m in missed if m.get("essential", True)]
+    return {"turns": turns, "missed_findings": missed}
+
+
+def agent_failures(folder="results/agent", model=None, labels_path="agent_failure_labels.yaml"):
+    """The pinned model's misses in its final passes.
+
+    `always`: wrong in every pass, each with its hand-written reason and the trace of its first pass.
+    `sometimes`: wrong in at least one pass but not all, with the passes it missed.
+    """
+    by_item, passes = {}, set()
+    for path in sorted(glob.glob(os.path.join(folder, "*__p[0-9]*.json"))):
+        with open(path, encoding="utf-8") as f:
+            run = json.load(f)
+        if "items" not in run or (model and run.get("model") != model):
+            continue
+        p = run.get("pass")
+        passes.add(p)
+        for item in run["items"]:
+            key = (run["set"], item["id"])
+            entry = by_item.setdefault(key, {"set": run["set"], "id": item["id"], "question": "",
+                                             "label": AGENT_SETS.get(run["set"], run["set"]), "wrong": [],
+                                             "first_wrong": None, "passes": 0, "errors": []})
+            entry["question"] = entry["question"] or item.get("question", "")
+            entry["passes"] += 1
+            if not item.get("correct"):
+                entry["wrong"].append(p)
+                if item.get("error") and "runs" not in item:  # the run itself failed, e.g. the judge
+                    entry["errors"].append(item["error"])
+                elif entry["first_wrong"] is None:
+                    entry["first_wrong"] = item
+    if not by_item:
+        return None
+    labels = _load_yaml(labels_path) or {}
+    meta = _findings_meta()
+    order = {s: i for i, s in enumerate(AGENT_SETS)}
+    always, sometimes = [], []
+    for entry in sorted(by_item.values(), key=lambda e: (order.get(e["set"], 99), e["id"])):
+        if not entry["wrong"]:
+            continue
+        if len(entry["wrong"]) == entry["passes"]:
+            note = labels.get(entry["id"]) or {}
+            trace = _trace(entry["first_wrong"] or entry, meta)
+            always.append(entry | {"why": (note.get("why") or "").strip() or None, "kind": note.get("kind"),
+                                   "trace": trace, "pass": sorted(entry["wrong"])[0]})
+        else:
+            sometimes.append(entry)
+    for e in always + sometimes:
+        e.pop("first_wrong", None)
+    return {"always": always, "sometimes": sometimes, "passes": len(passes), "items": len(by_item),
+            "strict": sum(e["kind"] == "strict" for e in always)}

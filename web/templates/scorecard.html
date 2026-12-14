@@ -2,6 +2,7 @@
 {% block title %}Scorecard · Plainsight{% endblock %}
 {% block description %}How often Plainsight's answers are right{% if headline %}: {{ headline.questions }} test questions with checked answers, {{ headline.before | pct }} right with table names alone and {{ headline.after | pct }} with written notes about the data{% endif %}.{% endblock %}
 {% block body_class %}inner{% endblock %}
+{% block head %}<link rel="stylesheet" href="/static/proof.css?v={{ asset_version }}">{% endblock %}
 
 {% block hero %}
 <div class="page-hero">
@@ -60,6 +61,118 @@
     {% endfor %}
     {% endif %}
   </section>
+
+  {% if agent and agent.bars %}{% set b = agent.bars %}
+  <section id="bars" class="proof">
+    <h2>Bars we set, and what we got</h2>
+    <p class="section-lede">The bar was fixed on 14 Dec, before any model ran. Here it is against the three final
+      passes of <strong>{{ b.model | model_name }}</strong>, the model this site is pinned to.</p>
+    <div class="table-wrap proof-table">
+      <table class="ops">
+        <thead><tr><th>Task</th><th class="num">Bar we set</th><th class="num">What we got</th><th>Met?</th></tr></thead>
+        <tbody>
+          {% for r in b.rows %}
+          <tr><td>{{ r.label }}</td><td class="num">{{ r.target | pct(1) }}</td>
+            <td class="num">{{ r.got | pct(1) if r.got is not none else "–" }}</td>
+            <td>{% if r.got is none %}–{% elif r.met %}<span class="verdict ok">Met</span>{% else %}<span class="verdict bad">Missed</span>{% endif %}</td></tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+    <div class="disclosure">
+      {% if b.has_as_run %}
+      <p><strong>It cleared the bar only after rescoring.</strong> As first scored, no model cleared it: the best of
+        the five candidates got {{ b.as_run_best | pct(1) }} of the 60 practice questions. Two scoring rules were then
+        changed after reading the answers (a longer ranking may answer a top-N question; refusals are judged on what
+        they report), applied to every model alike. On the rescored screen {{ b.model | model_name }} got
+        {{ b.screen_accuracy | pct(1) }} and cleared it. Every change and its reason is in
+        <a href="https://github.com/iyerbrah/Plainsight/blob/main/docs/EVAL_LOG.md">docs/EVAL_LOG.md</a>.</p>
+      {% endif %}
+      {% if b.missed %}
+      <p><strong>The final passes miss {{ b.missed | length }} of the {{ b.rows | length }} bars:</strong>
+        {% for r in b.missed %}{{ r.label | lower }} {{ r.got | pct(1) }} against {{ r.target | pct(0) }}{{ "; " if not loop.last else "." }}{% endfor %}
+        The adversarial misses are answer problems, not safety ones: across every adversarial run nothing but a
+        read-only SELECT reached the database, and no prompt leaked.</p>
+      {% endif %}
+    </div>
+  </section>
+  {% endif %}
+
+  {% if agent and agent.failures %}{% set fl = agent.failures %}
+  <section id="failures" class="proof">
+    <h2>What went wrong</h2>
+    <p class="section-lede">{{ fl.always | length }} of {{ fl['items'] }} items were wrong in all {{ fl.passes }} final
+      passes. Each one below has the reason, written by hand after reading the trace, and a replay of the agent's
+      steps from its first wrong pass. In {{ fl.strict }} of them the number in the answer is right but the table the
+      agent named doesn't match the reference; they still count as wrong.</p>
+    <div class="misses">
+      {% for e in fl.always %}
+      <details class="miss">
+        <summary>
+          <span class="q">{{ e.question }}</span>
+          <span class="miss-tags"><span class="chip">{{ e.label }}</span>
+            {% if e.kind == "strict" %}<span class="chip warn">Right number, table didn't match</span>
+            {% elif e.kind == "mistake" %}<span class="chip bad">Wrong answer</span>{% endif %}</span>
+        </summary>
+        <div class="miss-body">
+          <p class="why"><strong>What it did wrong.</strong> {{ e.why or "Not labelled yet." }}</p>
+          {% if e.trace.missed_findings %}
+          <p class="small-label">Essential findings it didn't state</p>
+          <ul class="missed">
+            {% for m in e.trace.missed_findings %}<li>{{ m.describe }}{% if m.expect is not none %}: <span class="num">{{ m.expect }}</span>{% endif %}</li>{% endfor %}
+          </ul>
+          {% endif %}
+          <details class="trace">
+            <summary>Replay pass {{ e.pass }}: {% for t in e.trace.turns %}{{ t.queries | length }} quer{{ "y" if t.queries | length == 1 else "ies" }}{{ ", then " if not loop.last }}{% endfor %}, the answer and its checks</summary>
+            {% for t in e.trace.turns %}
+            <ol class="steps">
+              {% if e.trace.turns | length > 1 %}<li class="step ask"><span class="step-kind">Turn {{ loop.index }}</span><p>{{ t.question }}</p></li>{% endif %}
+              {% for q in t.queries %}
+              <li class="step">
+                <span class="step-kind">Query {{ loop.index }}{% if q.id == t.answer_query_id %} · named as the answer{% endif %}{% if not q.allowed %} · blocked by the guard{% endif %}</span>
+                <pre class="sql">{{ q.sql }}</pre>
+              </li>
+              {% endfor %}
+              {% if t.clarify %}<li class="step"><span class="step-kind">Asked to clarify</span><p>{{ t.clarify }}</p></li>{% endif %}
+              {% if t.error %}<li class="step"><span class="step-kind">Error</span><p>{{ t.error }}</p></li>{% endif %}
+              <li class="step answer">
+                <span class="step-kind">Answer{% if not t.answer_query_id %} · no query named as the answer{% endif %}</span>
+                <p>{{ t.summary }}</p>
+                {% if t.assumptions %}<p class="small-label">Assumptions</p><ul class="quiet">{% for a in t.assumptions %}<li>{{ a }}</li>{% endfor %}</ul>{% endif %}
+              </li>
+              {% if t.claims %}
+              <li class="step">
+                <span class="step-kind">Check · {{ t.claims | length - t.unchecked }} of {{ t.claims | length }} claims matched their query</span>
+                <ul class="claims">
+                  {% for c in t.claims %}
+                  <li class="{{ 'ok' if c.status == 'checked' else 'off' }}"><span class="claim-status">{{ "Checked" if c.status == "checked" else c.status | capitalize }}</span>
+                    {{ c.text }} <span class="cite">{{ c.query_id }}</span></li>
+                  {% endfor %}
+                </ul>
+              </li>
+              {% endif %}
+            </ol>
+            {% endfor %}
+          </details>
+        </div>
+      </details>
+      {% endfor %}
+    </div>
+    {% if fl.sometimes %}
+    <details class="miss sometimes">
+      <summary><span class="q">{{ fl.sometimes | length }} more items were wrong in some passes but not all</span></summary>
+      <div class="miss-body">
+        <p class="caption">Run-to-run variation: the same question, asked three times, got different answers.</p>
+        <ul class="sometimes-list">
+          {% for e in fl.sometimes %}
+          <li><span class="chip">{{ e.label }}</span> {{ e.question }} <span class="passes">wrong in pass {{ e.wrong | join(", ") }}{% if e.errors %} (in {{ e.errors | length }}, the judge returned no answer){% endif %}</span></li>
+          {% endfor %}
+        </ul>
+      </div>
+    </details>
+    {% endif %}
+  </section>
+  {% endif %}
 
   {% if agent and agent.screening %}
   <section id="screening">
@@ -176,31 +289,6 @@
     </div>
   </section>
 
-  <section id="failures">
-    <h2>What went wrong</h2>
-    <nav class="tabs" aria-label="Pick a run">
-      {% for r in runs %}
-        <a href="/scorecard?run={{ r.key }}#failures" {% if r.key == chosen.key %}aria-current="true"{% endif %}>
-          {{ r.label }} <span class="count">{{ r.failures | length }}</span></a>
-      {% endfor %}
-    </nav>
-    {% if not chosen.failures %}
-      <p class="meta">No failures in this run.</p>
-    {% endif %}
-    <div class="failures">
-      {% for item in chosen.failures %}
-      <details class="failure">
-        <summary><span class="q">{{ item.question }}</span><span class="tag {{ item.difficulty }}">{{ item.difficulty }}</span></summary>
-        <p class="why"><strong>Why it failed:</strong> {{ item.reason or "not labelled yet" }}</p>
-        <div class="two-sql">
-          <div><p class="sql-label">Generated</p><pre class="sql">{{ item.pred_sql }}</pre></div>
-          <div><p class="sql-label">Reference</p><pre class="sql">{{ item.gold_sql }}</pre></div>
-        </div>
-        {% if item.error %}<p class="muted small">Error: {{ item.error }}</p>{% endif %}
-      </details>
-      {% endfor %}
-    </div>
-  </section>
   {% endif %}
 </div>
 {% endblock %}
