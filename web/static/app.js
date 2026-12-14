@@ -205,6 +205,7 @@ function showReceipt(key) {
 // ---------------------------------------------------------------------------- one run
 class RunView {
   constructor(question, { insightMode = false } = {}) {
+    const calm = document.hidden;
     this.question = question;
     this.key = `g${++state.groups}`;
     this.queries = {};
@@ -218,8 +219,9 @@ class RunView {
     this.insightMode = insightMode;
     this.list = null;
 
-    this.node = el("article", "finding enter pending");
+    this.node = el("article", calm ? "finding pending" : "finding enter pending");
     const asked = el("p", "asked-line");
+    asked.hidden = true; // shown once the answer has its own title
     asked.append(el("span", "", "Asked"), el("span", "q", question));
     this.title = el("h2", "finding-title", question);
     this.progress = el("p", "progress", "Reading the notes and planning");
@@ -228,6 +230,7 @@ class RunView {
     this.foot = el("div", "card-foot");
     this.foot.hidden = true;
     this.hood = el("p", "hood-meta hood-only");
+    this.asked = asked;
     this.node.append(asked, this.title, this.progress, this.body, this.hood, this.foot);
   }
 
@@ -379,7 +382,7 @@ class RunView {
     this.progress.hidden = true;
     this.body.replaceChildren();
     this.streaming = null;
-    if (a.title) this.title.textContent = a.title;
+    if (a.title && a.title !== this.question) { this.title.textContent = a.title; this.asked.hidden = false; }
     const claims = (a.claims || []).map((c) => ({ ...c, status: claimStatus(c.status) }));
     const tables = [...Object.values(this.queries), ...Object.values(this.pythons).map((p) => p.result)];
     const codes = categoryCodes(tables);

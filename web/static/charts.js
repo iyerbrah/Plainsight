@@ -411,7 +411,7 @@
       const go = (width) => {
         if (!width || Math.abs(width - this.width) < 24) return;
         this.width = width;
-        draw(this, width, !this.drawn && !matchMedia("(prefers-reduced-motion: reduce)").matches);
+        draw(this, width, !this.drawn && !document.hidden && !matchMedia("(prefers-reduced-motion: reduce)").matches);
         this.drawn = true;
       };
       if ("ResizeObserver" in window) {
