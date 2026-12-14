@@ -356,7 +356,7 @@
       this.width = 0;
       this.hot = -1;
       const head = el("div", "chart-head");
-      head.append(el("figcaption", "chart-title", spec.title || ""));
+      head.append(el("figcaption", "chart-title", spec.hideTitle ? "" : (spec.title || "")));  // still in the PNG and label
       const tools = el("div", "chart-tools");
       if (this.model.type !== "kpi") {
         const png = el("button", "", "Download PNG");

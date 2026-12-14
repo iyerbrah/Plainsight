@@ -721,7 +721,11 @@ async function firstLook() {
     const card = el("article", "insight enter");
     card.append(el("h3", "insight-title", insight.title || "A first look"));
     const spec = insight.chart ? Charts.withData(insight.chart, sources || {}) : null;
-    if (spec) card.append(Charts.render(humanizeSpec(spec)));
+    if (spec) {
+      const chartSpec = humanizeSpec(spec);
+      if ((chartSpec.title || "").trim() === (insight.title || "").trim()) chartSpec.hideTitle = true;  // the card says it
+      card.append(Charts.render(chartSpec));
+    }
     const text = el("p", "");
     text.innerHTML = proseHtml(insight.text, insight.claims, categoryCodes(Object.values(sources || {})));
     card.append(text);
