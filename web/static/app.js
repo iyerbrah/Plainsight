@@ -27,7 +27,7 @@ const state = {
 };
 
 const KEYWORDS = /\b(SELECT|FROM|WHERE|GROUP BY|ORDER BY|HAVING|LIMIT|JOIN|LEFT JOIN|INNER JOIN|ON|AS|AND|OR|NOT|IN|IS|NULL|CASE|WHEN|THEN|ELSE|END|DISTINCT|WITH|UNION|ALL|DESC|ASC|BETWEEN|LIKE|OVER|PARTITION BY|COUNT|SUM|AVG|MIN|MAX|ROUND|FILTER)\b/g;
-const NUMBER = /(?:R\$\s?|\$)?[-−]?\d[\d,]*(?:\.\d+)?(?:\s?%|\s?(?:pp|k|M|B)\b)?/g;
+const NUMBER = /(?:R\$\s?|\$)?(?:(?<![\w.])[-−])?\d[\d,]*(?:\.\d+)?(?:\s?%|\s?(?:pp|k|M|B)\b)?/g;
 const YEAR = /^(19|20)\d\d$/;
 const STEP_LABELS = {
   list_tables: () => "Listing the tables",
@@ -120,7 +120,8 @@ function numbersIn(text) {
   return (String(text).match(NUMBER) || []).map((n) => n.replace(/\s+/g, "")).filter((n) => !YEAR.test(n));
 }
 
-// Prose: category codes become words, checked numbers wear the highlighter, unmatched ones are marked.
+// Prose: category codes become words, checked numbers wear the highlighter; the rest stay plain (the Check receipt
+// lists every claim with its status).
 function proseHtml(text, claims, categories) {
   let raw = String(text || "");
   for (const code of categories) raw = raw.replace(new RegExp(`\\b${code}\\b`, "g"), Charts.humanize(code));
@@ -132,7 +133,7 @@ function proseHtml(text, claims, categories) {
   let html = "", last = 0;
   for (const m of raw.matchAll(NUMBER)) {
     const key = m[0].replace(/\s+/g, "");
-    const cls = checked.has(key) ? "checked" : unmatched.has(key) ? "unmatched" : null;
+    const cls = checked.has(key) ? "checked" : null;
     if (!cls) continue;
     html += escapeHtml(raw.slice(last, m.index));
     html += `<mark class="${cls}"${cls === "unmatched" ? ' title="Not found in the cited query\'s result"' : ""}>${escapeHtml(m[0])}</mark>`;
@@ -462,26 +463,17 @@ class RunView {
       }
     }
 
-    // How many numbers were checked; the ones that weren't stay marked, not hidden.
-    let checked = 0, unmatched = 0, total = 0;
-    const misses = [];
+    // How many numbers were checked against their queries. Every claim, matched or not, is listed in the Check
+    // receipt; the card itself only reports what was checked.
+    let checked = 0;
     for (const c of claims) {
       const n = Math.max(1, numbersIn(c.text).length);
-      if (c.status === "checked") { checked += n; total += n; }
-      else if (c.status === "unmatched") { unmatched += n; total += n; misses.push(c); }
+      if (c.status === "checked") checked += n;
     }
-    if (total) {
+    if (checked) {
       const line = el("div", "claim-status");
-      line.append(el("span", unmatched ? "bad" : "ok", `${checked} of ${plural(total, "number")} checked.`));
-      if (unmatched) {
-        line.append(el("span", "", `${plural(unmatched, "number")} couldn't be matched to ${unmatched === 1 ? "its" : "their"} query. ${unmatched === 1 ? "It's" : "They're"} marked, not hidden.`));
-      }
+      line.append(el("span", "ok", `${plural(checked, "number")} checked against ${checked === 1 ? "its query" : "their queries"}.`));
       this.body.append(line);
-      if (misses.length) {
-        const ul = el("ul", "unmatched-list");
-        misses.forEach((c) => ul.append(el("li", "", `${c.text} (${this.label(c.query_id)})`)));
-        this.body.append(ul);
-      }
     }
     for (const [title, items] of [["Assumptions", a.assumptions], ["Caveats", a.caveats]]) {
       if (!items || !items.length) continue;
@@ -504,15 +496,19 @@ class RunView {
 
     // The check, in the receipts.
     if (claims.length) {
-      const inner = receipt(this.receipts(), this.receiptKey("check"), `Check · ${checked} of ${plural(total, "number")}`, unmatched ? `${unmatched} unmatched` : "", !!unmatched);
+      const inner = receipt(this.receipts(), this.receiptKey("check"), `Check · ${plural(checked, "number")} checked`, "", false);
       const ul = el("ul", "check-list");
       for (const c of claims) {
         const li = el("li", c.status, c.text);
         li.append(document.createTextNode(" "), el("span", "cite", this.label(c.query_id)));
+        if (claimStatus(c.status) !== "checked") {
+          li.append(document.createTextNode(" "), el("span", "cite", claimStatus(c.status) === "unmatched"
+            ? "· not found in that result" : "· not pinned to one cell"));
+        }
         ul.append(li);
       }
       inner.append(ul);
-      this.checkLine = { checked, total };
+      this.checkLine = { checked };
     }
 
     // Footer: the receipts this answer cites.
@@ -523,8 +519,8 @@ class RunView {
       chip.addEventListener("click", () => showReceipt(this.receiptKey(id)));
       this.foot.append(chip);
     }
-    if (claims.length && total) {
-      const chip = el("button", "qchip", `${checked} of ${plural(total, "number")} checked`);
+    if (claims.length && checked) {
+      const chip = el("button", "qchip", `${plural(checked, "number")} checked`);
       chip.type = "button";
       chip.addEventListener("click", () => showReceipt(this.receiptKey("check")));
       this.foot.append(chip);

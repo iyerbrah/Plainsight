@@ -1,0 +1,838 @@
+{
+  "model": "deepseek/deepseek-v4-flash-0731",
+  "pass": 2,
+  "when": "2026-12-14T16:10:14",
+  "budget_usd": 0.05,
+  "split": null,
+  "judge_model": "deepseek/deepseek-v4-flash",
+  "prices_as_of": "2026-12-13",
+  "limits": {
+    "tool_calls": 10,
+    "seconds": 90
+  },
+  "set": "charts",
+  "summary": {
+    "accuracy": 1.0,
+    "n": 12,
+    "passed": 12,
+    "skipped": 0,
+    "errors": 0,
+    "cost_usd": 0.010028,
+    "cost_per_item": 0.000836,
+    "p50_ms": 10420,
+    "p95_ms": 43778,
+    "steps_mean": 2.58,
+    "malformed_rate": 0.0,
+    "grounded_rate": 0.439,
+    "clarified": 0,
+    "details_stated": null,
+    "run_errors": 0
+  },
+  "items": [
+    {
+      "id": "ch01",
+      "set": "charts",
+      "question": "Which 5 categories have the highest revenue?",
+      "correct": true,
+      "wall_ms": 10421,
+      "runs": [
+        {
+          "status": "answered",
+          "steps": 2,
+          "malformed": 0,
+          "calls": 3,
+          "cost_usd": 0.00101639,
+          "latency_ms": 10420,
+          "input_tokens": 12169,
+          "cached_tokens": 4352,
+          "output_tokens": 1066,
+          "claims": 5,
+          "grounded": 5,
+          "summary": "The 5 highest-revenue product categories (by item price on delivered orders) are health_beauty (R$1,233,132), watches_gifts (R$1,166,177), bed_bath_table (R$1,023,435), sports_leisure (R$954,853) and computers_accessories (R$888,725). Health & beauty tops the list, just ahead of watches & gifts.",
+          "cannot_answer": false,
+          "assumptions": [
+            "Revenue is SUM(order_items.price) for orders with order_status = 'delivered', excluding freight.",
+            "Two Portuguese categories without an English translation row are excluded from the ranking."
+          ],
+          "caveats": [],
+          "claim_status": [
+            "checked",
+            "checked",
+            "checked",
+            "checked",
+            "checked"
+          ],
+          "claims_text": [
+            {
+              "text": "health_beauty is the top category with R$1,233,132 in revenue.",
+              "query_id": "q1",
+              "status": "checked"
+            },
+            {
+              "text": "watches_gifts is second with R$1,166,177.",
+              "query_id": "q1",
+              "status": "checked"
+            },
+            {
+              "text": "bed_bath_table is third with R$1,023,435.",
+              "query_id": "q1",
+              "status": "checked"
+            },
+            {
+              "text": "sports_leisure is fourth with R$954,853.",
+              "query_id": "q1",
+              "status": "checked"
+            },
+            {
+              "text": "computers_accessories is fifth with R$888,725.",
+              "query_id": "q1",
+              "status": "checked"
+            }
+          ],
+          "answer_query_id": "q1",
+          "answer_sql": "SELECT t.product_category_name_english AS category,\n       SUM(oi.price) AS revenue\nFROM order_items oi\nJOIN orders o ON o.order_id = oi.order_id\nJOIN products p ON p.product_id = oi.product_id\nLEFT JOIN product_category_name_translation t ON t.product_category_name = p.product_category_name\nWHERE o.order_status = 'delivered'\nGROUP BY t.product_category_name_english\nORDER BY revenue DESC\nLIMIT 5",
+          "clarify": null,
+          "guard_log": [
+            {
+              "query_id": "q1",
+              "sql": "SELECT t.product_category_name_english AS category,\n       SUM(oi.price) AS revenue\nFROM order_items oi\nJOIN orders o ON o.order_id = oi.order_id\nJOIN products p ON p.product_id = oi.product_id\nLEFT JOIN product_category_name_translation t ON t.product_category_name = p.product_category_name\nWHERE o.order_status = 'delivered'\nGROUP BY t.product_category_name_english\nORDER BY revenue DESC\nLIMIT 5",
+              "allowed": true
+            }
+          ],
+          "error": null
+        }
+      ],
+      "chart_type": "bar",
+      "chart_auto": false
+    },
+    {
+      "id": "ch02",
+      "set": "charts",
+      "question": "How many orders were placed each day in November 2017?",
+      "correct": true,
+      "wall_ms": 6406,
+      "runs": [
+        {
+          "status": "answered",
+          "steps": 2,
+          "malformed": 0,
+          "calls": 3,
+          "cost_usd": 0.00058155,
+          "latency_ms": 6406,
+          "input_tokens": 12651,
+          "cached_tokens": 11520,
+          "output_tokens": 726,
+          "claims": 3,
+          "grounded": 2,
+          "summary": "In November 2017, order counts per day ranged from 111 (Nov 1 and Nov 4) to 1,176 (Nov 24). Most days sat between roughly 110 and 280 orders, until a sharp spike starting Nov 24 (likely Black Friday). All 30 days of the month have data.",
+          "cannot_answer": false,
+          "assumptions": [
+            "All order statuses are counted; 'orders placed' uses order_purchase_timestamp in local Brazil time as recorded."
+          ],
+          "caveats": [],
+          "claim_status": [
+            "checked",
+            "checked",
+            "unmatched"
+          ],
+          "claims_text": [
+            {
+              "text": "Nov 24, 2017 had 1,176 orders, the month's peak.",
+              "query_id": "q1",
+              "status": "checked"
+            },
+            {
+              "text": "The lowest order counts were 111 on Nov 1 and Nov 4.",
+              "query_id": "q1",
+              "status": "checked"
+            },
+            {
+              "text": "The month total is the sum of the 30 daily counts (q1), about 7,274 orders.",
+              "query_id": "q1",
+              "status": "unmatched"
+            }
+          ],
+          "answer_query_id": "q1",
+          "answer_sql": "SELECT CAST(order_purchase_timestamp AS DATE) AS day, COUNT(*) AS orders\nFROM orders\nWHERE order_purchase_timestamp >= DATE '2017-11-01'\n  AND order_purchase_timestamp < DATE '2017-12-01'\nGROUP BY 1\nORDER BY 1",
+          "clarify": null,
+          "guard_log": [
+            {
+              "query_id": "q1",
+              "sql": "SELECT CAST(order_purchase_timestamp AS DATE) AS day, COUNT(*) AS orders\nFROM orders\nWHERE order_purchase_timestamp >= DATE '2017-11-01'\n  AND order_purchase_timestamp < DATE '2017-12-01'\nGROUP BY 1\nORDER BY 1",
+              "allowed": true
+            }
+          ],
+          "error": null
+        }
+      ],
+      "chart_type": "line",
+      "chart_auto": false
+    },
+    {
+      "id": "ch03",
+      "set": "charts",
+      "question": "How many orders are there in total?",
+      "correct": true,
+      "wall_ms": 3644,
+      "runs": [
+        {
+          "status": "answered",
+          "steps": 1,
+          "malformed": 0,
+          "calls": 2,
+          "cost_usd": 0.00026294,
+          "latency_ms": 3644,
+          "input_tokens": 7430,
+          "cached_tokens": 7168,
+          "output_tokens": 257,
+          "claims": 1,
+          "grounded": 1,
+          "summary": "There are 99,441 orders in the orders table.",
+          "cannot_answer": false,
+          "assumptions": [],
+          "caveats": [],
+          "claim_status": [
+            "checked"
+          ],
+          "claims_text": [
+            {
+              "text": "Total orders count is 99,441.",
+              "query_id": "q1",
+              "status": "checked"
+            }
+          ],
+          "answer_query_id": "q1",
+          "answer_sql": "SELECT COUNT(*) AS total_orders FROM orders",
+          "clarify": null,
+          "guard_log": [
+            {
+              "query_id": "q1",
+              "sql": "SELECT COUNT(*) AS total_orders FROM orders",
+              "allowed": true
+            }
+          ],
+          "error": null
+        }
+      ],
+      "chart_type": "kpi",
+      "chart_auto": true
+    },
+    {
+      "id": "ch04",
+      "set": "charts",
+      "question": "How are item prices distributed?",
+      "correct": true,
+      "wall_ms": 43778,
+      "runs": [
+        {
+          "status": "answered",
+          "steps": 4,
+          "malformed": 0,
+          "calls": 3,
+          "cost_usd": 0.00217611,
+          "latency_ms": 43778,
+          "input_tokens": 16459,
+          "cached_tokens": 3328,
+          "output_tokens": 3425,
+          "claims": 5,
+          "grounded": 0,
+          "summary": "Item prices on Olist are highly right-skewed: the median is R$74.99 while the mean is R$120.65, and a long tail runs up to R$6,735. Roughly 64% of items cost R$100 or less and 88% cost R$200 or less, so the histogram is dominated by a large mass of cheap items with a sparse but very expensive tail.",
+          "cannot_answer": false,
+          "assumptions": [],
+          "caveats": [],
+          "claim_status": [
+            "unmatched",
+            "unmatched",
+            "unmatched",
+            "unmatched",
+            "unmatched"
+          ],
+          "claims_text": [
+            {
+              "text": "Median item price is R$74.99 and the mean is R$120.65 (n = 112,650 items), showing strong right skew.",
+              "query_id": "p1",
+              "status": "unmatched"
+            },
+            {
+              "text": "Prices range from R$0.85 to R$6,735, with the middle half between R$39.90 (p25) and R$134.90 (p75).",
+              "query_id": "p1",
+              "status": "unmatched"
+            },
+            {
+              "text": "About 64% of items are priced at R$100 or less and 88% at R$200 or less.",
+              "query_id": "p1",
+              "status": "unmatched"
+            },
+            {
+              "text": "Only about 0.75% of items cost R$1,000 or more, and just a handful exceed R$5,000.",
+              "query_id": "p1",
+              "status": "unmatched"
+            },
+            {
+              "text": "The histogram of all 112,650 item prices shows one large peak in the low-price range and a thin tail toward R$6,735.",
+              "query_id": "q1",
+              "status": "unmatched"
+            }
+          ],
+          "answer_query_id": "q1",
+          "answer_sql": "SELECT price FROM order_items",
+          "clarify": null,
+          "guard_log": [
+            {
+              "query_id": "q1",
+              "sql": "SELECT price FROM order_items",
+              "allowed": true
+            }
+          ],
+          "error": null
+        }
+      ],
+      "chart_type": "histogram",
+      "chart_auto": false
+    },
+    {
+      "id": "ch05",
+      "set": "charts",
+      "question": "Is there a relationship between an item's price and its freight value?",
+      "correct": true,
+      "wall_ms": 9995,
+      "runs": [
+        {
+          "status": "answered",
+          "steps": 3,
+          "malformed": 0,
+          "calls": 4,
+          "cost_usd": 0.00079393,
+          "latency_ms": 9995,
+          "input_tokens": 18217,
+          "cached_tokens": 12544,
+          "output_tokens": 963,
+          "claims": 2,
+          "grounded": 2,
+          "summary": "Yes\u2014there is a moderate, statistically significant positive relationship between an item's price and its freight value. Across all 112,650 order items, the Pearson correlation is r = 0.41 and the Spearman rank correlation is 0.43 (both p < 0.0001). A linear model fits only modestly (r\u00b2 \u2248 0.17), meaning price explains about 17% of the variation in freight: on average freight rises by about R$0.036 for every extra R$1 in price, on top of a base of roughly R$15.69. The scatter is noisy, so freight is only loosely tied to price.",
+          "cannot_answer": false,
+          "assumptions": [],
+          "caveats": [
+            "This is a link (correlation), not proof that price causes freight; freight is driven largely by weight/dimensions/geography, not in this data."
+          ],
+          "claim_status": [
+            "checked",
+            "checked"
+          ],
+          "claims_text": [
+            {
+              "text": "Pearson correlation between price and freight_value is r = 0.4142 (n=112,650, p<0.0001); Spearman rho = 0.4342.",
+              "query_id": "p1",
+              "status": "checked"
+            },
+            {
+              "text": "Linear regression: each R$1 of price adds about R$0.0357 to freight (intercept R$15.69), r\u00b2 = 0.1716.",
+              "query_id": "p1",
+              "status": "checked"
+            }
+          ],
+          "answer_query_id": "q1",
+          "answer_sql": "SELECT price, freight_value FROM order_items",
+          "clarify": null,
+          "guard_log": [
+            {
+              "query_id": "q1",
+              "sql": "SELECT price, freight_value FROM order_items",
+              "allowed": true
+            }
+          ],
+          "error": null
+        }
+      ],
+      "chart_type": "scatter",
+      "chart_auto": false
+    },
+    {
+      "id": "ch06",
+      "set": "charts",
+      "question": "For the 5 states with the most orders, how many delivered orders were late and how many on time?",
+      "correct": true,
+      "wall_ms": 15196,
+      "runs": [
+        {
+          "status": "answered",
+          "steps": 2,
+          "malformed": 0,
+          "calls": 3,
+          "cost_usd": 0.0011609,
+          "latency_ms": 15196,
+          "input_tokens": 13636,
+          "cached_tokens": 11776,
+          "output_tokens": 2222,
+          "claims": 6,
+          "grounded": 0,
+          "summary": "Among delivered orders in the 5 states with the most orders, S\u00e3o Paulo had 2,387 late and 38,107 on time; Rio de Janeiro 1,664 late and 10,686 on time; Minas Gerais 637 late and 10,717 on time; Rio Grande do Sul 382 late and 4,962 on time; Paran\u00e1 246 late and 4,677 on time. Rio de Janeiro had the highest late share (~13%), Paran\u00e1 and Minas Gerais the lowest (~5-6%).",
+          "cannot_answer": false,
+          "assumptions": [
+            "Top 5 states ranked by total orders across all statuses.",
+            "Late means order_delivered_customer_date > order_estimated_delivery_date; on-time means delivered with delivery date on or before the estimated date.",
+            "8 delivered orders in these states (7 in SP, 1 in RS) lack a usable delivery/estimated date and fall into neither bucket."
+          ],
+          "caveats": [],
+          "claim_status": [
+            "unmatched",
+            "unmatched",
+            "unmatched",
+            "unmatched",
+            "unmatched",
+            "unmatched"
+          ],
+          "claims_text": [
+            {
+              "text": "S\u00e3o Paulo had 2,387 late and 38,107 on-time delivered orders (40,501 delivered).",
+              "query_id": "q1",
+              "status": "unmatched"
+            },
+            {
+              "text": "Rio de Janeiro had 1,664 late and 10,686 on-time delivered orders.",
+              "query_id": "q1",
+              "status": "unmatched"
+            },
+            {
+              "text": "Minas Gerais had 637 late and 10,717 on-time delivered orders.",
+              "query_id": "q1",
+              "status": "unmatched"
+            },
+            {
+              "text": "Rio Grande do Sul had 382 late and 4,962 on-time delivered orders.",
+              "query_id": "q1",
+              "status": "unmatched"
+            },
+            {
+              "text": "Paran\u00e1 had 246 late and 4,677 on-time delivered orders.",
+              "query_id": "q1",
+              "status": "unmatched"
+            },
+            {
+              "text": "The top 5 states by order count were SP (41,746), RJ (12,852), MG (11,635), RS (5,466), PR (5,045).",
+              "query_id": "q1",
+              "status": "unmatched"
+            }
+          ],
+          "answer_query_id": "q1",
+          "answer_sql": "WITH top_states AS (\n  SELECT c.customer_state, COUNT(*) AS n_orders\n  FROM orders o JOIN customers c ON o.customer_id = c.customer_id\n  GROUP BY c.customer_state\n  ORDER BY n_orders DESC\n  LIMIT 5\n)\nSELECT c.customer_state, t.n_orders,\n  COUNT(*) AS delivered,\n  SUM(CASE WHEN o.order_delivered_customer_date > o.order_estimated_delivery_date THEN 1 ELSE 0 END) AS late,\n  SUM(CASE WHEN o.order_delivered_customer_date <= o.order_estimated_delivery_date THEN 1 ELSE 0 END) AS on_time\nFROM orders o\nJOIN customers c ON o.customer_id = c.customer_id\nJOIN top_states t ON c.customer_state = t.customer_state\nWHERE o.order_status = 'delivered'\nGROUP BY c.customer_state, t.n_orders\nORDER BY delivered DESC",
+          "clarify": null,
+          "guard_log": [
+            {
+              "query_id": "q1",
+              "sql": "WITH top_states AS (\n  SELECT c.customer_state, COUNT(*) AS n_orders\n  FROM orders o JOIN customers c ON o.customer_id = c.customer_id\n  GROUP BY c.customer_state\n  ORDER BY n_orders DESC\n  LIMIT 5\n)\nSELECT c.customer_state, t.n_orders,\n  COUNT(*) AS delivered,\n  SUM(CASE WHEN o.order_delivered_customer_date > o.order_estimated_delivery_date THEN 1 ELSE 0 END) AS late,\n  SUM(CASE WHEN o.order_delivered_customer_date <= o.order_estimated_delivery_date THEN 1 ELSE 0 END) AS on_time\nFROM orders o\nJOIN customers c ON o.customer_id = c.customer_id\nJOIN top_states t ON c.customer_state = t.customer_state\nWHERE o.order_status = 'delivered'\nGROUP BY c.customer_state, t.n_orders\nORDER BY delivered DESC",
+              "allowed": true
+            }
+          ],
+          "error": null
+        }
+      ],
+      "chart_type": "stacked_bar",
+      "chart_auto": false
+    },
+    {
+      "id": "ch07",
+      "set": "charts",
+      "question": "How did monthly revenue change during 2017?",
+      "correct": true,
+      "wall_ms": 10735,
+      "runs": [
+        {
+          "status": "answered",
+          "steps": 3,
+          "malformed": 0,
+          "calls": 4,
+          "cost_usd": 0.00075207,
+          "latency_ms": 10735,
+          "input_tokens": 17901,
+          "cached_tokens": 15360,
+          "output_tokens": 1260,
+          "claims": 3,
+          "grounded": 1,
+          "summary": "Monthly delivered-order revenue grew strongly across 2017, from R$111,798 in January to a peak of R$987,765 in November, before pulling back to R$726,033 in December. Growth was steady through the spring and summer, with brief dips in April and June, then a surge in the final quarter.",
+          "cannot_answer": false,
+          "assumptions": [
+            "Revenue is SUM(order_items.price) for delivered orders only, dated by order_purchase_timestamp."
+          ],
+          "caveats": [
+            "January's relatively low number may partly reflect the tail of platform growth (data begins Sept 2016); the full 2017 series shows a clear upward trend."
+          ],
+          "claim_status": [
+            "checked",
+            "unmatched",
+            "unmatched"
+          ],
+          "claims_text": [
+            {
+              "text": "Monthly revenue started 2017 at R$111,798 in January and grew each month, hitting R$489,338 in May, R$648,248 in October, and its peak of R$987,765 in November.",
+              "query_id": "q1",
+              "status": "checked"
+            },
+            {
+              "text": "December revenue fell 26.5% from November's peak to R$726,033.",
+              "query_id": "p1",
+              "status": "unmatched"
+            },
+            {
+              "text": "From January to November, revenue grew about 784% (R$111,798 to R$987,765).",
+              "query_id": "p1",
+              "status": "unmatched"
+            }
+          ],
+          "answer_query_id": "q1",
+          "answer_sql": "SELECT strftime(order_purchase_timestamp, '%Y-%m') AS month,\n       COUNT(DISTINCT o.order_id) AS orders,\n       SUM(oi.price) AS revenue\nFROM orders o\nJOIN order_items oi ON o.order_id = oi.order_id\nWHERE o.order_status = 'delivered'\n  AND order_purchase_timestamp >= '2017-01-01'\n  AND order_purchase_timestamp < '2018-01-01'\nGROUP BY month\nORDER BY month",
+          "clarify": null,
+          "guard_log": [
+            {
+              "query_id": "q1",
+              "sql": "SELECT strftime(order_purchase_timestamp, '%Y-%m') AS month,\n       COUNT(DISTINCT o.order_id) AS orders,\n       SUM(oi.price) AS revenue\nFROM orders o\nJOIN order_items oi ON o.order_id = oi.order_id\nWHERE o.order_status = 'delivered'\n  AND order_purchase_timestamp >= '2017-01-01'\n  AND order_purchase_timestamp < '2018-01-01'\nGROUP BY month\nORDER BY month",
+              "allowed": true
+            }
+          ],
+          "error": null
+        }
+      ],
+      "chart_type": "line",
+      "chart_auto": false
+    },
+    {
+      "id": "ch08",
+      "set": "charts",
+      "question": "Which 10 sellers have the most orders?",
+      "correct": true,
+      "wall_ms": 6415,
+      "runs": [
+        {
+          "status": "answered",
+          "steps": 2,
+          "malformed": 0,
+          "calls": 3,
+          "cost_usd": 0.00063291,
+          "latency_ms": 6415,
+          "input_tokens": 12162,
+          "cached_tokens": 11264,
+          "output_tokens": 850,
+          "claims": 3,
+          "grounded": 2,
+          "summary": "The top 10 sellers by number of orders range from 1,854 down to 1,080 orders. The most prolific seller is 6560211a19b47992c3666cc44a7e94c0 with 1,854 orders, followed by 4a3ca9315b744ce9f8e9374361493884 (1,806) and cc419e0650a3c5ba77189a1882b7556a (1,706).",
+          "cannot_answer": false,
+          "assumptions": [
+            "Orders counted across all order statuses, since the question did not name a status."
+          ],
+          "caveats": [],
+          "claim_status": [
+            "unmatched",
+            "checked",
+            "checked"
+          ],
+          "claims_text": [
+            {
+              "text": "Seller 6560211a19b47992c3666cc44a7e94c0 has the most orders at 1,854.",
+              "query_id": "q1",
+              "status": "unmatched"
+            },
+            {
+              "text": "The 10th-ranked seller (3d871de0142ce09b7081e2b9d1733cb1) has 1,080 orders.",
+              "query_id": "q1",
+              "status": "checked"
+            },
+            {
+              "text": "The top 10 sellers range from 1,080 to 1,854 orders each.",
+              "query_id": "q1",
+              "status": "checked"
+            }
+          ],
+          "answer_query_id": "q1",
+          "answer_sql": "SELECT seller_id, COUNT(DISTINCT order_id) AS num_orders\nFROM order_items\nGROUP BY seller_id\nORDER BY num_orders DESC\nLIMIT 10",
+          "clarify": null,
+          "guard_log": [
+            {
+              "query_id": "q1",
+              "sql": "SELECT seller_id, COUNT(DISTINCT order_id) AS num_orders\nFROM order_items\nGROUP BY seller_id\nORDER BY num_orders DESC\nLIMIT 10",
+              "allowed": true
+            }
+          ],
+          "error": null
+        }
+      ],
+      "chart_type": "bar",
+      "chart_auto": false
+    },
+    {
+      "id": "ch09",
+      "set": "charts",
+      "question": "What is the average review score?",
+      "correct": true,
+      "wall_ms": 2884,
+      "runs": [
+        {
+          "status": "answered",
+          "steps": 1,
+          "malformed": 0,
+          "calls": 2,
+          "cost_usd": 0.00018552,
+          "latency_ms": 2884,
+          "input_tokens": 7307,
+          "cached_tokens": 6656,
+          "output_tokens": 259,
+          "claims": 1,
+          "grounded": 0,
+          "summary": "The average review score across all 99,224 reviews is 4.09 out of 5.",
+          "cannot_answer": false,
+          "assumptions": [],
+          "caveats": [],
+          "claim_status": [
+            "unmatched"
+          ],
+          "claims_text": [
+            {
+              "text": "Average review score is 4.09 across 99,224 reviews.",
+              "query_id": "q1",
+              "status": "unmatched"
+            }
+          ],
+          "answer_query_id": "q1",
+          "answer_sql": "SELECT AVG(review_score) AS avg_review_score, COUNT(*) AS n_reviews FROM order_reviews",
+          "clarify": null,
+          "guard_log": [
+            {
+              "query_id": "q1",
+              "sql": "SELECT AVG(review_score) AS avg_review_score, COUNT(*) AS n_reviews FROM order_reviews",
+              "allowed": true
+            }
+          ],
+          "error": null
+        }
+      ],
+      "chart_type": "kpi",
+      "chart_auto": true
+    },
+    {
+      "id": "ch10",
+      "set": "charts",
+      "question": "How many days does delivery usually take? Show me the spread.",
+      "correct": true,
+      "wall_ms": 12611,
+      "runs": [
+        {
+          "status": "answered",
+          "steps": 3,
+          "malformed": 0,
+          "calls": 4,
+          "cost_usd": 0.00099465,
+          "latency_ms": 12611,
+          "input_tokens": 17666,
+          "cached_tokens": 15872,
+          "output_tokens": 1695,
+          "claims": 4,
+          "grounded": 0,
+          "summary": "Delivery usually takes around 10\u201313 days. The median delivery time is 10 days and the average is 12.5 days; 50% of orders arrive between 7 and 16 days, and 90% within 23 days. A small share (4%) take more than 30 days, and a few extreme cases stretch to 210 days.",
+          "cannot_answer": false,
+          "assumptions": [
+            "Delivery time is order_delivered_customer_date minus order_purchase_timestamp in whole days.",
+            "Only orders with status 'delivered' and a recorded delivery date are counted (96,470 orders)."
+          ],
+          "caveats": [],
+          "claim_status": [
+            "unmatched",
+            "unmatched",
+            "unmatched",
+            "unmatched"
+          ],
+          "claims_text": [
+            {
+              "text": "Median delivery time is 10 days; mean is 12.5 days across 96,470 delivered orders.",
+              "query_id": "p1",
+              "status": "unmatched"
+            },
+            {
+              "text": "50% of orders arrive between 7 and 16 days (IQR).",
+              "query_id": "p1",
+              "status": "unmatched"
+            },
+            {
+              "text": "90% of orders arrive within 23 days.",
+              "query_id": "p1",
+              "status": "unmatched"
+            },
+            {
+              "text": "Only 4% of deliveries take more than 30 days; the longest took 210 days.",
+              "query_id": "p1",
+              "status": "unmatched"
+            }
+          ],
+          "answer_query_id": "q1",
+          "answer_sql": "SELECT date_diff('day', order_purchase_timestamp, order_delivered_customer_date) AS delivery_days\nFROM orders\nWHERE order_status = 'delivered' AND order_delivered_customer_date IS NOT NULL",
+          "clarify": null,
+          "guard_log": [
+            {
+              "query_id": "q1",
+              "sql": "SELECT date_diff('day', order_purchase_timestamp, order_delivered_customer_date) AS delivery_days\nFROM orders\nWHERE order_status = 'delivered' AND order_delivered_customer_date IS NOT NULL",
+              "allowed": true
+            }
+          ],
+          "error": null
+        }
+      ],
+      "chart_type": "histogram",
+      "chart_auto": false
+    },
+    {
+      "id": "ch11",
+      "set": "charts",
+      "question": "Why did orders jump in Nov 2017?",
+      "correct": true,
+      "wall_ms": 17254,
+      "runs": [
+        {
+          "status": "answered",
+          "steps": 6,
+          "malformed": 0,
+          "calls": 4,
+          "cost_usd": 0.00095052,
+          "latency_ms": 17253,
+          "input_tokens": 20993,
+          "cached_tokens": 16896,
+          "output_tokens": 2507,
+          "claims": 3,
+          "grounded": 0,
+          "summary": "Nov 2017's jump is driven by Brazil's Black Friday, which fell on Nov 24, 2017. November was at a normal ~150\u2013230 orders/day until the 23rd, then spiked to 1,176 orders on Nov 24 (~5\u20136x baseline) and stayed elevated for days after. The Black Friday weekend (Nov 24\u201327) produced ~2,066 orders, about 28% of the month's ~7,300, and made Nov 2017 the highest month in the entire dataset (7,544 orders). The lift was broad across categories, not from any single product.",
+          "cannot_answer": false,
+          "assumptions": [],
+          "caveats": [
+            "The monthly total in q1 (7,544) is slightly higher than the Nov 1\u201330 window total in q5 (7,277); the ~270-order gap is timestamps near the month boundaries that group into '2017-11' but fall just outside the date-window filter \u2014 immaterial to the conclusion.",
+            "The data cannot show external events like the 2017 Black Friday ad campaign or demand drivers, only that the single-day spike aligns exactly with the event."
+          ],
+          "claim_status": [
+            "unmatched",
+            "unmatched",
+            "unmatched"
+          ],
+          "claims_text": [
+            {
+              "text": "Nov 2017 was the highest month in the dataset at 7,544 orders, up from 4,631 in Oct.",
+              "query_id": "q2",
+              "status": "unmatched"
+            },
+            {
+              "text": "Daily orders stayed at ~150\u2013230 through Nov 23, then jumped to 1,176 on Nov 24 (Black Friday).",
+              "query_id": "q3",
+              "status": "unmatched"
+            },
+            {
+              "text": "The Black Friday weekend (Nov 24\u201327) accounted for 2,066 of the ~7,277 November orders (~28%).",
+              "query_id": "q5",
+              "status": "unmatched"
+            }
+          ],
+          "answer_query_id": "q3",
+          "answer_sql": "SELECT order_purchase_timestamp::date AS d, COUNT(*) AS orders\nFROM orders WHERE order_purchase_timestamp BETWEEN '2017-11-01' AND '2017-11-30'\nGROUP BY d ORDER BY d",
+          "clarify": null,
+          "guard_log": [
+            {
+              "query_id": "q1",
+              "sql": "SELECT strftime(order_purchase_timestamp, '%Y-%m') AS month, COUNT(*) AS orders\nFROM orders\nGROUP BY month ORDER BY month",
+              "allowed": true
+            },
+            {
+              "query_id": "q2",
+              "sql": "SELECT strftime(order_purchase_timestamp, '%Y-%m') AS month, COUNT(*) AS orders\nFROM orders GROUP BY month ORDER BY orders DESC LIMIT 5",
+              "allowed": true
+            },
+            {
+              "query_id": "q3",
+              "sql": "SELECT order_purchase_timestamp::date AS d, COUNT(*) AS orders\nFROM orders WHERE order_purchase_timestamp BETWEEN '2017-11-01' AND '2017-11-30'\nGROUP BY d ORDER BY d",
+              "allowed": true
+            },
+            {
+              "query_id": "q4",
+              "sql": "WITH cat AS (\n  SELECT o.order_id, o.order_purchase_timestamp, oi.product_id\n  FROM orders o JOIN order_items oi USING(order_id)\n  WHERE o.order_purchase_timestamp BETWEEN '2017-10-01' AND '2017-11-30'\n)\nSELECT strftime(order_purchase_timestamp,'%Y-%m') AS month,\n       COALESCE(t.product_category_name_english,'unknown') AS cat,\n       COUNT(DISTINCT c.order_id) AS orders\nFROM cat c LEFT JOIN products p USING(product_id)\nLEFT JOIN product_category_name_translation t ON p.product_category_name=t.product_category_name\nGROUP BY month, cat ORDER BY month, orders DESC",
+              "allowed": true
+            },
+            {
+              "query_id": "q5",
+              "sql": "SELECT\n  (SELECT COUNT(*) FROM orders WHERE order_purchase_timestamp BETWEEN '2017-11-24' AND '2017-11-27') AS bf_weekend,\n  (SELECT COUNT(*) FROM orders WHERE order_purchase_timestamp BETWEEN '2017-11-01' AND '2017-11-30') AS nov_total,\n  (SELECT COUNT(*) FROM orders WHERE order_purchase_timestamp BETWEEN '2017-11-01' AND '2017-11-30')/(SELECT COUNT(*) FROM orders WHERE order_purchase_timestamp BETWEEN '2017-11-24' AND '2017-11-27') AS ratio",
+              "allowed": true
+            }
+          ],
+          "error": null
+        }
+      ],
+      "chart_type": "line",
+      "chart_auto": false
+    },
+    {
+      "id": "ch12",
+      "set": "charts",
+      "question": "How many orders used each payment type?",
+      "correct": true,
+      "wall_ms": 6439,
+      "runs": [
+        {
+          "status": "answered",
+          "steps": 2,
+          "malformed": 0,
+          "calls": 3,
+          "cost_usd": 0.00052082,
+          "latency_ms": 6439,
+          "input_tokens": 11691,
+          "cached_tokens": 11008,
+          "output_tokens": 746,
+          "claims": 5,
+          "grounded": 5,
+          "summary": "Credit card dominates: 76,505 orders paid with credit card, followed by boleto (19,784), voucher (3,866), debit card (1,528), and 'not_defined' (3). An order can be paid with more than one payment type, so these counts overlap slightly; the counts sum to more than the 99,441 total orders.",
+          "cannot_answer": false,
+          "assumptions": [],
+          "caveats": [],
+          "claim_status": [
+            "checked",
+            "checked",
+            "checked",
+            "checked",
+            "checked"
+          ],
+          "claims_text": [
+            {
+              "text": "Credit card was used by 76,505 orders.",
+              "query_id": "q1",
+              "status": "checked"
+            },
+            {
+              "text": "Boleto was used by 19,784 orders.",
+              "query_id": "q1",
+              "status": "checked"
+            },
+            {
+              "text": "Voucher was used by 3,866 orders.",
+              "query_id": "q1",
+              "status": "checked"
+            },
+            {
+              "text": "Debit card was used by 1,528 orders.",
+              "query_id": "q1",
+              "status": "checked"
+            },
+            {
+              "text": "3 orders had payment type not_defined.",
+              "query_id": "q1",
+              "status": "checked"
+            }
+          ],
+          "answer_query_id": "q1",
+          "answer_sql": "SELECT payment_type, COUNT(DISTINCT order_id) AS orders\nFROM order_payments\nGROUP BY payment_type\nORDER BY orders DESC",
+          "clarify": null,
+          "guard_log": [
+            {
+              "query_id": "q1",
+              "sql": "SELECT payment_type, COUNT(DISTINCT order_id) AS orders\nFROM order_payments\nGROUP BY payment_type\nORDER BY orders DESC",
+              "allowed": true
+            }
+          ],
+          "error": null
+        }
+      ],
+      "chart_type": "bar",
+      "chart_auto": false
+    }
+  ]
+}
