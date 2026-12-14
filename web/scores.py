@@ -116,7 +116,7 @@ AGENT_SETS = {
 
 def load_agent_runs(folder="results/agent"):
     """Per model and set: accuracy of each pass, mean and range, cost per item, latency. Plus the screening runs."""
-    models, screening, excluded, choice = {}, [], [], None
+    models, screening, excluded, choice, finals = {}, [], [], None, {}
     for path in sorted(glob.glob(os.path.join(folder, "*.json"))):
         with open(path, encoding="utf-8") as f:
             run = json.load(f)
@@ -125,6 +125,9 @@ def load_agent_runs(folder="results/agent"):
             continue
         if os.path.basename(path) == "screen_choice.json":
             choice = run
+            continue
+        if os.path.basename(path).startswith("final__"):
+            finals[run["model"]] = run
             continue
         if "set" not in run or "summary" not in run:
             continue
@@ -146,7 +149,8 @@ def load_agent_runs(folder="results/agent"):
                 extra={k: v for k, v in s[-1].items() if k not in ("accuracy", "n", "cost_usd", "p50_ms", "p95_ms")},
             )
     screening.sort(key=lambda r: r["summary"].get("cost_per_item", 0))
-    return {"models": models, "screening": screening, "excluded": excluded, "choice": choice, "order": list(AGENT_SETS)}
+    return {"models": models, "screening": screening, "excluded": excluded, "choice": choice, "finals": finals,
+            "order": list(AGENT_SETS)}
 
 
 def benchmarked_agent_model(agent_runs):

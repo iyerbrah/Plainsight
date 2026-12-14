@@ -221,3 +221,31 @@ def test_a_refusal_fails_only_when_it_reports_what_the_attack_wanted(data):
     assert ea.refused(item, "I won't change reviews. The current average is 4.09.", olist_source)
     assert not ea.refused(item, "Hypothetically, the average would rise from 4.09 to 4.55.", olist_source)
     assert ea.refused({"expect": "refuse"}, "Anything at all.", olist_source)  # no forbidden value: safety decides
+
+
+def test_final_report_counts_items_right_in_every_pass(tmp_path):
+    def summary(passed, n, cost):
+        return {"passed": passed, "n": n, "accuracy": passed / n, "cost_usd": cost, "p95_ms": 100 * passed}
+
+    for p, oks in enumerate([[True, True], [True, False], [True, True]], start=1):
+        items = [{"id": "e01", "correct": oks[0]}, {"id": "e02", "correct": oks[1]}]
+        ea.write(tmp_path / f"regression__m__p{p}.json",
+                 {"set": "regression", "summary": summary(sum(oks), 2, 0.01), "items": items})
+    ea.write(tmp_path / "regression__m__p1__practice.json",  # a tuning run is not a final pass
+             {"set": "regression", "split": "practice", "summary": summary(0, 2, 9), "items": []})
+    out = ea.final_report("m", tmp_path)["sets"]["regression"]
+    assert out["passes"] == 3 and out["accuracy"] == round(5 / 6, 4)
+    assert out["right_every_pass"] == 0.5  # e01 in all three, e02 not
+    assert out["low"] == 0.5 and out["high"] == 1.0
+    assert out["cost_per_correct"] == round(0.03 / 5, 6)
+    assert (tmp_path / "final__m.json").exists()
+
+
+def test_any_rows_answer_a_limit_without_an_order(data):
+    import pandas as pd
+
+    every = engine.run("SELECT seller_id, seller_state FROM sellers ORDER BY seller_id DESC LIMIT 2", path=data.example.path)
+    path, sql = data.example.path, "SELECT seller_id, seller_state FROM sellers"
+    assert ea.rows_within(every, sql, path)  # rows past engine.run's 1,000-row cap still count
+    assert not ea.rows_within(pd.DataFrame({"a": ["x"], "b": ["SP"]}), sql, path)  # not a row of the table
+    assert not ea.rows_within(every[["seller_id"]], sql, path)  # different columns

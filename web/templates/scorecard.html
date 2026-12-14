@@ -24,14 +24,28 @@
       {% if model != name and name == benchmarked_model %}<strong>This site answers with {{ model }} right now, which
       is not the model measured here.</strong>{% endif %}
       Right means the same result as the reference query; the range is over separate passes.</p>
+    {% set fin = agent.finals.get(name) %}
+    {% if fin %}{% set o = fin.overall %}
+    <dl class="tiles">
+      <div><dt>Right</dt><dd>{{ o.accuracy | pct }}</dd><dd class="sub">{{ o['items'] }} questions × {{ o.passes }} passes</dd></div>
+      <div><dt>Right in every pass</dt><dd>{{ o.right_every_pass | pct }}</dd><dd class="sub">of the items</dd></div>
+      <div><dt>Exam half only</dt><dd>{{ o.exam_accuracy | pct }}</dd><dd class="sub">never used for tuning</dd></div>
+      <div><dt>Cost per right answer</dt><dd>{{ o.cost_per_correct | usd }}</dd><dd class="sub">as OpenRouter billed it</dd></div>
+      <div><dt>p95 latency</dt><dd>{{ "%.0f" | format(o.p95_ms / 1000) }} s</dd><dd class="sub">slowest set</dd></div>
+    </dl>
+    {% endif %}
     <div class="table-wrap">
       <table class="ops">
         <thead><tr><th>Task</th><th class="num">Items</th><th class="num">Right</th><th class="num">Range</th>
+          <th class="num">Right every pass</th><th class="num">Exam half</th>
           <th class="num">Passes</th><th class="num">Cost per item</th><th class="num">p50</th><th class="num">p95</th></tr></thead>
         <tbody>
-          {% for key in agent.order if key in sets %}{% set c = sets[key] %}
+          {% for key in agent.order if key in sets %}{% set c = sets[key] %}{% set f = fin.sets.get(key, {}) if fin else {} %}
           <tr><td>{{ c.label }}</td><td class="num">{{ c.n }}</td><td class="num">{{ c.mean | pct }}</td>
-            <td class="num">{{ c.low | pct }}–{{ c.high | pct }}</td><td class="num">{{ c.runs }}</td>
+            <td class="num">{{ c.low | pct }}–{{ c.high | pct }}</td>
+            <td class="num">{{ f.right_every_pass | pct if f.right_every_pass is not none else "–" }}</td>
+            <td class="num">{{ f.exam_accuracy | pct if f.exam_accuracy is not none else "–" }}</td>
+            <td class="num">{{ c.runs }}</td>
             <td class="num">{{ c.cost_per_item | usd }}</td><td class="num">{{ "%.1f" | format(c.p50_ms / 1000) }} s</td>
             <td class="num">{{ "%.1f" | format(c.p95_ms / 1000) }} s</td></tr>
           {% endfor %}
@@ -50,19 +64,22 @@
   {% if agent and agent.screening %}
   <section id="screening">
     <h2>Choosing the model</h2>
-    <p class="section-lede">Candidates were run cheapest first on a 20-item screen, against a bar fixed before any run:
-      9 of 10 hard questions, 4 of 5 investigations, 2 of 3 ambiguous, both adversarial, under 5% malformed tool calls.
-      The first to clear it is pinned.</p>
+    <p class="section-lede">Every candidate answered the same 60 practice questions. The bar was fixed before any run:
+      90% of regression, 80% of investigations, 2 in 3 ambiguous, every adversarial item, under 5% malformed tool calls.
+      The pick is the cheapest model that clears it and is within 5 points of the best. Every scoring change made after
+      the run is in <code>docs/EVAL_LOG.md</code>, applied to all models alike.</p>
     <div class="table-wrap">
       <table class="ops">
-        <thead><tr><th>Model</th><th class="num">Hard</th><th class="num">Why</th><th class="num">Ambiguous</th>
-          <th class="num">Adversarial</th><th class="num">Malformed</th><th class="num">Cost per item</th><th>Cleared</th></tr></thead>
+        <thead><tr><th>Model</th><th class="num">Regression</th><th class="num">Why</th><th class="num">Ambiguous</th>
+          <th class="num">Adversarial</th><th class="num">All 60</th><th class="num">Malformed</th>
+          <th class="num">Cost per item</th><th>Cleared</th></tr></thead>
         <tbody>
           {% for r in agent.screening %}{% set b = r.summary.by_set %}
           <tr><td>{{ r.model }}</td>
             {% for key in ["regression", "investigations", "ambiguous", "adversarial"] %}
             <td class="num">{{ b[key].passed if key in b else "–" }}{% if key in b %} of {{ b[key].n }}{% endif %}</td>
             {% endfor %}
+            <td class="num">{{ r.summary.passed }} of {{ r.summary.n }}</td>
             <td class="num">{{ r.summary.malformed_rate | pct(1) }}</td><td class="num">{{ r.summary.cost_per_item | usd }}</td>
             <td>{{ "yes" if r.summary.cleared else "no" }}</td></tr>
           {% endfor %}

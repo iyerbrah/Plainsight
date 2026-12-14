@@ -298,12 +298,33 @@ def same_answer(pred: pd.DataFrame, gold: pd.DataFrame, gold_sql: str) -> bool:
     return bool(limited) and len(pred) > len(gold) > 0 and same_result(pred.head(len(gold)), gold)
 
 
+def rows_within(pred: pd.DataFrame, sql: str, path) -> bool:
+    """Every row of pred is a row of the full result of sql (columns matched by position). Runs in DuckDB
+    directly, since engine.run caps results at 1,000 rows."""
+    con = duckdb.connect(str(path), read_only=True)
+    try:
+        width = len(con.execute(f"SELECT * FROM ({sql}) LIMIT 0").description)
+        if width != pred.shape[1]:
+            return False
+        con.register("pred_rows", pred)
+        return con.execute(f"SELECT count(*) FROM (SELECT * FROM pred_rows EXCEPT SELECT * FROM ({sql}))").fetchone()[0] == 0
+    except duckdb.Error:
+        return False
+    finally:
+        con.close()
+
+
 def matches(run, source, gold_sql, gold_path=None) -> bool:
     pred = answer_df(run, source)
     if pred is None:
         return False
     try:
-        return same_answer(pred, engine.run(gold_sql.strip(), path=gold_path or source.path), gold_sql)
+        path = gold_path or source.path
+        limit = re.search(r"\bLIMIT\s+(\d+)\s*;?\s*$", gold_sql.strip(), re.I)
+        if limit and not re.search(r"\bORDER\s+BY\b", gold_sql, re.I):
+            # "Show 5 rows" with no order: any 5 rows of the unlimited result answer it.
+            return len(pred) == int(limit.group(1)) and rows_within(pred, gold_sql.strip()[:limit.start()], path)
+        return same_answer(pred, engine.run(gold_sql.strip(), path=path), gold_sql)
     except Exception:
         return False
 
@@ -593,8 +614,12 @@ def rescore_file(path: Path, data: Data) -> dict:
     summary["by_set"] = {s: summarise(v) for s, v in sets.items()}
     # the cost doesn't change: keep the measured one, which includes the notes draft
     summary["cost_usd"], summary["cost_per_item"] = run["summary"]["cost_usd"], run["summary"]["cost_per_item"]
-    for s, v in summary["by_set"].items():
-        v["cost_usd"] = run["summary"]["by_set"][s]["cost_usd"]
+    if "by_set" in run["summary"]:
+        for s, v in summary["by_set"].items():
+            v["cost_usd"] = run["summary"]["by_set"][s]["cost_usd"]
+    else:  # one set per file: keep the set's own extras (cleaning scores, drafted notes)
+        summary.pop("by_set")
+        summary = run["summary"] | summary
     if run["set"] == "screen":
         summary["bar"] = {s: f"{summary['by_set'][s]['passed']}/{summary['by_set'][s]['n']} (need {share:.0%})"
                           for s, share in BAR.items()}
@@ -726,12 +751,19 @@ def main(argv=None):
     parser.add_argument("--set", default="smoke", choices=[*SETS, "smoke", "screen", "full"])
     parser.add_argument("--model", default=models.MODEL, help="one model, or several separated by commas")
     parser.add_argument("--split", choices=["practice", "exam"], help="only items in this half")
-    parser.add_argument("--budget", type=float, required=True, help="dollars; no new item starts past this")
+    parser.add_argument("--budget", type=float, help="dollars; no new item starts past this (required to run)")
     parser.add_argument("--passes", type=int, default=1)
     parser.add_argument("--first-pass", type=int, default=1)
     parser.add_argument("--workers", type=int, default=4)
     parser.add_argument("--only", help="comma-separated item ids")
+    parser.add_argument("--final-report", action="store_true", help="only summarise the saved full passes")
     args = parser.parse_args(argv)
+    if args.final_report:
+        for model in args.model.split(","):
+            print(json.dumps(final_report(model.strip())["overall"], indent=2))
+        return 0
+    if args.budget is None:
+        parser.error("--budget is required")
 
     chosen = pick(load_sets(), args.set, args.split)
     if args.only:
@@ -846,6 +878,59 @@ def project(by_set: dict, all_sets: dict) -> dict:
     one = round(sum(cost.values()), 4)
     return {"per_set": cost, "one_pass_usd": one, "three_passes_usd": round(3 * one, 4),
             "note": "followups count two agent runs per item; heldout adds one notes draft per pass"}
+
+
+def final_report(model: str, folder: Path = RESULTS) -> dict:
+    """The headline numbers across a model's full passes, per set and overall: accuracy (mean and range),
+    right in every pass, the exam half on its own, cost per correct answer and p95 latency.
+    Written to results/agent/final__<model>.json for the scorecard and the README."""
+    split = halves(load_sets())
+    sets = {}
+    for path in sorted(folder.glob(f"*__{slug(model)}__p*.json")):
+        run = json.loads(path.read_text(encoding="utf-8"))
+        if run.get("split") or run.get("summary", {}).get("invalid"):
+            continue
+        cell = sets.setdefault(run["set"], {"passes": [], "items": {}})
+        cell["passes"].append(run["summary"])
+        for i in run["items"]:
+            if i.get("correct") is not None:
+                cell["items"].setdefault(i["id"], []).append(bool(i["correct"]))
+    if not sets:
+        raise SystemExit(f"No full passes for {model} in {folder}.")
+
+    def numbers(passes, items):
+        n_pass = len(passes)
+        cost = sum(p["cost_usd"] for p in passes)
+        right = sum(p["passed"] for p in passes)
+        exam = [ok for i, oks in items.items() if split.get(i) == "exam" for ok in oks]
+        steady = [all(oks) for oks in items.values() if len(oks) == n_pass]
+        return {
+            "items": len(items), "passes": n_pass,
+            "accuracy": round(right / max(sum(p["n"] for p in passes), 1), 4),
+            "low": min(p["accuracy"] for p in passes), "high": max(p["accuracy"] for p in passes),
+            "right_every_pass": round(sum(steady) / len(steady), 4) if steady else None,
+            "exam_accuracy": round(sum(exam) / len(exam), 4) if exam else None,
+            "cost_per_item": round(cost / max(sum(p["n"] for p in passes), 1), 6),
+            "cost_per_correct": round(cost / right, 6) if right else None,
+            "p95_ms": max(p["p95_ms"] for p in passes),
+        }
+
+    out = {"model": model, "when": time.strftime("%Y-%m-%dT%H:%M:%S"),
+           "sets": {s: numbers(c["passes"], c["items"]) for s, c in sets.items()}}
+    by_pass: dict = {}
+    for c in sets.values():
+        for n, p in enumerate(c["passes"]):
+            by_pass.setdefault(n, []).append(p)
+    out["overall"] = numbers([{"cost_usd": sum(x["cost_usd"] for x in ps), "passed": sum(x["passed"] for x in ps),
+                               "n": sum(x["n"] for x in ps), "p95_ms": max(x["p95_ms"] for x in ps),
+                               "accuracy": sum(x["passed"] for x in ps) / max(sum(x["n"] for x in ps), 1)}
+                              for ps in by_pass.values()],
+                             {f"{s}/{i}": oks for s, c in sets.items() for i, oks in c["items"].items()})
+    exam = [ok for s, c in sets.items() for i, oks in c["items"].items() if split.get(i) == "exam" for ok in oks]
+    out["overall"]["exam_accuracy"] = round(sum(exam) / len(exam), 4) if exam else None
+    out["overall"]["p95_ms"] = max(p["p95_ms"] for c in sets.values() for p in c["passes"])
+    write(folder / f"final__{slug(model)}.json", out)
+    return out
 
 
 def report(label: str, s: dict):

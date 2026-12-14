@@ -482,3 +482,20 @@ table.ops td { font-size: 0.88rem; }
 .issue.info { background: var(--paper); }
 h2.part { margin-top: 56px; padding-top: 32px; border-top: 1px solid var(--line); }
 #agent .table-wrap, #screening .table-wrap { max-height: none; }
+
+/* Headline figures on the scorecard */
+dl.tiles {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(9.5rem, 1fr));
+  gap: 0.75rem;
+  margin: 1rem 0 1.25rem;
+}
+dl.tiles > div {
+  background: var(--card);
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  padding: 0.75rem 0.9rem;
+}
+dl.tiles dt { color: var(--muted); font-size: 0.85rem; }
+dl.tiles dd { margin: 0.2rem 0 0; font-size: 1.5rem; font-weight: 650; color: var(--ink); font-variant-numeric: tabular-nums; }
+dl.tiles dd.sub { font-size: 0.8rem; font-weight: 400; color: var(--muted); margin-top: 0.1rem; }

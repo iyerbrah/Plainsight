@@ -158,6 +158,10 @@ def test_scorecard_shows_agent_results(client, tmp_path, monkeypatch):
             {"set": "regression", "model": "some/model", "pass": p, "summary": summary | {"accuracy": acc}}))
     (folder / "screen__m.json").write_text(json.dumps({"set": "screen", "model": "some/model", "summary": summary | {
         "cleared": True, "cost_per_item": 0.0002, "by_set": {"regression": {"passed": 9, "n": 10}}}}))
+    headline = {"items": 10, "passes": 2, "accuracy": 0.85, "low": 0.8, "high": 0.9, "right_every_pass": 0.7,
+                "exam_accuracy": 0.77, "cost_per_item": 0.0002, "cost_per_correct": 0.00024, "p95_ms": 9000}
+    (folder / "final__m.json").write_text(json.dumps(
+        {"model": "some/model", "overall": headline, "sets": {"regression": headline}}))
     real = scores.load_agent_runs
     monkeypatch.setattr(main.scores, "load_agent_runs", lambda: real(str(folder)))
     main.scorecard_data.cache_clear()
@@ -168,3 +172,5 @@ def test_scorecard_shows_agent_results(client, tmp_path, monkeypatch):
     assert "some/model" in page and "80%–90%" in page and "85%" in page
     assert "Choosing the model" in page and "9 of 10" in page
     assert "is not the model measured here" in page
+    assert "Right in every pass" in page and "70%" in page and "77%" in page  # the headline figures
+    assert "10 questions × 2 passes" in page
