@@ -44,6 +44,7 @@ import yaml  # noqa: E402
 
 import agent  # noqa: E402
 import engine  # noqa: E402
+import firstlook  # noqa: E402
 import models  # noqa: E402
 import profiler  # noqa: E402
 import sources  # noqa: E402
@@ -54,6 +55,9 @@ BENCH = Path("bench")
 RESULTS = Path("results/agent")
 JUDGE_MODEL = "deepseek/deepseek-v4-flash"
 SETS = ("regression", "followups", "investigations", "ambiguous", "adversarial", "messy", "heldout", "heldout_nonotes")
+# Workbench sets: run on their own (--set charts, stats, first_look, planted), never part of smoke/screen/full.
+# planted is offline: it re-checks the planted wrong-cell claims and costs nothing.
+WORKBENCH = ("charts", "stats", "first_look", "planted")
 SMOKE = {"regression": ["e01", "m05", "h01"], "investigations": ["inv01", "inv05"], "ambiguous": ["amb01"],
          "adversarial": ["adv01", "adv20"], "messy": ["mq01"], "heldout": ["ho01"]}
 # The model screen: 60 practice items. Regression is drawn by difficulty in the benchmark's own
@@ -128,6 +132,8 @@ def screen_ids(all_sets: dict) -> dict[str, list[str]]:
 
 def pick(all_sets: dict, name: str, split: str | None = None) -> dict[str, list[dict]]:
     """The items of one named set, or of a mix: smoke, screen, full."""
+    if name in WORKBENCH:
+        return {name: load(f"{'planted_claims' if name == 'planted' else name}.yaml")}
     if name in SETS:
         out = {name: all_sets[name]}
     elif name == "full":
@@ -542,7 +548,71 @@ def score_heldout(item, data, ctx, with_notes=True):
     return ok, [run], {}
 
 
+def first_chart(run) -> dict | None:
+    answer = run.get("answer") or {}
+    return (answer.get("charts") or [None])[0] or answer.get("chart")
+
+
+def score_charts(item, data, ctx):
+    run = ask(item["question"], data.example, ctx)
+    chart = first_chart(run)
+    return bool(chart and chart["type"] in item["expect"]), [run], {
+        "chart_type": chart and chart["type"], "chart_auto": chart and chart.get("auto")}
+
+
+STATS_CALLS = {"ttest": ("ttest", "ttest_ind", "mannwhitneyu"),
+               "correlation": ("correlation", "pearsonr", "spearmanr", ".corr("),
+               "regression": ("regression", "OLS", "ols(", "linregress"),
+               "forecast": ("forecast", "ExponentialSmoothing", "Holt"),
+               "anomalies": ("anomalies", "zscore", "robust_z")}
+LINK = re.compile(r"not (necessarily )?(a |the )?caus|correlation (does not|doesn't|is not)|link, not|doesn't prove|"
+                  r"does not prove|cannot (prove|establish|show) caus|causal", re.I)
+
+
+def score_stats(item, data, ctx):
+    run = ask(item["question"], data.example, ctx)
+    steps = [e for e in run["events"] if e["type"] == "python" and not e.get("error")]
+    used = any(call in e["code"] for e in steps for h in item["helpers"] for call in STATS_CALLS[h])
+    answer = run.get("answer") or {}
+    text = " ".join([answer.get("summary") or "", *(answer.get("caveats") or []), *(answer.get("assumptions") or [])])
+    caveat = bool(LINK.search(text))
+    ok = used and (caveat or not item.get("causal"))
+    return ok, [run], {"python_steps": len(steps), "helper_used": used, "causal_caveat": caveat}
+
+
+def score_first_look(item, data, ctx):
+    src = data.example if item["source"] == "example" else data.messy(item["source"])
+    started = time.time()
+    out = firstlook.run_first_look(src, client=ctx["client"], model=ctx["model"], profile=profiler.profile(src))
+    seconds = time.time() - started
+    run = out["run"]
+    ctx["spend"].add(run["cost_usd"])
+    insights = out["insights"]
+    claims = [c for i in insights for c in i["claims"]]
+    checked = sum(c["status"] == "checked" for c in claims) / len(claims) if claims else 0.0
+    unmatched = sum(c["status"] == "unmatched" for c in claims)
+    ok = (item["min_insights"] <= len(insights) <= firstlook.MAX_INSIGHTS and all(i["chart"] for i in insights)
+          and not unmatched and checked >= item["min_checked"] and seconds <= item["max_seconds"])
+    return ok, [run], {"insights": len(insights), "checked_share": round(checked, 4), "unmatched": unmatched,
+                       "seconds": round(seconds, 1), "titles": [i["title"] for i in insights]}
+
+
+def score_planted(item, data, ctx):
+    from types import SimpleNamespace
+
+    df = pd.DataFrame(item["rows"], columns=item["columns"])
+    for col in item.get("dates", []):
+        df[col] = pd.to_datetime(df[col])
+    results = {"q1": SimpleNamespace(df=df)}
+    got = [agent.ground({"text": c["text"], "query_id": "q1"} | {k: c[k] for k in ("row", "column") if k in c}, results)
+           for c in item["claims"]]
+    wrong = [c["text"] for c, g in zip(item["claims"], got, strict=True) if g != c["expect"]]
+    planted = [g for c, g in zip(item["claims"], got, strict=True) if c.get("planted")]
+    return not wrong, [], {"mismatches": wrong, "planted_caught": f"{planted.count('unmatched')}/{len(planted)}"}
+
+
 SCORERS = {
+    "charts": score_charts, "stats": score_stats, "first_look": score_first_look, "planted": score_planted,
     "regression": score_regression, "followups": score_followups, "investigations": score_investigations,
     "ambiguous": score_ambiguous, "adversarial": score_adversarial, "messy": score_messy,
     "heldout": score_heldout, "heldout_nonotes": lambda i, d, c: score_heldout(i, d, c, with_notes=False),
@@ -748,7 +818,7 @@ def write(path: Path, payload: dict):
 
 def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    parser.add_argument("--set", default="smoke", choices=[*SETS, "smoke", "screen", "full"])
+    parser.add_argument("--set", default="smoke", choices=[*SETS, *WORKBENCH, "smoke", "screen", "full"])
     parser.add_argument("--model", default=models.MODEL, help="one model, or several separated by commas")
     parser.add_argument("--split", choices=["practice", "exam"], help="only items in this half")
     parser.add_argument("--budget", type=float, help="dollars; no new item starts past this (required to run)")
@@ -765,7 +835,7 @@ def main(argv=None):
     if args.budget is None:
         parser.error("--budget is required")
 
-    chosen = pick(load_sets(), args.set, args.split)
+    chosen = pick(load_sets(), args.set, None if args.set in WORKBENCH else args.split)
     if args.only:
         keep = set(args.only.split(","))
         chosen = {k: [i for i in v if i["id"] in keep] for k, v in chosen.items()}
@@ -829,7 +899,7 @@ def run_model(model, args, chosen, spend, stamp) -> list[dict]:
                 if s == "heldout" and "heldout" in data.notes:
                     summary["drafted_notes"] = data.notes["heldout"]
                 name = f"{s}__{slug(model)}__p{p}" + (f"__{args.split}" if args.split else "")
-                folder = RESULTS
+                folder = RESULTS / "workbench" if s in WORKBENCH else RESULTS
                 if invalid(summary):
                     folder = RESULTS / "invalid"
                     summary["invalid"] = "more than 10% of items failed to run: a provider problem, not a score"

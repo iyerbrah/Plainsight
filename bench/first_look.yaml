@@ -1,0 +1,6 @@
+# First look after upload: one run per source. Passes when it returns between min_insights and 5 insight
+# cards, every card has a chart, no claim is unmatched, at least min_checked of the claims are checked, and
+# it finishes within max_seconds. Scored by evaluate_agent.py --set first_look.
+- {id: fl01, source: example, min_insights: 3, min_checked: 0.6, max_seconds: 60}
+- {id: fl02, source: [demo_shop.xlsx], min_insights: 3, min_checked: 0.6, max_seconds: 60}
+- {id: fl03, source: [orders.csv, order_items.csv, products.csv], min_insights: 3, min_checked: 0.6, max_seconds: 60}
