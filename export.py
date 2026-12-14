@@ -17,6 +17,7 @@ import io
 import json
 import re
 import time
+import warnings
 import zipfile
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -164,6 +165,10 @@ def draw_chart(spec, df, ax=None):
         plt.setp(labels, rotation=45 if len(labels) > 6 else 0, ha="right" if len(labels) > 6 else "center")
     if len(ys) > 1 and kind == "line":
         ax.legend()
+    plain = plt.FuncFormatter(lambda v, _: f"{v:,.0f}" if abs(v) >= 1000 else f"{v:g}")
+    ax.yaxis.set_major_formatter(plain)  # 1,200,000 rather than 1.2 with "1e6" in the corner
+    if kind == "scatter" and pd.api.types.is_numeric_dtype(df[x]):
+        ax.xaxis.set_major_formatter(plain)
     ax.set_title(spec.get("title") or "", loc="left")
     ax.set_xlabel(spec.get("x_title") or x or "")
     ax.set_ylabel(spec.get("y_title") or (", ".join(ys) if kind != "histogram" else "count"))
@@ -443,9 +448,10 @@ def _answer_md(f: Finding) -> str:
     claims = a.get("claims") or []
     if claims:
         checked = sum(c.get("status") == "checked" for c in claims)
+        n = sum(c.get("status") != "no numbers" for c in claims)
         lines = [f"- {_md_text(c.get('text'))} ({CLAIM_STATUS.get(c.get('status'), 'not checked')}, "
                  f"{_md_text(f.label(c.get('query_id')))})" for c in claims]
-        parts.append(f"**Numbers:** {checked} of {len(claims)} checked against their query.\n\n" + "\n".join(lines))
+        parts.append(f"**Numbers:** {checked} of {n} checked against their query.\n\n" + "\n".join(lines))
     if a.get("assumptions"):
         parts.append("**Assumptions**\n\n" + _bullets(a["assumptions"]))
     if a.get("caveats"):
@@ -646,16 +652,19 @@ FONT_DIR = Path(matplotlib.get_data_path()) / "fonts" / "ttf"
 
 
 def _chart_png(spec: dict, df: pd.DataFrame) -> bytes | None:
+    """One chart as a PNG. A Figure of its own, not pyplot's shared state, so requests can draw at once."""
+    from matplotlib.figure import Figure
+
     try:
-        fig, ax = plt.subplots(figsize=(8, 4.2) if spec.get("type") != "kpi" else (6, 2.0), dpi=150)
-        draw_chart(spec, df, ax=ax)
-        out = io.BytesIO()
-        fig.savefig(out, format="png", facecolor="white")
-        return out.getvalue()
+        with warnings.catch_warnings():
+            warnings.simplefilter("ignore")
+            fig = Figure(figsize=(8, 4.2) if spec.get("type") != "kpi" else (6, 2.0), dpi=150)
+            draw_chart(spec, df, ax=fig.subplots())
+            out = io.BytesIO()
+            fig.savefig(out, format="png", facecolor="white")
+            return out.getvalue()
     except Exception:
         return None
-    finally:
-        plt.close("all")
 
 
 def report_pdf(store, run_id: str, source_name: str | None = None, text_out: list | None = None) -> bytes | None:
@@ -750,6 +759,8 @@ def report_pdf(store, run_id: str, source_name: str | None = None, text_out: lis
     para("Every number marked checked was matched against the query that produced it.", 10, color=MUTED)
 
     for i, f in enumerate(fs, 1):
+        if i > 1 and pdf.get_y() > pdf.h * 0.62:  # don't strand a question's heading at the foot of a page
+            pdf.add_page()
         pdf.ln(4)
         pdf.set_draw_color(227, 224, 214)
         pdf.line(pdf.l_margin, pdf.get_y(), pdf.l_margin + width, pdf.get_y())
@@ -770,7 +781,8 @@ def report_pdf(store, run_id: str, source_name: str | None = None, text_out: lis
         claims = a.get("claims") or []
         if claims:
             checked = sum(c.get("status") == "checked" for c in claims)
-            para(f"{checked} of {len(claims)} number{'s' if len(claims) != 1 else ''} checked", 10, "B", MUTED)
+            n = sum(c.get("status") != "no numbers" for c in claims)
+            para(f"{checked} of {n} number{'s' if n != 1 else ''} checked", 10, "B", MUTED)
             for c in claims:
                 status = CLAIM_STATUS.get(c.get("status"), "not checked")
                 line = f"{c.get('text')}  ({status}; {f.label(c.get('query_id'))})"
@@ -804,4 +816,6 @@ def report_pdf(store, run_id: str, source_name: str | None = None, text_out: lis
                 elif step.get("ms") is not None:
                     para(f"Ran in {step['ms']:,} ms", 8.5, color=MUTED)
                 pdf.ln(2.5)
-    return bytes(pdf.output())
+    with warnings.catch_warnings():  # glyphs the fonts lack (CJK, emoji) are left out, not fatal
+        warnings.simplefilter("ignore")
+        return bytes(pdf.output())
