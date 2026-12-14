@@ -129,9 +129,12 @@ def _read_file(kind: str, filename: str, data: bytes, tmp: Path) -> list[tuple[s
             sep = csv.Sniffer().sniff(text, delimiters=",;\t|").delimiter
         except csv.Error:
             sep = "\t" if filename.lower().endswith(".tsv") else ","
+        # Title lines above the header ("Sales report, March") are skipped, as in a spreadsheet.
+        lines = text.lstrip("\ufeff").splitlines()[:20]
+        skip = header_row(list(csv.reader(lines, delimiter=sep))) if lines else 0
         for encoding in ("utf-8-sig", "latin-1"):
             try:
-                df = pd.read_csv(io.BytesIO(data), sep=sep, encoding=encoding, low_memory=False,
+                df = pd.read_csv(io.BytesIO(data), sep=sep, encoding=encoding, low_memory=False, skiprows=skip,
                                  **cleaning.CSV_READ_KWARGS)
                 break
             except UnicodeDecodeError:
@@ -195,6 +198,35 @@ def _text(v) -> str | None:
     return text if text.strip() else (None if text == "" else text)
 
 
+DATE_HEADER = re.compile(r"date|day|time|_at$|_on$|^when|dob|birth|signup|joined|created|updated|month")
+EXCEL_SERIALS = (20_000, 80_000)  # Excel day numbers for 1954 to 2119
+
+
+def header_row(rows: list[list]) -> int:
+    """Where the header is, skipping titles and notes above it ("Sales report: March"): leading rows that are
+    empty or fill at most half as many cells as a typical row of the first 20. A header with a blank name or
+    two still counts as the header."""
+    filled = [sum(v is not None and str(v).strip() != "" for v in r) for r in rows[:20]]
+    counts = [f for f in filled if f]
+    if not counts or max(counts) < 2:
+        return 0
+    typical = max(set(counts), key=lambda f: (counts.count(f), f))
+    return next((i for i, f in enumerate(filled) if f and not (f < typical and f <= max(1, typical // 2))), 0)
+
+
+def _serials_to_dates(body: list[list], j: int):
+    """A date column whose cells weren't formatted as dates holds Excel day numbers (46025 = 2 Jan 2026)."""
+    from openpyxl.utils.datetime import from_excel
+
+    numbers = [r[j] for r in body if isinstance(r[j], (int, float)) and not isinstance(r[j], bool)]
+    if not numbers or sum(EXCEL_SERIALS[0] <= n <= EXCEL_SERIALS[1] for n in numbers) < 0.8 * len(numbers):
+        return
+    for r in body:
+        v = r[j]
+        if isinstance(v, (int, float)) and not isinstance(v, bool) and EXCEL_SERIALS[0] <= v <= EXCEL_SERIALS[1]:
+            r[j] = from_excel(v)
+
+
 def _read_excel(filename: str, data: bytes) -> list[tuple[str, pd.DataFrame]]:
     """Each sheet with data becomes a table "<file>_<sheet>". Every value is read as text, the way a CSV is,
     so cleaning sees what the cells show. Title rows above the header are skipped."""
@@ -208,19 +240,20 @@ def _read_excel(filename: str, data: bytes) -> list[tuple[str, pd.DataFrame]]:
     out = []
     try:
         for sheet in book.worksheets:
-            rows = [[_text(v) for v in row] for row in sheet.iter_rows(values_only=True)]
+            rows = [[None if _text(v) is None else v for v in row] for row in sheet.iter_rows(values_only=True)]
             while rows and not any(v is not None for v in rows[-1]):
                 rows.pop()
             if not rows:
                 continue
             width = max(max((i + 1 for i, v in enumerate(r) if v is not None), default=0) for r in rows)
-            rows = [(r + [None] * width)[:width] for r in rows]
-            # The header is the first row about as full as the fullest of the first 20 rows; rows above it are
-            # titles or notes ("Sales report, March").
-            filled = [sum(v is not None for v in r) for r in rows[:20]]
-            start = next(i for i, f in enumerate(filled) if f >= 0.6 * max(filled))
-            header, body = rows[start], rows[start + 1:]
-            df = pd.DataFrame(body, columns=[h if h is not None else "" for h in header], dtype=object)
+            rows = [(list(r) + [None] * width)[:width] for r in rows]
+            start = header_row([[_text(v) for v in r] for r in rows[:20]])
+            header = [_text(h) or "" for h in rows[start]]
+            body = rows[start + 1:]
+            for j, name in enumerate(header):
+                if DATE_HEADER.search(name.lower()):
+                    _serials_to_dates(body, j)
+            df = pd.DataFrame([[_text(v) for v in r] for r in body], columns=header, dtype=object)
             out.append((sheet.title, df))
     finally:
         book.close()

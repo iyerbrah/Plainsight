@@ -14,6 +14,21 @@
 
 {% block content %}
 <div class="page" id="source" data-source="{{ source.id }}">
+  {%- set n = namespace(rows=0, review=0, auto=0, flags=0) -%}
+  {%- for t in source.tables %}{% set n.rows = n.rows + t.rows %}{% endfor -%}
+  {%- for i in source.issues -%}
+    {%- if i.flag_only %}{% set n.flags = n.flags + 1 -%}
+    {%- elif i.fix and i.routine %}{% set n.auto = n.auto + 1 -%}
+    {%- elif i.fix or i.action %}{% set n.review = n.review + 1 %}{% endif -%}
+  {%- endfor -%}
+  {%- set tables = source.tables | length %}
+  <p class="intake-summary" id="source-summary">{{ tables }} table{{ "" if tables == 1 else "s" }},
+    {{- " " ~ "{:,}".format(n.rows) }} row{{ "" if n.rows == 1 else "s" }}.
+    {%- if n.review %} {{ n.review }} fix{{ "" if n.review == 1 else "es" }} to review
+      {%- if n.auto %}, {{ n.auto }} applied on upload{% endif %}.
+    {%- elif n.auto %} {{ n.auto }} type fix{{ "" if n.auto == 1 else "es" }} applied on upload, nothing else to review.
+    {%- else %} Nothing to fix.{% endif %}
+    {%- if n.flags %} {{ n.flags }} thing{{ "" if n.flags == 1 else "s" }} flagged.{% endif %}</p>
   <section>
     <h2>Tables</h2>
     <div class="scroll">

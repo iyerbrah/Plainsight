@@ -424,7 +424,8 @@ LAST = ["Sharma", "Iyer", "Patel", "Khan", "Reddy", "Das", "Nair", "Gupta", "Sin
 def demo_shop(path: Path = DEMO) -> Path:
     """bench/messy/demo_shop.xlsx: two sheets that join on customer_id, messy the way a real export is.
 
-    orders (180 rows, under a title row): order dates in three formats, cities in mixed case with stray
+    orders (180 rows, under a title row): order dates in three text formats, plus real date cells and bare
+    Excel day numbers, cities in mixed case with stray
     spaces, prices with rupee signs and thousands separators, one units_sold of -5, and one order entered
     twice under a new order_id. customers (60 rows): one rating of 7 on a 1-5 scale.
     """
@@ -447,6 +448,10 @@ def demo_shop(path: Path = DEMO) -> Path:
         style = i % 3
         when = day.isoformat() if style == 0 else day.strftime("%d/%m/%Y") if style == 1 else (
             f"{day.day} {MONTHS[day.month - 1]} {day.year}")
+        if i % 20 == 7:
+            when = (day - dt.date(1899, 12, 30)).days  # an Excel day number in a cell not formatted as a date
+        elif i % 20 == 13:
+            when = dt.datetime(day.year, day.month, day.day)  # a real date cell
         customer = customers[int(rng.integers(len(customers)))]
         city = home[customer]
         spelling = rng.random()
