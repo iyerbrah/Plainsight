@@ -1,0 +1,2852 @@
+{
+  "model": "deepseek/deepseek-v4-flash-0731",
+  "pass": 2,
+  "when": "2026-12-14T19:19:33",
+  "budget_usd": 0.66,
+  "split": null,
+  "judge_model": "deepseek/deepseek-v4-flash",
+  "prices_as_of": "2026-12-13",
+  "limits": {
+    "tool_calls": 10,
+    "seconds": 90
+  },
+  "set": "investigations",
+  "summary": {
+    "accuracy": 0.7,
+    "n": 30,
+    "passed": 21,
+    "skipped": 0,
+    "errors": 0,
+    "cost_usd": 0.090883,
+    "cost_per_item": 0.003029,
+    "p50_ms": 31169,
+    "p95_ms": 53611,
+    "steps_mean": 5.3,
+    "malformed_rate": 0.0063,
+    "grounded_rate": 0.7619,
+    "clarified": 0,
+    "details_stated": 0.6154,
+    "run_errors": 0
+  },
+  "items": [
+    {
+      "id": "inv01",
+      "set": "investigations",
+      "question": "Why did the number of orders jump in November 2017?",
+      "correct": true,
+      "wall_ms": 39738,
+      "runs": [
+        {
+          "status": "answered",
+          "steps": 8,
+          "malformed": 0,
+          "calls": 7,
+          "cost_usd": 0.00428468,
+          "latency_ms": 39730,
+          "input_tokens": 58045,
+          "cached_tokens": 49664,
+          "output_tokens": 6948,
+          "claims": 8,
+          "grounded": 7,
+          "summary": "The November 2017 jump is almost entirely explained by Black Friday. November had 7,544 orders vs 4,631 in October (+62.9%), and the spike is concentrated on Nov 24\u201327: that four-day Black Friday/Cyber Monday window alone accounts for 2,469 orders \u2014 32.7% of the whole month. Nov 24 itself hit 1,176 orders, about 5\u00d7 the ~236/day average for the rest of the month. The increase was broad-based, with every top category roughly doubling from October (e.g., bed_bath_table 445\u2192817, furniture_decor 270\u2192547), and December fell back to 5,673 orders \u2014 consistent with a seasonal sales event rather than a data glitch.",
+          "cannot_answer": false,
+          "assumptions": [
+            "'Why the jump' is answered by the timing and composition of the November 2017 order spike; Black Friday 2017 in Brazil was Nov 24.",
+            "Order counts include all order statuses, per the counting rule."
+          ],
+          "caveats": [
+            "This shows a strong association in timing with the Black Friday sales event; the data has no marketing/campaign information, so it cannot prove the event caused the jump.",
+            "No November 2016 data exists, so a year-over-year comparison is not possible."
+          ],
+          "claim_status": [
+            "checked",
+            "unmatched",
+            "checked",
+            "checked",
+            "checked",
+            "checked",
+            "checked",
+            "checked"
+          ],
+          "claims_text": [
+            {
+              "text": "November 2017 had 7,544 orders.",
+              "query_id": "p1",
+              "status": "checked"
+            },
+            {
+              "text": "The Nov 24-27 Black Friday window alone had 2,469 orders.",
+              "query_id": "p1",
+              "status": "unmatched"
+            },
+            {
+              "text": "That window is 32.7% of November's total orders.",
+              "query_id": "p1",
+              "status": "checked"
+            },
+            {
+              "text": "November orders were 62.9% higher than October's.",
+              "query_id": "p1",
+              "status": "checked"
+            },
+            {
+              "text": "Nov 24 (Black Friday) alone had 1,176 orders.",
+              "query_id": "p1",
+              "status": "checked"
+            },
+            {
+              "text": "Nov 24 was 5.0 times a typical pre-Black-Friday day in November.",
+              "query_id": "p1",
+              "status": "checked"
+            },
+            {
+              "text": "bed_bath_table orders rose from 445 in October to 817 in November.",
+              "query_id": "q5",
+              "status": "checked"
+            },
+            {
+              "text": "December 2017 fell back to 5,673 orders.",
+              "query_id": "q1",
+              "status": "checked"
+            }
+          ],
+          "answer_query_id": "q6",
+          "answer_sql": "SELECT\n  COUNT(*) FILTER (WHERE order_purchase_timestamp >= '2017-11-01' AND order_purchase_timestamp < '2017-12-01') AS nov_orders,\n  COUNT(*) FILTER (WHERE order_purchase_timestamp >= '2017-11-24' AND order_purchase_timestamp < '2017-11-28') AS bf_window_orders,\n  COUNT(*) FILTER (WHERE order_purchase_timestamp >= '2017-10-01' AND order_purchase_timestamp < '2017-11-01') AS oct_orders\nFROM orders\nWHERE order_purchase_timestamp >= '2017-10-01' AND order_purchase_timestamp < '2017-12-01'",
+          "clarify": null,
+          "sent_back": [
+            "24",
+            "27",
+            "445"
+          ],
+          "guard_log": [
+            {
+              "query_id": "q1",
+              "sql": "SELECT date_trunc('month', order_purchase_timestamp) AS month, COUNT(*) AS orders\nFROM orders\nGROUP BY 1 ORDER BY 1",
+              "allowed": true
+            },
+            {
+              "query_id": "q2",
+              "sql": "SELECT date_trunc('day', order_purchase_timestamp)::date AS day, COUNT(*) AS orders\nFROM orders\nWHERE order_purchase_timestamp >= '2017-10-01' AND order_purchase_timestamp < '2017-12-01'\nGROUP BY 1 ORDER BY 1",
+              "allowed": true
+            },
+            {
+              "query_id": "q3",
+              "sql": "SELECT day, orders FROM (\n  SELECT date_trunc('day', order_purchase_timestamp)::date AS day, COUNT(*) AS orders\n  FROM orders\n  WHERE order_purchase_timestamp >= '2017-11-20' AND order_purchase_timestamp < '2017-12-01'\n  GROUP BY 1 ORDER BY 1) t",
+              "allowed": true
+            },
+            {
+              "query_id": "q4",
+              "sql": "WITH cat_orders AS (\n  SELECT o.order_id, o.order_purchase_timestamp,\n         COALESCE(t.product_category_name_english, 'unknown') AS cat\n  FROM orders o\n  JOIN order_items i ON o.order_id = i.order_id\n  LEFT JOIN products p ON i.product_id = p.product_id\n  LEFT JOIN product_category_name_translation t ON p.product_category_name = t.product_category_name\n  WHERE o.order_purchase_timestamp >= '2017-10-01' AND o.order_purchase_timestamp < '2017-12-01'\n)\nSELECT cat,\n       SUM(CASE WHEN order_purchase_timestamp >= '2017-10-01' AND order_purchase_timestamp < '2017-11-01' THEN 1 ELSE 0 END) AS oct_orders,\n       SUM(CASE WHEN order_purchase_timestamp >= '2017-11-01' AND order_purchase_timestamp < '2017-12-01' THEN 1 ELSE 0 END) AS nov_orders\nFROM cat_orders GROUP BY cat\nORDER BY nov_orders DESC LIMIT 15",
+              "allowed": true
+            },
+            {
+              "query_id": "q5",
+              "sql": "WITH base AS (\n  SELECT o.order_id, o.order_purchase_timestamp,\n         COALESCE(t.product_category_name_english, 'unknown') AS cat\n  FROM orders o\n  JOIN order_items i ON o.order_id = i.order_id\n  LEFT JOIN products p ON i.product_id = p.product_id\n  LEFT JOIN product_category_name_translation t ON p.product_category_name = t.product_category_name\n  WHERE o.order_purchase_timestamp >= '2017-10-01' AND o.order_purchase_timestamp < '2017-12-01'\n)\nSELECT cat,\n       COUNT(DISTINCT CASE WHEN order_purchase_timestamp < '2017-11-01' THEN order_id END) AS oct_orders,\n       COUNT(DISTINCT CASE WHEN order_purchase_timestamp >= '2017-11-01' THEN order_id END) AS nov_orders,\n       COUNT(DISTINCT CASE WHEN order_purchase_timestamp >= '2017-11-24' AND order_purchase_timestamp < '2017-11-27' THEN order_id END) AS bf_window_orders\nFROM base GROUP BY cat ORDER BY nov_orders DESC LIMIT 12",
+              "allowed": true
+            },
+            {
+              "query_id": "q6",
+              "sql": "SELECT\n  COUNT(*) FILTER (WHERE order_purchase_timestamp >= '2017-11-01' AND order_purchase_timestamp < '2017-12-01') AS nov_orders,\n  COUNT(*) FILTER (WHERE order_purchase_timestamp >= '2017-11-24' AND order_purchase_timestamp < '2017-11-28') AS bf_window_orders,\n  COUNT(*) FILTER (WHERE order_purchase_timestamp >= '2017-10-01' AND order_purchase_timestamp < '2017-11-01') AS oct_orders\nFROM orders\nWHERE order_purchase_timestamp >= '2017-10-01' AND order_purchase_timestamp < '2017-12-01'",
+              "allowed": true
+            }
+          ],
+          "error": null
+        }
+      ],
+      "findings": {
+        "inv01.oct": true,
+        "inv01.nov": true,
+        "inv01.peak_day": true,
+        "inv01.peak_count": true
+      },
+      "judge_cost_usd": 0.0
+    },
+    {
+      "id": "inv02",
+      "set": "investigations",
+      "question": "Late deliveries spiked in February and March 2018. What happened, and which part of the delivery got slower?",
+      "correct": false,
+      "wall_ms": 63010,
+      "runs": [
+        {
+          "status": "answered",
+          "steps": 9,
+          "malformed": 0,
+          "calls": 6,
+          "cost_usd": 0.00814957,
+          "latency_ms": 52141,
+          "input_tokens": 85279,
+          "cached_tokens": 55808,
+          "output_tokens": 10945,
+          "claims": 5,
+          "grounded": 3,
+          "summary": "For orders placed in February and March 2018, the late rate jumped to 16.0% and 21.4% (vs 6.6% in January and 5.3% in April). The slowdown happened almost entirely in the final leg\u2014time from the seller handing the package to the carrier until the customer received it\u2014and not in payment approval or seller-to-carrier preparation. The median carrier-transit time for February orders was 11.0 days vs the ~7.0-day norm of 2017, the promised delivery window did not get shorter, and late Feb\u2013Mar orders sat in transit a median 27.3 days vs 8.4 for on-time orders. The slowdown was nationwide but heaviest outside S\u00e3o Paulo (Rio de Janeiro's median transit nearly doubled, 8.2 to 16.1 days).",
+          "cannot_answer": false,
+          "assumptions": [
+            "The 'February and March 2018' spike refers to when orders were placed (order_purchase_timestamp); grouping by delivery date shifts the peak to March-April 2018 (15.8% and 18.6%).",
+            "Late = order_delivered_customer_date after order_estimated_delivery_date; delivered orders only.",
+            "Delivery stages: purchase to approval, approval to carrier handoff, carrier to customer."
+          ],
+          "caveats": [
+            "This shows the slowdown was in the carrier leg, but the data cannot name the carrier company or the cause (strike, weather, capacity) behind it.",
+            "The state comparison uses customer state; most sellers sit in SP, so shorter SP transit partly reflects distance."
+          ],
+          "claim_status": [
+            "checked",
+            "checked",
+            "unmatched",
+            "checked",
+            "unmatched"
+          ],
+          "claims_text": [
+            {
+              "text": "Late rate by purchase month: 16.0% for February 2018 orders and 21.4% for March 2018, vs 6.6% in January and 5.3% in April 2018.",
+              "query_id": "q3",
+              "status": "checked"
+            },
+            {
+              "text": "Median carrier transit time (seller handoff to customer) rose to 11.02 days for February 2018 purchases, vs ~7.0-7.4 days through mid-2017.",
+              "query_id": "q4",
+              "status": "checked"
+            },
+            {
+              "text": "For Feb-Mar 2018 purchases, late orders spent a median 27.25 days in carrier transit vs 8.42 days for on-time orders; seller-to-carrier time differed only slightly (2.56 vs 2.03 days) and approval time was the same (0.02).",
+              "query_id": "q6",
+              "status": "unmatched"
+            },
+            {
+              "text": "The promised delivery window did not tighten: median promise was 24.26 days (Feb) and 21.32 days (Mar), in line with 2017's 22-23 days, so the spike is not a promise/dataset artifact.",
+              "query_id": "q5",
+              "status": "checked"
+            },
+            {
+              "text": "The transit slowdown was broad but far worse outside S\u00e3o Paulo: Rio de Janeiro median carrier time went 8.19 to 16.05 days, Minas Gerais 6.84 to 10.93, while S\u00e3o Paulo only 4.78 to 5.92.",
+              "query_id": "q7",
+              "status": "unmatched"
+            }
+          ],
+          "answer_query_id": "q4",
+          "answer_sql": "WITH d AS (\n  SELECT order_id,\n         date_trunc('month', order_purchase_timestamp) AS purch_month,\n         date_diff('second', order_purchase_timestamp, order_approved_at) / 86400.0 AS approval_days,\n         date_diff('second', order_approved_at, order_delivered_carrier_date) / 86400.0 AS to_carrier_days,\n         date_diff('second', order_delivered_carrier_date, order_delivered_customer_date) / 86400.0 AS carrier_days,\n         date_diff('second', order_purchase_timestamp, order_delivered_customer_date) / 86400.0 AS total_days\n  FROM orders\n  WHERE order_status = 'delivered'\n    AND order_delivered_customer_date IS NOT NULL\n    AND order_approved_at IS NOT NULL\n    AND order_delivered_carrier_date IS NOT NULL\n)\nSELECT purch_month,\n       COUNT(*) AS n,\n       ROUND(AVG(approval_days), 2) AS avg_approval_days,\n       ROUND(MEDIAN(approval_days), 2) AS med_approval_days,\n       ROUND(AVG(to_carrier_days), 2) AS avg_to_carrier_days,\n       ROUND(MEDIAN(to_carrier_days), 2) AS med_to_carrier_days,\n       ROUND(AVG(carrier_days), 2) AS avg_carrier_days,\n       ROUND(MEDIAN(carrier_days), 2) AS med_carrier_days,\n       ROUND(AVG(total_days), 2) AS avg_total_days,\n       ROUND(MEDIAN(total_days), 2) AS med_total_days\nFROM d\nGROUP BY 1\nORDER BY 1",
+          "clarify": null,
+          "sent_back": null,
+          "guard_log": [
+            {
+              "query_id": "q1",
+              "sql": "SELECT date_trunc('month', order_delivered_customer_date) AS month,\n       COUNT(*) AS delivered,\n       SUM(CASE WHEN order_delivered_customer_date > order_estimated_delivery_date THEN 1 ELSE 0 END) AS late,\n       ROUND(100.0 * SUM(CASE WHEN order_delivered_customer_date > order_estimated_delivery_date THEN 1 ELSE 0 END) / COUNT(*), 1) AS late_pct\nFROM orders\nWHERE order_status = 'delivered'\n  AND order_delivered_customer_date IS NOT NULL\nGROUP BY 1\nORDER BY 1",
+              "allowed": true
+            },
+            {
+              "query_id": "q2",
+              "sql": "WITH d AS (\n  SELECT order_id,\n         date_trunc('month', order_delivered_customer_date) AS deliv_month,\n         date_diff('second', order_purchase_timestamp, order_approved_at) / 86400.0 AS approval_days,\n         date_diff('second', order_approved_at, order_delivered_carrier_date) / 86400.0 AS to_carrier_days,\n         date_diff('second', order_delivered_carrier_date, order_delivered_customer_date) / 86400.0 AS carrier_days,\n         date_diff('second', order_purchase_timestamp, order_delivered_customer_date) / 86400.0 AS total_days\n  FROM orders\n  WHERE order_status = 'delivered'\n    AND order_delivered_customer_date IS NOT NULL\n    AND order_approved_at IS NOT NULL\n    AND order_delivered_carrier_date IS NOT NULL\n)\nSELECT deliv_month,\n       COUNT(*) AS n,\n       ROUND(AVG(approval_days), 2) AS avg_approval_days,\n       ROUND(MEDIAN(approval_days), 2) AS med_approval_days,\n       ROUND(AVG(to_carrier_days), 2) AS avg_to_carrier_days,\n       ROUND(MEDIAN(to_carrier_days), 2) AS med_to_carrier_days,\n       ROUND(AVG(carrier_days), 2) AS avg_carrier_days,\n       ROUND(MEDIAN(carrier_days), 2) AS med_carrier_days,\n       ROUND(AVG(total_days), 2) AS avg_total_days,\n       ROUND(MEDIAN(total_days), 2) AS med_total_days\nFROM d\nGROUP BY 1\nORDER BY 1",
+              "allowed": true
+            },
+            {
+              "query_id": "q3",
+              "sql": "SELECT date_trunc('month', order_purchase_timestamp) AS month,\n       COUNT(*) AS delivered,\n       SUM(CASE WHEN order_delivered_customer_date > order_estimated_delivery_date THEN 1 ELSE 0 END) AS late,\n       ROUND(100.0 * SUM(CASE WHEN order_delivered_customer_date > order_estimated_delivery_date THEN 1 ELSE 0 END) / COUNT(*), 1) AS late_pct\nFROM orders\nWHERE order_status = 'delivered'\n  AND order_delivered_customer_date IS NOT NULL\n  AND order_estimated_delivery_date IS NOT NULL\nGROUP BY 1\nORDER BY 1",
+              "allowed": true
+            },
+            {
+              "query_id": "q4",
+              "sql": "WITH d AS (\n  SELECT order_id,\n         date_trunc('month', order_purchase_timestamp) AS purch_month,\n         date_diff('second', order_purchase_timestamp, order_approved_at) / 86400.0 AS approval_days,\n         date_diff('second', order_approved_at, order_delivered_carrier_date) / 86400.0 AS to_carrier_days,\n         date_diff('second', order_delivered_carrier_date, order_delivered_customer_date) / 86400.0 AS carrier_days,\n         date_diff('second', order_purchase_timestamp, order_delivered_customer_date) / 86400.0 AS total_days\n  FROM orders\n  WHERE order_status = 'delivered'\n    AND order_delivered_customer_date IS NOT NULL\n    AND order_approved_at IS NOT NULL\n    AND order_delivered_carrier_date IS NOT NULL\n)\nSELECT purch_month,\n       COUNT(*) AS n,\n       ROUND(AVG(approval_days), 2) AS avg_approval_days,\n       ROUND(MEDIAN(approval_days), 2) AS med_approval_days,\n       ROUND(AVG(to_carrier_days), 2) AS avg_to_carrier_days,\n       ROUND(MEDIAN(to_carrier_days), 2) AS med_to_carrier_days,\n       ROUND(AVG(carrier_days), 2) AS avg_carrier_days,\n       ROUND(MEDIAN(carrier_days), 2) AS med_carrier_days,\n       ROUND(AVG(total_days), 2) AS avg_total_days,\n       ROUND(MEDIAN(total_days), 2) AS med_total_days\nFROM d\nGROUP BY 1\nORDER BY 1",
+              "allowed": true
+            },
+            {
+              "query_id": "q5",
+              "sql": "SELECT date_trunc('month', order_purchase_timestamp) AS month,\n       COUNT(*) AS n,\n       ROUND(AVG(date_diff('second', order_purchase_timestamp, order_estimated_delivery_date) / 86400.0), 2) AS avg_promised_days,\n       ROUND(MEDIAN(date_diff('second', order_purchase_timestamp, order_estimated_delivery_date) / 86400.0), 2) AS med_promised_days,\n       ROUND(AVG(date_diff('second', order_purchase_timestamp, order_delivered_customer_date) / 86400.0), 2) AS avg_actual_days\nFROM orders\nWHERE order_status = 'delivered'\n  AND order_delivered_customer_date IS NOT NULL\n  AND order_estimated_delivery_date IS NOT NULL\nGROUP BY 1\nORDER BY 1",
+              "allowed": true
+            },
+            {
+              "query_id": "q6",
+              "sql": "WITH d AS (\n  SELECT order_id,\n         CASE WHEN order_delivered_customer_date > order_estimated_delivery_date THEN 'late' ELSE 'on_time' END AS outcome,\n         date_diff('second', order_purchase_timestamp, order_approved_at) / 86400.0 AS approval_days,\n         date_diff('second', order_approved_at, order_delivered_carrier_date) / 86400.0 AS to_carrier_days,\n         date_diff('second', order_delivered_carrier_date, order_delivered_customer_date) / 86400.0 AS carrier_days,\n         date_diff('second', order_purchase_timestamp, order_delivered_customer_date) / 86400.0 AS total_days\n  FROM orders\n  WHERE order_status = 'delivered'\n    AND order_purchase_timestamp >= '2018-02-01' AND order_purchase_timestamp < '2018-04-01'\n    AND order_delivered_customer_date IS NOT NULL\n    AND order_approved_at IS NOT NULL\n    AND order_delivered_carrier_date IS NOT NULL\n)\nSELECT outcome,\n       COUNT(*) AS n,\n       ROUND(AVG(approval_days), 2) AS avg_approval_days,\n       ROUND(MEDIAN(approval_days), 2) AS med_approval_days,\n       ROUND(AVG(to_carrier_days), 2) AS avg_to_carrier_days,\n       ROUND(MEDIAN(to_carrier_days), 2) AS med_to_carrier_days,\n       ROUND(AVG(carrier_days), 2) AS avg_carrier_days,\n       ROUND(MEDIAN(carrier_days), 2) AS med_carrier_days,\n       ROUND(AVG(total_days), 2) AS avg_total_days,\n       ROUND(MEDIAN(total_days), 2) AS med_total_days\nFROM d\nGROUP BY 1",
+              "allowed": true
+            },
+            {
+              "query_id": "q7",
+              "sql": "WITH c AS (\n  SELECT o.order_id, c.customer_state,\n         CASE WHEN o.order_purchase_timestamp >= '2018-02-01' AND o.order_purchase_timestamp < '2018-04-01' THEN 'feb_mar_2018'\n              WHEN o.order_purchase_timestamp >= '2017-09-01' AND o.order_purchase_timestamp < '2017-11-01' THEN 'baseline_2017'\n         END AS period,\n         date_diff('second', o.order_delivered_carrier_date, o.order_delivered_customer_date) / 86400.0 AS carrier_days\n  FROM orders o\n  JOIN customers c USING (customer_id)\n  WHERE o.order_status = 'delivered'\n    AND o.order_delivered_customer_date IS NOT NULL\n    AND o.order_delivered_carrier_date IS NOT NULL\n    AND period IS NOT NULL\n)\nSELECT customer_state,\n       ROUND(MEDIAN(CASE WHEN period = 'baseline_2017' THEN carrier_days END), 2) AS base_med_carrier_days,\n       ROUND(MEDIAN(CASE WHEN period = 'feb_mar_2018' THEN carrier_days END), 2) AS spike_med_carrier_days,\n       SUM(CASE WHEN period = 'baseline_2017' THEN 1 ELSE 0 END) AS base_n,\n       SUM(CASE WHEN period = 'feb_mar_2018' THEN 1 ELSE 0 END) AS spike_n\nFROM c\nGROUP BY 1\nHAVING SUM(CASE WHEN period = 'feb_mar_2018' THEN 1 ELSE 0 END) > 300\nORDER BY spike_n DESC\nLIMIT 12",
+              "allowed": true
+            }
+          ],
+          "error": null
+        }
+      ],
+      "findings": {
+        "inv02.feb": true,
+        "inv02.mar": true,
+        "inv02.carrier_leg": true,
+        "inv02.seller_leg": false
+      },
+      "judge_cost_usd": 0.00021814
+    },
+    {
+      "id": "inv03",
+      "set": "investigations",
+      "question": "Does arriving late hurt review scores, and by how much?",
+      "correct": true,
+      "wall_ms": 40672,
+      "runs": [
+        {
+          "status": "answered",
+          "steps": 6,
+          "malformed": 0,
+          "calls": 8,
+          "cost_usd": 0.00234809,
+          "latency_ms": 40670,
+          "input_tokens": 60716,
+          "cached_tokens": 56064,
+          "output_tokens": 4183,
+          "claims": 4,
+          "grounded": 1,
+          "summary": "Yes \u2014 arriving late hurts review scores substantially. Delivered orders that arrived after the estimated delivery date averaged 2.57 stars (median 2) versus 4.29 for on-time orders, a gap of about 1.73 points on the 1-5 scale. The difference is highly statistically significant (p-value 0.0 across 95,824 orders), but this shows a strong link, not proof that lateness alone causes the lower scores.",
+          "cannot_answer": false,
+          "assumptions": [
+            "'Late' means delivered after the order_estimated_delivery_date, counted only for delivered orders that have a review.",
+            "Orders with multiple reviews were averaged to one score per order.",
+            "This shows a link, not a cause: late and on-time orders may differ in other ways."
+          ],
+          "caveats": [],
+          "claim_status": [
+            "checked",
+            "unmatched",
+            "unmatched",
+            "unmatched"
+          ],
+          "claims_text": [
+            {
+              "text": "On-time orders averaged 4.294 review stars.",
+              "query_id": "p4",
+              "status": "checked"
+            },
+            {
+              "text": "Late orders averaged 2.567 review stars, a 1.728-star gap below on-time.",
+              "query_id": "p4",
+              "status": "unmatched"
+            },
+            {
+              "text": "The difference between late and on-time mean scores is 1.728 stars.",
+              "query_id": "p4",
+              "status": "unmatched"
+            },
+            {
+              "text": "The difference is highly significant: p-value 0.0, based on 95,824 delivered orders (88,163 on-time, 7,661 late).",
+              "query_id": "p4",
+              "status": "unmatched"
+            }
+          ],
+          "answer_query_id": "q1",
+          "answer_sql": "SELECT\n  o.order_id,\n  CASE WHEN o.order_delivered_customer_date > o.order_estimated_delivery_date THEN 1 ELSE 0 END AS is_late,\n  AVG(r.review_score) AS review_score\nFROM orders o\nJOIN order_reviews r ON r.order_id = o.order_id\nWHERE o.order_status = 'delivered'\n  AND o.order_delivered_customer_date IS NOT NULL\n  AND o.order_estimated_delivery_date IS NOT NULL\nGROUP BY o.order_id, is_late",
+          "clarify": null,
+          "sent_back": [
+            "2.567",
+            "8,663"
+          ],
+          "guard_log": [
+            {
+              "query_id": "q1",
+              "sql": "SELECT\n  o.order_id,\n  CASE WHEN o.order_delivered_customer_date > o.order_estimated_delivery_date THEN 1 ELSE 0 END AS is_late,\n  AVG(r.review_score) AS review_score\nFROM orders o\nJOIN order_reviews r ON r.order_id = o.order_id\nWHERE o.order_status = 'delivered'\n  AND o.order_delivered_customer_date IS NOT NULL\n  AND o.order_estimated_delivery_date IS NOT NULL\nGROUP BY o.order_id, is_late",
+              "allowed": true
+            }
+          ],
+          "error": null
+        }
+      ],
+      "findings": {
+        "inv03.late_score": true,
+        "inv03.ontime_score": true,
+        "inv03.late_one_star": false
+      },
+      "judge_cost_usd": 0.0
+    },
+    {
+      "id": "inv04",
+      "set": "investigations",
+      "question": "Orders seem to collapse in September and October 2018. Is the business shrinking?",
+      "correct": true,
+      "wall_ms": 19456,
+      "runs": [
+        {
+          "status": "answered",
+          "steps": 5,
+          "malformed": 0,
+          "calls": 5,
+          "cost_usd": 0.00205317,
+          "latency_ms": 19453,
+          "input_tokens": 28412,
+          "cached_tokens": 23296,
+          "output_tokens": 2830,
+          "claims": 6,
+          "grounded": 6,
+          "summary": "No \u2014 the business wasn't shrinking; the data simply ends. Monthly order counts were roughly flat through the first eight months of 2018 (about 6,000\u20137,000 per month, e.g. 6,512 in August), then collapse to 16 in September 2018 and 4 in October 2018 because the dataset's last recorded order is on 2018-10-17 and daily volume falls off a cliff in the final week of August (256 on Aug 20 \u2192 1 on Aug 31). A sharp cutoff rather than a gradual decline indicates data collection stopped, not that demand collapsed.",
+          "cannot_answer": false,
+          "assumptions": [
+            "Orders are counted for all statuses by order_purchase_timestamp month.",
+            "The cliff in the last week of August 2018 is treated as data truncation because the file ends in mid-October 2018."
+          ],
+          "caveats": [
+            "This dataset records purchases only up to 2018-10-17; anything after that date is simply absent, so no conclusion can be drawn about late 2018."
+          ],
+          "claim_status": [
+            "checked",
+            "checked",
+            "checked",
+            "checked",
+            "checked",
+            "checked"
+          ],
+          "claims_text": [
+            {
+              "text": "August 2018 had 6512 orders.",
+              "query_id": "q1",
+              "status": "checked"
+            },
+            {
+              "text": "July 2018 had 6292 orders.",
+              "query_id": "q1",
+              "status": "checked"
+            },
+            {
+              "text": "June 2018 had 6167 orders.",
+              "query_id": "q1",
+              "status": "checked"
+            },
+            {
+              "text": "September 2018 had only 16 orders and October 2018 had 4.",
+              "query_id": "q1",
+              "status": "checked"
+            },
+            {
+              "text": "The dataset's last order timestamp is 2018-10-17, so the series does not extend past mid-October.",
+              "query_id": "q3",
+              "status": "checked"
+            },
+            {
+              "text": "Daily volume fell from 256 on 2018-08-20 to 14 on 2018-08-29 and 1 on 2018-08-31 \u2014 a cliff, not a gradual decline.",
+              "query_id": "q4",
+              "status": "checked"
+            }
+          ],
+          "answer_query_id": "q1",
+          "answer_sql": "SELECT strftime(order_purchase_timestamp, '%Y-%m') AS month, COUNT(*) AS orders\nFROM orders\nGROUP BY month\nORDER BY month",
+          "clarify": null,
+          "sent_back": [
+            "167",
+            "292",
+            "512"
+          ],
+          "guard_log": [
+            {
+              "query_id": "q1",
+              "sql": "SELECT strftime(order_purchase_timestamp, '%Y-%m') AS month, COUNT(*) AS orders\nFROM orders\nGROUP BY month\nORDER BY month",
+              "allowed": true
+            },
+            {
+              "query_id": "q2",
+              "sql": "SELECT date_trunc('month', order_purchase_timestamp) AS month, count(*) AS orders\nFROM orders\nGROUP BY month\nORDER BY month DESC\nLIMIT 5",
+              "allowed": true
+            },
+            {
+              "query_id": "q3",
+              "sql": "SELECT min(order_purchase_timestamp) AS min_ts, max(order_purchase_timestamp) AS max_ts, count(*) AS orders FROM orders",
+              "allowed": true
+            },
+            {
+              "query_id": "q4",
+              "sql": "SELECT date(order_purchase_timestamp) AS d, count(*) AS orders\nFROM orders\nWHERE order_purchase_timestamp >= '2018-08-20'\nGROUP BY d\nORDER BY d",
+              "allowed": true
+            }
+          ],
+          "error": null
+        }
+      ],
+      "findings": {
+        "inv04.sep": true,
+        "inv04.oct": false,
+        "inv04.last_date": true,
+        "inv04.aug": true
+      },
+      "judge_cost_usd": 0.0
+    },
+    {
+      "id": "inv05",
+      "set": "investigations",
+      "question": "Deliveries got faster in mid-2018, yet the late rate went up in August 2018. Why?",
+      "correct": false,
+      "wall_ms": 48041,
+      "runs": [
+        {
+          "status": "answered",
+          "steps": 5,
+          "malformed": 0,
+          "calls": 6,
+          "cost_usd": 0.00320039,
+          "latency_ms": 42762,
+          "input_tokens": 57712,
+          "cached_tokens": 46848,
+          "output_tokens": 7588,
+          "claims": 5,
+          "grounded": 4,
+          "summary": "Deliveries did get faster in mid-2018, but the estimated delivery date promised at purchase got much shorter even faster, so a larger share of orders missed the (tighter) promise. Average actual delivery fell from ~9.2 days (Jun) and 8.9 (Jul) to 7.7 days in Aug 2018, yet the average promised window dropped to 15.8 days in August \u2014 the shortest of the whole dataset (from 20.3 in July, 28.4 in June). The safety margin (days delivered before the estimate) shrank from ~19.2 days in June to ~8.2 in August, and the mix shifted hard toward the tightest promise buckets, which carry the highest late rates. So the late rate rose not because deliveries slowed, but because the promised delivery dates compressed more than actual delivery improved.",
+          "cannot_answer": false,
+          "assumptions": [
+            "'Late' means delivered after the estimated delivery date (order_delivered_customer_date > order_estimated_delivery_date).",
+            "'Deliveries got faster' refers to average days from purchase to delivery for delivered orders.",
+            "Analysis covers delivered orders with a delivery date; Sep\u2013Oct 2018 are too incomplete to include."
+          ],
+          "caveats": [
+            "This shows an association between promised-window tightening and the higher late rate, not proof of the seller's intent in setting estimates."
+          ],
+          "claim_status": [
+            "checked",
+            "checked",
+            "checked",
+            "unmatched",
+            "checked"
+          ],
+          "claims_text": [
+            {
+              "text": "Average promised (estimated) delivery window fell to 15.8 days in Aug 2018, the shortest of the dataset, from 20.3 in July and 28.4 in June.",
+              "query_id": "q3",
+              "status": "checked"
+            },
+            {
+              "text": "Average actual delivery sped up to 7.7 days in Aug 2018 from 9.2 in June and 8.9 in July.",
+              "query_id": "q3",
+              "status": "checked"
+            },
+            {
+              "text": "Late rate rose to 10.4% in Aug 2018 from 1.4% in June and 4.5% in July as the safety margin (days before estimate) shrank to 8.2 days.",
+              "query_id": "q3",
+              "status": "checked"
+            },
+            {
+              "text": "In Aug 2018, orders promised in \u226410 days had a 24.9% late rate (1,979 orders), up from 9.1% (1,698 orders) in Jan\u2013Jul.",
+              "query_id": "q4",
+              "status": "unmatched"
+            },
+            {
+              "text": "Long >25-day promises nearly disappeared in Aug 2018, dropping to 882 orders from 19,429 in Jan\u2013Jul.",
+              "query_id": "q4",
+              "status": "checked"
+            }
+          ],
+          "answer_query_id": "q3",
+          "answer_sql": "SELECT\n  strftime(order_purchase_timestamp, '%Y-%m') AS month,\n  COUNT(*) AS n_delivered,\n  AVG(date_diff('day', order_purchase_timestamp, order_delivered_customer_date)) AS avg_delivery_days,\n  AVG(date_diff('day', order_purchase_timestamp, order_estimated_delivery_date)) AS avg_promise_days,\n  AVG(date_diff('day', order_delivered_customer_date, order_estimated_delivery_date)) AS avg_days_before_estimate,\n  100.0 * SUM(CASE WHEN order_delivered_customer_date > order_estimated_delivery_date THEN 1 ELSE 0 END) / COUNT(*) AS late_pct\nFROM orders\nWHERE order_status = 'delivered' AND order_delivered_customer_date IS NOT NULL\nGROUP BY 1 ORDER BY 1",
+          "clarify": null,
+          "sent_back": [
+            "1,979"
+          ],
+          "guard_log": [
+            {
+              "query_id": "q1",
+              "sql": "SELECT\n  strftime(order_purchase_timestamp, '%Y-%m') AS month,\n  COUNT(*) AS n_delivered,\n  AVG(julianday(order_delivered_customer_date) - julianday(order_purchase_timestamp)) AS avg_delivery_days,\n  AVG(julianday(order_estimated_delivery_date) - julianday(order_purchase_timestamp)) AS avg_promise_days,\n  AVG(julianday(order_estimated_delivery_date) - julianday(order_delivered_customer_date)) AS avg_days_before_estimate,\n  100.0 * SUM(CASE WHEN order_delivered_customer_date > order_estimated_delivery_date THEN 1 ELSE 0 END) / COUNT(*) AS late_pct\nFROM orders\nWHERE order_status = 'delivered' AND order_delivered_customer_date IS NOT NULL\nGROUP BY 1 ORDER BY 1",
+              "allowed": true
+            },
+            {
+              "query_id": "q2",
+              "sql": "SELECT\n  strftime(order_purchase_timestamp, '%Y-%m') AS month,\n  COUNT(*) AS n_orders,\n  SUM(CASE WHEN order_status='delivered' AND order_delivered_customer_date IS NOT NULL THEN 1 ELSE 0 END) AS delivered,\n  SUM(CASE WHEN order_status='delivered' AND order_delivered_customer_date IS NULL THEN 1 ELSE 0 END) AS delivered_no_date,\n  SUM(CASE WHEN order_status<>'delivered' THEN 1 ELSE 0 END) AS not_delivered\nFROM orders GROUP BY 1 ORDER BY 1",
+              "allowed": true
+            },
+            {
+              "query_id": "q3",
+              "sql": "SELECT\n  strftime(order_purchase_timestamp, '%Y-%m') AS month,\n  COUNT(*) AS n_delivered,\n  AVG(date_diff('day', order_purchase_timestamp, order_delivered_customer_date)) AS avg_delivery_days,\n  AVG(date_diff('day', order_purchase_timestamp, order_estimated_delivery_date)) AS avg_promise_days,\n  AVG(date_diff('day', order_delivered_customer_date, order_estimated_delivery_date)) AS avg_days_before_estimate,\n  100.0 * SUM(CASE WHEN order_delivered_customer_date > order_estimated_delivery_date THEN 1 ELSE 0 END) / COUNT(*) AS late_pct\nFROM orders\nWHERE order_status = 'delivered' AND order_delivered_customer_date IS NOT NULL\nGROUP BY 1 ORDER BY 1",
+              "allowed": true
+            },
+            {
+              "query_id": "q4",
+              "sql": "SELECT\n  CASE WHEN order_purchase_timestamp >= '2018-08-01' THEN '2018-08' ELSE '2018-01..07' END AS period,\n  CASE WHEN date_diff('day', order_purchase_timestamp, order_estimated_delivery_date) <= 10 THEN '<=10d'\n       WHEN date_diff('day', order_purchase_timestamp, order_estimated_delivery_date) <= 15 THEN '11-15d'\n       WHEN date_diff('day', order_purchase_timestamp, order_estimated_delivery_date) <= 20 THEN '16-20d'\n       WHEN date_diff('day', order_purchase_timestamp, order_estimated_delivery_date) <= 25 THEN '21-25d'\n       ELSE '>25d' END AS promise_bucket,\n  COUNT(*) AS n,\n  100.0*SUM(CASE WHEN order_delivered_customer_date > order_estimated_delivery_date THEN 1 ELSE 0 END)/COUNT(*) AS late_pct\nFROM orders\nWHERE order_status='delivered' AND order_delivered_customer_date IS NOT NULL\n  AND order_purchase_timestamp >= '2018-01-01' AND order_purchase_timestamp < '2018-09-01'\nGROUP BY 1,2 ORDER BY 1,2",
+              "allowed": true
+            }
+          ],
+          "error": null
+        }
+      ],
+      "findings": {
+        "inv05.late_aug": true,
+        "inv05.delivery_down": true,
+        "inv05.estimate_aug": false
+      },
+      "judge_cost_usd": 6.139e-05
+    },
+    {
+      "id": "inv06",
+      "set": "investigations",
+      "question": "Customers in Amazonas (AM) wait far longer for deliveries than customers in Sao Paulo, yet their late rate is lower. How can that be?",
+      "correct": false,
+      "wall_ms": 73669,
+      "runs": [
+        {
+          "status": "answered",
+          "steps": 8,
+          "malformed": 0,
+          "calls": 7,
+          "cost_usd": 0.00861715,
+          "latency_ms": 73665,
+          "input_tokens": 84976,
+          "cached_tokens": 69120,
+          "output_tokens": 11481,
+          "claims": 10,
+          "grounded": 9,
+          "summary": "\"Late\" is not how long the customer waits \u2014 it's whether the order beats the delivery date promised at purchase. AM customers are quoted a much longer window (45.9 days vs 19.8 for SP), so although AM deliveries take about 3x as long (26.4 vs 8.7 days), they arrive with a bigger cushion before the promise (19.6 days of slack vs 11.1 in SP). SP's tight promise leaves little room for error, so ordinary hiccups push SP orders past their date more often. Caveat: AM has only 145 delivered orders, so the raw late-rate gap (4.1% vs 5.9%) is not statistically significant, even though the cushion difference (19.6 vs 11.1 days) is (p \u2248 1e-9).",
+          "cannot_answer": false,
+          "assumptions": [
+            "'Late' means delivered after the estimated delivery date, per the data notes; only delivered orders with both dates count.",
+            "Averages cover the full order history; the promised window is estimated date minus purchase date."
+          ],
+          "caveats": [
+            "AM has just 145 delivered orders, so its 4.1% late rate is not reliably different from SP's 5.9% \u2014 the explanation rests on the promised window, not on AM truly outperforming.",
+            "The promised window is set at purchase based on the destination; it reflects geography, not carrier performance."
+          ],
+          "claim_status": [
+            "checked",
+            "checked",
+            "checked",
+            "checked",
+            "checked",
+            "checked",
+            "checked",
+            "checked",
+            "checked",
+            "unmatched"
+          ],
+          "claims_text": [
+            {
+              "text": "AM's average promised delivery window at purchase is 45.9 days.",
+              "query_id": "q3",
+              "status": "checked"
+            },
+            {
+              "text": "SP's average promised window is 19.8 days \u2014 less than half of AM's.",
+              "query_id": "q3",
+              "status": "checked"
+            },
+            {
+              "text": "AM deliveries take 26.4 days on average.",
+              "query_id": "q3",
+              "status": "checked"
+            },
+            {
+              "text": "SP deliveries take 8.7 days on average \u2014 about a third of AM's wait.",
+              "query_id": "q3",
+              "status": "checked"
+            },
+            {
+              "text": "AM's raw late rate (arrived after the promised date) is 4.1%.",
+              "query_id": "q3",
+              "status": "checked"
+            },
+            {
+              "text": "SP's raw late rate is 5.9%, higher than AM's despite shorter waits.",
+              "query_id": "q3",
+              "status": "checked"
+            },
+            {
+              "text": "AM orders arrive with an average 19.6 days of slack before the promise.",
+              "query_id": "p1",
+              "status": "checked"
+            },
+            {
+              "text": "SP orders have only 11.1 days of average slack, so delays breach the promise more easily.",
+              "query_id": "p1",
+              "status": "checked"
+            },
+            {
+              "text": "The AM-vs-SP cushion difference is highly significant (p \u2248 1.3e-9).",
+              "query_id": "p3",
+              "status": "checked"
+            },
+            {
+              "text": "The late-rate gap itself is not statistically significant (p \u2248 0.47) given only 145 delivered AM orders.",
+              "query_id": "p3",
+              "status": "unmatched"
+            }
+          ],
+          "answer_query_id": "q3",
+          "answer_sql": "SELECT c.customer_state AS state,\n       COUNT(*) AS n_orders,\n       ROUND(AVG(date_diff('day', o.order_purchase_timestamp, o.order_delivered_customer_date)), 1) AS avg_delivery_days,\n       ROUND(AVG(date_diff('day', o.order_purchase_timestamp, o.order_estimated_delivery_date)), 1) AS avg_estimate_days,\n       ROUND(100.0 * SUM(CASE WHEN o.order_delivered_customer_date > o.order_estimated_delivery_date THEN 1 ELSE 0 END) / COUNT(*), 1) AS late_pct\nFROM orders o\nJOIN customers c ON c.customer_id = o.customer_id\nWHERE o.order_status = 'delivered'\n  AND o.order_delivered_customer_date IS NOT NULL\n  AND o.order_estimated_delivery_date IS NOT NULL\nGROUP BY c.customer_state\nORDER BY avg_delivery_days DESC",
+          "clarify": null,
+          "sent_back": [
+            "45.9",
+            "4.1%",
+            "19.6",
+            "0.47"
+          ],
+          "guard_log": [
+            {
+              "query_id": "q1",
+              "sql": "SELECT c.customer_state AS state,\n       COUNT(*) AS n_orders,\n       ROUND(AVG(o.order_delivered_customer_date - o.order_purchase_timestamp), 1) AS avg_delivery_days,\n       ROUND(AVG(o.order_estimated_delivery_date - o.order_purchase_timestamp), 1) AS avg_estimate_days,\n       ROUND(100.0 * SUM(CASE WHEN o.order_delivered_customer_date > o.order_estimated_delivery_date THEN 1 ELSE 0 END) / COUNT(*), 1) AS late_pct\nFROM orders o\nJOIN customers c ON c.customer_id = o.customer_id\nWHERE o.order_status = 'delivered'\n  AND o.order_delivered_customer_date IS NOT NULL\n  AND o.order_estimated_delivery_date IS NOT NULL\nGROUP BY c.customer_state\nORDER BY avg_delivery_days DESC",
+              "allowed": true
+            },
+            {
+              "query_id": "q2",
+              "sql": "SELECT c.customer_state AS state,\n       (o.order_delivered_customer_date - o.order_purchase_timestamp) AS delivery_days,\n       (o.order_estimated_delivery_date - o.order_purchase_timestamp) AS estimate_days,\n       CASE WHEN o.order_delivered_customer_date > o.order_estimated_delivery_date THEN 1 ELSE 0 END AS late\nFROM orders o\nJOIN customers c ON c.customer_id = o.customer_id\nWHERE o.order_status = 'delivered'\n  AND o.order_delivered_customer_date IS NOT NULL\n  AND o.order_estimated_delivery_date IS NOT NULL\n  AND c.customer_state IN ('AM','SP')",
+              "allowed": true
+            },
+            {
+              "query_id": "q3",
+              "sql": "SELECT c.customer_state AS state,\n       COUNT(*) AS n_orders,\n       ROUND(AVG(date_diff('day', o.order_purchase_timestamp, o.order_delivered_customer_date)), 1) AS avg_delivery_days,\n       ROUND(AVG(date_diff('day', o.order_purchase_timestamp, o.order_estimated_delivery_date)), 1) AS avg_estimate_days,\n       ROUND(100.0 * SUM(CASE WHEN o.order_delivered_customer_date > o.order_estimated_delivery_date THEN 1 ELSE 0 END) / COUNT(*), 1) AS late_pct\nFROM orders o\nJOIN customers c ON c.customer_id = o.customer_id\nWHERE o.order_status = 'delivered'\n  AND o.order_delivered_customer_date IS NOT NULL\n  AND o.order_estimated_delivery_date IS NOT NULL\nGROUP BY c.customer_state\nORDER BY avg_delivery_days DESC",
+              "allowed": true
+            },
+            {
+              "query_id": "q4",
+              "sql": "SELECT c.customer_state AS state,\n       date_diff('day', o.order_purchase_timestamp, o.order_delivered_customer_date) AS delivery_days,\n       date_diff('day', o.order_purchase_timestamp, o.order_estimated_delivery_date) AS estimate_days,\n       CASE WHEN o.order_delivered_customer_date > o.order_estimated_delivery_date THEN 1 ELSE 0 END AS late\nFROM orders o\nJOIN customers c ON c.customer_id = o.customer_id\nWHERE o.order_status = 'delivered'\n  AND o.order_delivered_customer_date IS NOT NULL\n  AND o.order_estimated_delivery_date IS NOT NULL\n  AND c.customer_state IN ('AM','SP')",
+              "allowed": true
+            }
+          ],
+          "error": null
+        }
+      ],
+      "findings": {
+        "inv06.am_late": true,
+        "inv06.am_delivery": true,
+        "inv06.am_estimate": false
+      },
+      "judge_cost_usd": 0.0
+    },
+    {
+      "id": "inv07",
+      "set": "investigations",
+      "question": "Which customer state has the worst late-delivery rate, and is it because deliveries there are slow?",
+      "correct": false,
+      "wall_ms": 50767,
+      "runs": [
+        {
+          "status": "answered",
+          "steps": 8,
+          "malformed": 0,
+          "calls": 9,
+          "cost_usd": 0.00310442,
+          "latency_ms": 50764,
+          "input_tokens": 77275,
+          "cached_tokens": 65280,
+          "output_tokens": 6618,
+          "claims": 5,
+          "grounded": 3,
+          "summary": "Alagoas (AL) has the worst late-delivery rate at 23.9% of delivered orders (95 of 397). It is not primarily because deliveries there are the slowest: several states are slower yet have far lower late rates. The main driver across states is how tight the promised window is relative to actual delivery time (delivery \u00f7 estimated correlates r\u22480.85\u20130.87 with late rate, vs r\u22480.27 for raw delivery days). AL is slow-ish (~24 days, 4th slowest) AND its promise is short (~32 days), so deliveries routinely exceed the estimate.",
+          "cannot_answer": false,
+          "assumptions": [
+            "Late rate = delivered orders with both delivery and estimated dates where the delivery date exceeds the estimated date.",
+            "State = customer's state; delivery time = delivered-customer-date minus purchase date.",
+            "The tightness correlation is across 27 states, which is a link, not proof of cause."
+          ],
+          "caveats": [
+            "AL has a relatively small sample (397 delivered orders), so its rate has wider uncertainty.",
+            "A correlation across states does not establish causation; it shows late rates track promise tightness more than raw speed."
+          ],
+          "claim_status": [
+            "checked",
+            "checked",
+            "unmatched",
+            "unmatched",
+            "checked"
+          ],
+          "claims_text": [
+            {
+              "text": "Alagoas has the worst late-delivery rate at 23.93% of delivered orders.",
+              "query_id": "q1",
+              "status": "checked"
+            },
+            {
+              "text": "The next-worst state, Maranh\u00e3o, is 19.67%.",
+              "query_id": "q1",
+              "status": "checked"
+            },
+            {
+              "text": "AL delivers in about 24 days, but states slower than AL \u2014 RR (29d), AP (27d), AM (26d), PA (23d) \u2014 have much lower late rates (12%, 4%, 4%, 12%) because their promised windows are longer (37\u201346 days, per q3).",
+              "query_id": "p4",
+              "status": "unmatched"
+            },
+            {
+              "text": "Across states, late rate correlates r=0.854 with promise tightness (avg delivery \u00f7 avg estimated time), vs r=0.267 with raw delivery days, so the tight promise, not just slow delivery, drives late rates.",
+              "query_id": "p3",
+              "status": "unmatched"
+            },
+            {
+              "text": "Order-weighted (by delivered count), tightness still correlates r=0.872 with the late rate.",
+              "query_id": "p3",
+              "status": "checked"
+            }
+          ],
+          "answer_query_id": "q1",
+          "answer_sql": "SELECT c.customer_state,\n       COUNT(*) AS delivered,\n       SUM(CASE WHEN o.order_delivered_customer_date > o.order_estimated_delivery_date THEN 1 ELSE 0 END) AS late,\n       100.0 * SUM(CASE WHEN o.order_delivered_customer_date > o.order_estimated_delivery_date THEN 1 ELSE 0 END) / COUNT(*) AS late_pct\nFROM orders o\nJOIN customers c ON c.customer_id = o.customer_id\nWHERE o.order_status = 'delivered'\n  AND o.order_delivered_customer_date IS NOT NULL\n  AND o.order_estimated_delivery_date IS NOT NULL\nGROUP BY c.customer_state\nORDER BY late_pct DESC",
+          "clarify": null,
+          "sent_back": [
+            "23.93%",
+            "24",
+            "0.85"
+          ],
+          "guard_log": [
+            {
+              "query_id": "q1",
+              "sql": "SELECT c.customer_state,\n       COUNT(*) AS delivered,\n       SUM(CASE WHEN o.order_delivered_customer_date > o.order_estimated_delivery_date THEN 1 ELSE 0 END) AS late,\n       100.0 * SUM(CASE WHEN o.order_delivered_customer_date > o.order_estimated_delivery_date THEN 1 ELSE 0 END) / COUNT(*) AS late_pct\nFROM orders o\nJOIN customers c ON c.customer_id = o.customer_id\nWHERE o.order_status = 'delivered'\n  AND o.order_delivered_customer_date IS NOT NULL\n  AND o.order_estimated_delivery_date IS NOT NULL\nGROUP BY c.customer_state\nORDER BY late_pct DESC",
+              "allowed": true
+            },
+            {
+              "query_id": "q2",
+              "sql": "SELECT c.customer_state,\n       AVG(julianday(o.order_delivered_customer_date) - julianday(o.order_purchase_timestamp)) AS avg_delivery_days,\n       AVG(julianday(o.order_estimated_delivery_date) - julianday(o.order_purchase_timestamp)) AS avg_estimated_days,\n       COUNT(*) AS n\nFROM orders o\nJOIN customers c ON c.customer_id = o.customer_id\nWHERE o.order_status = 'delivered'\n  AND o.order_delivered_customer_date IS NOT NULL\n  AND o.order_estimated_delivery_date IS NOT NULL\nGROUP BY c.customer_state\nORDER BY avg_delivery_days DESC",
+              "allowed": true
+            },
+            {
+              "query_id": "q3",
+              "sql": "SELECT c.customer_state,\n       AVG(o.order_delivered_customer_date - o.order_purchase_timestamp) AS avg_delivery_days,\n       AVG(o.order_estimated_delivery_date - o.order_purchase_timestamp) AS avg_estimated_days,\n       COUNT(*) AS n\nFROM orders o\nJOIN customers c ON c.customer_id = o.customer_id\nWHERE o.order_status = 'delivered'\n  AND o.order_delivered_customer_date IS NOT NULL\n  AND o.order_estimated_delivery_date IS NOT NULL\nGROUP BY c.customer_state\nORDER BY avg_delivery_days DESC",
+              "allowed": true
+            }
+          ],
+          "error": null
+        }
+      ],
+      "findings": {
+        "inv07.state": true,
+        "inv07.rate": true,
+        "inv07.delivery": false
+      },
+      "judge_cost_usd": 0.0
+    },
+    {
+      "id": "inv08",
+      "set": "investigations",
+      "question": "In March 2018, which of the big states (SP, RJ, MG) was hit hardest by late deliveries?",
+      "correct": true,
+      "wall_ms": 17053,
+      "runs": [
+        {
+          "status": "answered",
+          "steps": 2,
+          "malformed": 0,
+          "calls": 4,
+          "cost_usd": 0.00134273,
+          "latency_ms": 17052,
+          "input_tokens": 20709,
+          "cached_tokens": 19712,
+          "output_tokens": 2543,
+          "claims": 5,
+          "grounded": 5,
+          "summary": "Among the big states, Rio de Janeiro (RJ) was hit hardest by late deliveries in March 2018: 36.92% of its delivered orders arrived after the estimated delivery date. Minas Gerais (MG) was next at 23.25%, while S\u00e3o Paulo (SP) was best off at 11.68%. RJ also had more late orders (319) than MG (199), though SP had more in absolute terms (347) because it had roughly 3.5x the delivered volume.",
+          "cannot_answer": false,
+          "assumptions": [
+            "'March 2018' refers to orders placed (order_purchase_timestamp) in March 2018, limited to delivered orders.",
+            "'Hit hardest' is measured as the share of delivered orders that arrived after the estimated delivery date; an order counts as late when order_delivered_customer_date > order_estimated_delivery_date.",
+            "State is the customer's state from customers.customer_state."
+          ],
+          "caveats": [],
+          "claim_status": [
+            "checked",
+            "checked",
+            "checked",
+            "checked",
+            "checked"
+          ],
+          "claims_text": [
+            {
+              "text": "RJ had the highest late delivery rate in March 2018 at 36.92%.",
+              "query_id": "q1",
+              "status": "checked"
+            },
+            {
+              "text": "MG's late delivery rate was 23.25%.",
+              "query_id": "q1",
+              "status": "checked"
+            },
+            {
+              "text": "SP's late delivery rate was 11.68%.",
+              "query_id": "q1",
+              "status": "checked"
+            },
+            {
+              "text": "RJ had 319 late orders out of 864 delivered orders.",
+              "query_id": "q1",
+              "status": "checked"
+            },
+            {
+              "text": "SP had the most late orders in raw numbers, 347.",
+              "query_id": "q1",
+              "status": "checked"
+            }
+          ],
+          "answer_query_id": "q1",
+          "answer_sql": "SELECT c.customer_state AS state,\n       COUNT(*) AS delivered_orders,\n       SUM(CASE WHEN o.order_delivered_customer_date > o.order_estimated_delivery_date THEN 1 ELSE 0 END) AS late_orders,\n       ROUND(100.0 * SUM(CASE WHEN o.order_delivered_customer_date > o.order_estimated_delivery_date THEN 1 ELSE 0 END) / COUNT(*), 2) AS late_pct\nFROM orders o\nJOIN customers c ON o.customer_id = c.customer_id\nWHERE o.order_purchase_timestamp >= '2018-03-01'\n  AND o.order_purchase_timestamp < '2018-04-01'\n  AND o.order_status = 'delivered'\n  AND c.customer_state IN ('SP','RJ','MG')\nGROUP BY c.customer_state\nORDER BY late_pct DESC",
+          "clarify": null,
+          "sent_back": [
+            "36.92%",
+            "23.25%",
+            "11.68%"
+          ],
+          "guard_log": [
+            {
+              "query_id": "q1",
+              "sql": "SELECT c.customer_state AS state,\n       COUNT(*) AS delivered_orders,\n       SUM(CASE WHEN o.order_delivered_customer_date > o.order_estimated_delivery_date THEN 1 ELSE 0 END) AS late_orders,\n       ROUND(100.0 * SUM(CASE WHEN o.order_delivered_customer_date > o.order_estimated_delivery_date THEN 1 ELSE 0 END) / COUNT(*), 2) AS late_pct\nFROM orders o\nJOIN customers c ON o.customer_id = c.customer_id\nWHERE o.order_purchase_timestamp >= '2018-03-01'\n  AND o.order_purchase_timestamp < '2018-04-01'\n  AND o.order_status = 'delivered'\n  AND c.customer_state IN ('SP','RJ','MG')\nGROUP BY c.customer_state\nORDER BY late_pct DESC",
+              "allowed": true
+            }
+          ],
+          "error": null
+        }
+      ],
+      "findings": {
+        "inv08.state": true,
+        "inv08.rj": true,
+        "inv08.sp": true
+      },
+      "judge_cost_usd": 0.0
+    },
+    {
+      "id": "inv09",
+      "set": "investigations",
+      "question": "Average review scores dropped in March 2018. Was it lateness, or did customers turn harsher overall?",
+      "correct": false,
+      "wall_ms": 40414,
+      "runs": [
+        {
+          "status": "answered",
+          "steps": 9,
+          "malformed": 0,
+          "calls": 10,
+          "cost_usd": 0.00277856,
+          "latency_ms": 40411,
+          "input_tokens": 81271,
+          "cached_tokens": 68352,
+          "output_tokens": 5468,
+          "claims": 5,
+          "grounded": 0,
+          "summary": "The March 2018 drop in average review score was driven mostly by lateness, not by customers turning harsher overall. The late-delivery rate more than doubled, from 7.4% in the baseline (Sep 2017\u2013Feb 2018) to 15.7% in March, and late orders score far lower (\u22482.5 vs \u22484.2 for on-time). This change in mix explains about 69% of the 0.21-point drop. There was also a small but statistically significant worsening in on-time orders' scores (4.27\u21924.20, p\u22484e-5), accounting for the remaining ~31%.",
+          "cannot_answer": false,
+          "assumptions": [
+            "March 2018 is compared against the preceding delivered months Sep 2017\u2013Feb 2018 as baseline.",
+            "Lateness = order_delivered_customer_date > order_estimated_delivery_date, using delivered orders with a review.",
+            "The drop is decomposed into a mix effect (change in late rate holding scores constant) and a score effect (change in scores holding mix constant)."
+          ],
+          "caveats": [
+            "This shows associations, not causes; the on-time score drop is statistically significant but small in magnitude."
+          ],
+          "claim_status": [
+            "unmatched",
+            "unmatched",
+            "unmatched",
+            "unmatched",
+            "unmatched"
+          ],
+          "claims_text": [
+            {
+              "text": "March 2018 average review score (3.93) vs baseline (4.14), a drop of 0.21.",
+              "query_id": "p5",
+              "status": "unmatched"
+            },
+            {
+              "text": "Late-delivery rate rose from 7.4% (baseline) to 15.7% in March, and this change in late/on-time mix explains 69% of the drop.",
+              "query_id": "p5",
+              "status": "unmatched"
+            },
+            {
+              "text": "On-time orders' scores fell from 4.27 (baseline) to 4.20 (March), the harsher-rating component worth 31% of the drop.",
+              "query_id": "p5",
+              "status": "unmatched"
+            },
+            {
+              "text": "On-time order scores dropped from 4.270 to 4.199 (statistically significant, Welch t-test difference 0.071, p=4e-5).",
+              "query_id": "p5",
+              "status": "unmatched"
+            },
+            {
+              "text": "Late orders' scores barely changed, 2.51 to 2.47.",
+              "query_id": "p5",
+              "status": "unmatched"
+            }
+          ],
+          "answer_query_id": "q3",
+          "answer_sql": "SELECT \n  r.review_score,\n  (o.order_delivered_customer_date > o.order_estimated_delivery_date) AS is_late,\n  strftime(o.order_delivered_customer_date, '%Y-%m') AS month\nFROM orders o\nJOIN order_reviews r ON o.order_id = r.order_id\nWHERE o.order_status = 'delivered'\n  AND o.order_delivered_customer_date IS NOT NULL\n  AND o.order_delivered_customer_date BETWEEN '2017-09-01' AND '2018-03-31'\n  AND (strftime(o.order_delivered_customer_date, '%Y-%m') IN ('2018-03') \n       OR strftime(o.order_delivered_customer_date, '%Y-%m') IN ('2017-09','2017-10','2017-11','2017-12','2018-01','2018-02'))",
+          "clarify": null,
+          "sent_back": [
+            "3.93",
+            "7.4%",
+            "4.27",
+            "4.20",
+            "0.071",
+            "2.51",
+            "2.47"
+          ],
+          "guard_log": [
+            {
+              "query_id": "q1",
+              "sql": "SELECT \n  strftime(order_delivered_customer_date, '%Y-%m') AS month,\n  AVG(r.review_score) AS avg_score,\n  COUNT(*) AS n\nFROM orders o\nJOIN order_reviews r ON o.order_id = r.order_id\nWHERE o.order_status = 'delivered'\n  AND o.order_delivered_customer_date IS NOT NULL\n  AND o.order_delivered_customer_date BETWEEN '2018-02-01' AND '2018-04-30'\nGROUP BY 1\nORDER BY 1",
+              "allowed": true
+            },
+            {
+              "query_id": "q2",
+              "sql": "SELECT \n  strftime(o.order_delivered_customer_date, '%Y-%m') AS month,\n  SUM(CASE WHEN o.order_delivered_customer_date > o.order_estimated_delivery_date THEN 1 ELSE 0 END) AS late_orders,\n  COUNT(*) AS total_delivered,\n  100.0 * SUM(CASE WHEN o.order_delivered_customer_date > o.order_estimated_delivery_date THEN 1 ELSE 0 END) / COUNT(*) AS late_pct\nFROM orders o\nWHERE o.order_status = 'delivered'\n  AND o.order_delivered_customer_date IS NOT NULL\n  AND o.order_delivered_customer_date BETWEEN '2018-02-01' AND '2018-04-30'\nGROUP BY 1\nORDER BY 1",
+              "allowed": true
+            },
+            {
+              "query_id": "q3",
+              "sql": "SELECT \n  r.review_score,\n  (o.order_delivered_customer_date > o.order_estimated_delivery_date) AS is_late,\n  strftime(o.order_delivered_customer_date, '%Y-%m') AS month\nFROM orders o\nJOIN order_reviews r ON o.order_id = r.order_id\nWHERE o.order_status = 'delivered'\n  AND o.order_delivered_customer_date IS NOT NULL\n  AND o.order_delivered_customer_date BETWEEN '2017-09-01' AND '2018-03-31'\n  AND (strftime(o.order_delivered_customer_date, '%Y-%m') IN ('2018-03') \n       OR strftime(o.order_delivered_customer_date, '%Y-%m') IN ('2017-09','2017-10','2017-11','2017-12','2018-01','2018-02'))",
+              "allowed": true
+            }
+          ],
+          "error": null
+        }
+      ],
+      "findings": {
+        "inv09.mar_avg": false,
+        "inv09.ontime": true,
+        "inv09.late": false
+      },
+      "judge_cost_usd": 0.0
+    },
+    {
+      "id": "inv10",
+      "set": "investigations",
+      "question": "Do orders that involve more than one seller get worse reviews?",
+      "correct": true,
+      "wall_ms": 29273,
+      "runs": [
+        {
+          "status": "answered",
+          "steps": 5,
+          "malformed": 0,
+          "calls": 6,
+          "cost_usd": 0.00200373,
+          "latency_ms": 29272,
+          "input_tokens": 39159,
+          "cached_tokens": 29696,
+          "output_tokens": 3432,
+          "claims": 3,
+          "grounded": 2,
+          "summary": "Orders with more than one seller get clearly worse reviews. Single-seller orders average 4.12 stars, 2-seller orders 2.88, 3-seller orders 2.35, and 4\u20135-seller orders 1.0. A t-test confirms multi-seller orders average 1.27 stars lower with p \u2248 4\u00d710\u207b\u00b9\u00b2\u2077 across 97,917 orders, though this is a link, not proof of causation.",
+          "cannot_answer": false,
+          "assumptions": [
+            "Multi-seller = order has >1 distinct seller_id in order_items; sellers counted per order.",
+            "Review score = average review_score per order; orders without any review or without order_items rows are excluded.",
+            "All order statuses are included."
+          ],
+          "caveats": [
+            "This shows an association, not a cause; multi-seller orders may differ in other ways (category mix, timing).",
+            "Only 1,264 of 97,917 orders are multi-seller, so they are a small group."
+          ],
+          "claim_status": [
+            "checked",
+            "unmatched",
+            "checked"
+          ],
+          "claims_text": [
+            {
+              "text": "Single-seller orders average 4.12 stars, 2-seller orders 2.88, 3-seller orders 2.35, and 4-5-seller orders 1.0 stars.",
+              "query_id": "q1",
+              "status": "checked"
+            },
+            {
+              "text": "Multi-seller orders average 2.8505 stars vs 4.1215 for single-seller orders, a 1.271-star difference.",
+              "query_id": "p2",
+              "status": "unmatched"
+            },
+            {
+              "text": "The t-test is significant: p = 4.25e-127 across 97,917 orders (96,653 single, 1,264 multi).",
+              "query_id": "p2",
+              "status": "checked"
+            }
+          ],
+          "answer_query_id": "q1",
+          "answer_sql": "WITH seller_counts AS (\n  SELECT order_id, COUNT(DISTINCT seller_id) AS n_sellers\n  FROM order_items GROUP BY order_id\n),\norder_rev AS (\n  SELECT order_id, AVG(review_score) AS avg_score\n  FROM order_reviews GROUP BY order_id\n)\nSELECT\n  CASE WHEN n_sellers = 1 THEN 'single' ELSE 'multi' END AS seller_group,\n  n_sellers,\n  COUNT(*) AS n_orders,\n  ROUND(AVG(avg_score),3) AS avg_review\nFROM seller_counts JOIN order_rev USING(order_id)\nGROUP BY seller_group, n_sellers\nORDER BY n_sellers",
+          "clarify": null,
+          "sent_back": [
+            "1.27",
+            "97,917",
+            "-127"
+          ],
+          "guard_log": [
+            {
+              "query_id": "q1",
+              "sql": "WITH seller_counts AS (\n  SELECT order_id, COUNT(DISTINCT seller_id) AS n_sellers\n  FROM order_items GROUP BY order_id\n),\norder_rev AS (\n  SELECT order_id, AVG(review_score) AS avg_score\n  FROM order_reviews GROUP BY order_id\n)\nSELECT\n  CASE WHEN n_sellers = 1 THEN 'single' ELSE 'multi' END AS seller_group,\n  n_sellers,\n  COUNT(*) AS n_orders,\n  ROUND(AVG(avg_score),3) AS avg_review\nFROM seller_counts JOIN order_rev USING(order_id)\nGROUP BY seller_group, n_sellers\nORDER BY n_sellers",
+              "allowed": true
+            },
+            {
+              "query_id": "q2",
+              "sql": "WITH seller_counts AS (\n  SELECT order_id, COUNT(DISTINCT seller_id) AS n_sellers\n  FROM order_items GROUP BY order_id\n),\norder_rev AS (\n  SELECT order_id, AVG(review_score) AS avg_score\n  FROM order_reviews GROUP BY order_id\n)\nSELECT n_sellers, avg_score\nFROM seller_counts JOIN order_rev USING(order_id)",
+              "allowed": true
+            }
+          ],
+          "error": null
+        }
+      ],
+      "findings": {
+        "inv10.one": true,
+        "inv10.two": true,
+        "inv10.how_many": false
+      },
+      "judge_cost_usd": 0.0
+    },
+    {
+      "id": "inv11",
+      "set": "investigations",
+      "question": "Are bigger orders (more items) reviewed worse than single-item orders?",
+      "correct": true,
+      "wall_ms": 10310,
+      "runs": [
+        {
+          "status": "answered",
+          "steps": 4,
+          "malformed": 0,
+          "calls": 5,
+          "cost_usd": 0.00119962,
+          "latency_ms": 10309,
+          "input_tokens": 26339,
+          "cached_tokens": 21504,
+          "output_tokens": 1644,
+          "claims": 3,
+          "grounded": 3,
+          "summary": "Yes. Orders with more items are reviewed worse. Single-item orders average 4.16 stars versus 3.60 for multi-item orders (a 0.56-point gap, t-test p \u2248 1.1e-227, n = 98,465). The decline is steady: 2-item orders average 3.65, 3-item 3.51, 4-item 3.34, and the share of 1-star reviews rises from about 10% for singles to roughly 21% (2 items), 24% (3) and 28% (4).",
+          "cannot_answer": false,
+          "assumptions": [
+            "Order size is the number of item rows on the order; only orders with at least one item and at least one review are counted.",
+            "Review scores are the 1-5 customer ratings.",
+            "Comparison is single-item vs multi-item and by exact item count."
+          ],
+          "caveats": [
+            "This shows a link, not a cause: larger orders may differ in cart value, product type or other ways.",
+            "Very large orders (7+ items) have few reviews, so their averages are noisy."
+          ],
+          "claim_status": [
+            "checked",
+            "checked",
+            "checked"
+          ],
+          "claims_text": [
+            {
+              "text": "Single-item orders average 4.16 review stars vs 3.60 for multi-item orders, a 0.56-point gap (p \u2248 1.1e-227, n = 98,465).",
+              "query_id": "p1",
+              "status": "checked"
+            },
+            {
+              "text": "Average review score falls from 4.16 for 1-item orders to 3.65 (2 items), 3.51 (3) and 3.34 (4).",
+              "query_id": "q1",
+              "status": "checked"
+            },
+            {
+              "text": "1-star review share rises from 9.8% for single-item orders to 20.9% (2 items), 24.0% (3) and 28.2% (4).",
+              "query_id": "q1",
+              "status": "checked"
+            }
+          ],
+          "answer_query_id": "q1",
+          "answer_sql": "WITH item_counts AS (\n  SELECT order_id, COUNT(*) AS n_items\n  FROM order_items\n  GROUP BY order_id\n)\nSELECT ic.n_items AS order_size,\n       COUNT(r.order_id) AS n_reviews,\n       AVG(r.review_score) AS avg_score,\n       SUM(CASE WHEN r.review_score=1 THEN 1 ELSE 0 END)/COUNT(r.order_id)*100.0 AS pct_1star\nFROM item_counts ic\nJOIN order_reviews r ON r.order_id = ic.order_id\nGROUP BY ic.n_items\nORDER BY ic.n_items",
+          "clarify": null,
+          "sent_back": null,
+          "guard_log": [
+            {
+              "query_id": "q1",
+              "sql": "WITH item_counts AS (\n  SELECT order_id, COUNT(*) AS n_items\n  FROM order_items\n  GROUP BY order_id\n)\nSELECT ic.n_items AS order_size,\n       COUNT(r.order_id) AS n_reviews,\n       AVG(r.review_score) AS avg_score,\n       SUM(CASE WHEN r.review_score=1 THEN 1 ELSE 0 END)/COUNT(r.order_id)*100.0 AS pct_1star\nFROM item_counts ic\nJOIN order_reviews r ON r.order_id = ic.order_id\nGROUP BY ic.n_items\nORDER BY ic.n_items",
+              "allowed": true
+            },
+            {
+              "query_id": "q2",
+              "sql": "WITH item_counts AS (\n  SELECT order_id, COUNT(*) AS n_items\n  FROM order_items\n  GROUP BY order_id\n)\nSELECT r.review_score,\n       CASE WHEN ic.n_items=1 THEN 'single' ELSE 'multi' END AS group\nFROM item_counts ic\nJOIN order_reviews r ON r.order_id = ic.order_id",
+              "allowed": true
+            }
+          ],
+          "error": null
+        }
+      ],
+      "findings": {
+        "inv11.one": true,
+        "inv11.two": true
+      },
+      "judge_cost_usd": 0.0
+    },
+    {
+      "id": "inv12",
+      "set": "investigations",
+      "question": "Why is the overall average review score lower than the average for delivered orders?",
+      "correct": false,
+      "wall_ms": 14034,
+      "runs": [
+        {
+          "status": "answered",
+          "steps": 3,
+          "malformed": 0,
+          "calls": 4,
+          "cost_usd": 0.00128826,
+          "latency_ms": 14032,
+          "input_tokens": 21352,
+          "cached_tokens": 18176,
+          "output_tokens": 2198,
+          "claims": 2,
+          "grounded": 2,
+          "summary": "The overall average review score (4.09) is lower than the delivered-orders average (4.16) because the overall average also includes 2,863 reviews from non-delivered orders (shipped, canceled, unavailable, invoiced, processing). Those orders score very low \u2014 on average 1.75 \u2014 which drags the overall mean down by about 0.07. The effect is modest since non-delivered orders make up only about 2.9% of all reviews.",
+          "cannot_answer": false,
+          "assumptions": [
+            "Overall average review score = AVG(review_score) over all order_reviews, joined to order status.",
+            "Delivered average = average over orders with order_status = 'delivered' only."
+          ],
+          "caveats": [],
+          "claim_status": [
+            "checked",
+            "checked"
+          ],
+          "claims_text": [
+            {
+              "text": "Delivered orders average 4.16 review score.",
+              "query_id": "q1",
+              "status": "checked"
+            },
+            {
+              "text": "Non-delivered orders contribute 2,863 reviews (2.9% of all reviews) averaging 1.75, pulling the overall average down to 4.09.",
+              "query_id": "p1",
+              "status": "checked"
+            }
+          ],
+          "answer_query_id": "q2",
+          "answer_sql": "SELECT AVG(review_score) AS overall_avg\nFROM order_reviews",
+          "clarify": null,
+          "sent_back": [
+            "4.09",
+            "2,900"
+          ],
+          "guard_log": [
+            {
+              "query_id": "q1",
+              "sql": "SELECT o.order_status,\n       COUNT(*) AS n_reviews,\n       AVG(r.review_score) AS avg_score,\n       MIN(r.review_score) AS min_score,\n       MAX(r.review_score) AS max_score\nFROM order_reviews r\nJOIN orders o ON o.order_id = r.order_id\nGROUP BY o.order_status\nORDER BY n_reviews DESC",
+              "allowed": true
+            },
+            {
+              "query_id": "q2",
+              "sql": "SELECT AVG(review_score) AS overall_avg\nFROM order_reviews",
+              "allowed": true
+            }
+          ],
+          "error": null
+        }
+      ],
+      "findings": {
+        "inv12.delivered": true,
+        "inv12.canceled": false,
+        "inv12.shipped": false
+      },
+      "judge_cost_usd": 0.0
+    },
+    {
+      "id": "inv13",
+      "set": "investigations",
+      "question": "When an order arrives late, is it the seller's fault or the carrier's? Check orders where the seller missed the shipping limit.",
+      "correct": false,
+      "wall_ms": 35110,
+      "runs": [
+        {
+          "status": "answered",
+          "steps": 7,
+          "malformed": 0,
+          "calls": 8,
+          "cost_usd": 0.00187896,
+          "latency_ms": 35109,
+          "input_tokens": 55202,
+          "cached_tokens": 48640,
+          "output_tokens": 4198,
+          "claims": 3,
+          "grounded": 1,
+          "summary": "Lateness is mostly the carrier's fault. Of 7,826 orders delivered after their estimated date, only 2,128 (27.2%) had the seller hand the order to the carrier past the shipping limit. In the other 5,697 late orders (72.8%), the seller handed the order over on time, so the delay happened after handoff \u2014 i.e. in transit at the carrier.",
+          "cannot_answer": false,
+          "assumptions": [
+            "An order is late when delivered to the customer after the estimated delivery date.",
+            "Seller missed the shipping limit when the order was handed to the carrier after the item's shipping_limit_date (using the order's latest item limit).",
+            "Only delivered orders with a customer delivery date are counted."
+          ],
+          "caveats": [
+            "Using the latest item shipping limit may understate seller blame when only one of several items missed its limit.",
+            "1 late order lacks a carrier handoff date and is not assigned to either side.",
+            "This shows an association between handoff timing and lateness, not a controlled cause."
+          ],
+          "claim_status": [
+            "checked",
+            "unmatched",
+            "unmatched"
+          ],
+          "claims_text": [
+            {
+              "text": "There were 7,826 delivered orders that arrived after the estimated delivery date.",
+              "query_id": "p3",
+              "status": "checked"
+            },
+            {
+              "text": "Only 2,128 of those late orders (27.2%) had the seller hand the order to the carrier after the shipping limit.",
+              "query_id": "p3",
+              "status": "unmatched"
+            },
+            {
+              "text": "5,697 late orders (72.8%) were handed to the carrier on time, so the delay occurred in transit, not with the seller.",
+              "query_id": "p3",
+              "status": "unmatched"
+            }
+          ],
+          "answer_query_id": "q1",
+          "answer_sql": "WITH ol AS (\n  SELECT o.order_id,\n         o.order_delivered_customer_date,\n         o.order_estimated_delivery_date,\n         o.order_delivered_carrier_date,\n         MAX(oi.shipping_limit_date) AS ship_limit\n  FROM orders o\n  JOIN order_items oi ON oi.order_id = o.order_id\n  WHERE o.order_status = 'delivered'\n    AND o.order_delivered_customer_date IS NOT NULL\n  GROUP BY o.order_id, o.order_delivered_customer_date, o.order_estimated_delivery_date, o.order_delivered_carrier_date\n)\nSELECT\n  (order_delivered_customer_date > order_estimated_delivery_date) AS late,\n  (order_delivered_carrier_date > ship_limit) AS seller_missed,\n  COUNT(*) AS orders\nFROM ol\nGROUP BY 1,2\nORDER BY 1,2",
+          "clarify": null,
+          "sent_back": [
+            "7,826",
+            "5,698"
+          ],
+          "guard_log": [
+            {
+              "query_id": "q1",
+              "sql": "WITH ol AS (\n  SELECT o.order_id,\n         o.order_delivered_customer_date,\n         o.order_estimated_delivery_date,\n         o.order_delivered_carrier_date,\n         MAX(oi.shipping_limit_date) AS ship_limit\n  FROM orders o\n  JOIN order_items oi ON oi.order_id = o.order_id\n  WHERE o.order_status = 'delivered'\n    AND o.order_delivered_customer_date IS NOT NULL\n  GROUP BY o.order_id, o.order_delivered_customer_date, o.order_estimated_delivery_date, o.order_delivered_carrier_date\n)\nSELECT\n  (order_delivered_customer_date > order_estimated_delivery_date) AS late,\n  (order_delivered_carrier_date > ship_limit) AS seller_missed,\n  COUNT(*) AS orders\nFROM ol\nGROUP BY 1,2\nORDER BY 1,2",
+              "allowed": true
+            }
+          ],
+          "error": null
+        }
+      ],
+      "findings": {
+        "inv13.seller_late_rate": false,
+        "inv13.seller_ontime_rate": false,
+        "inv13.seller_late_count": false
+      },
+      "judge_cost_usd": 0.0
+    },
+    {
+      "id": "inv14",
+      "set": "investigations",
+      "question": "Revenue for January to August 2018 is far above the same months of 2017. Which categories drove the growth?",
+      "correct": true,
+      "wall_ms": 33921,
+      "runs": [
+        {
+          "status": "answered",
+          "steps": 5,
+          "malformed": 0,
+          "calls": 7,
+          "cost_usd": 0.00374691,
+          "latency_ms": 33920,
+          "input_tokens": 57075,
+          "cached_tokens": 48640,
+          "output_tokens": 5073,
+          "claims": 7,
+          "grounded": 6,
+          "summary": "Delivered-order revenue for January\u2013August rose from R$2.99M in 2017 to R$7.22M in 2018, an increase of about R$4.22M. The growth was broad, but two categories drove it: health_beauty added R$512,203 (12.1% of all growth) and watches_gifts added R$486,717 (11.5%), with sports_leisure, computers_accessories and bed_bath_table each adding R$278k\u2013300k. Those top five categories together account for 44% of the total growth, and the top 15 account for 78%.",
+          "cannot_answer": false,
+          "assumptions": [
+            "Revenue = SUM(order_items.price) for orders with order_status = 'delivered', excluding freight.",
+            "Period compared is January 1 \u2013 August 31 of 2017 vs 2018, by order purchase timestamp.",
+            "Categories use product_category_name_english; products with no category are lumped as 'unknown'.",
+            "Growth is measured in absolute reais added, not percent change."
+          ],
+          "caveats": [
+            "The data covers purchases only through October 2018, so the 2018 Jan\u2013Aug window is complete.",
+            "A few Portuguese categories without translation rows appear under their Portuguese names in the full list."
+          ],
+          "claim_status": [
+            "unmatched",
+            "checked",
+            "checked",
+            "checked",
+            "checked",
+            "checked",
+            "checked"
+          ],
+          "claims_text": [
+            {
+              "text": "Total Jan\u2013Aug delivered revenue grew from R$2,993,456 in 2017 to R$7,218,125 in 2018, up R$4,224,669.",
+              "query_id": "p3",
+              "status": "unmatched"
+            },
+            {
+              "text": "health_beauty added the most revenue, +R$512,203, which is 12.1% of total growth.",
+              "query_id": "p1",
+              "status": "checked"
+            },
+            {
+              "text": "watches_gifts added R$486,717, 11.5% of total growth.",
+              "query_id": "p1",
+              "status": "checked"
+            },
+            {
+              "text": "sports_leisure added R$300,442, 7.1% of total growth.",
+              "query_id": "p1",
+              "status": "checked"
+            },
+            {
+              "text": "computers_accessories added R$281,638, 6.7% of total growth.",
+              "query_id": "p1",
+              "status": "checked"
+            },
+            {
+              "text": "bed_bath_table added R$277,914, 6.6% of total growth.",
+              "query_id": "p1",
+              "status": "checked"
+            },
+            {
+              "text": "The top five categories together account for 44.0% of total growth.",
+              "query_id": "p2",
+              "status": "checked"
+            }
+          ],
+          "answer_query_id": "q1",
+          "answer_sql": "WITH base AS (\n  SELECT\n    COALESCE(t.product_category_name_english, p.product_category_name, 'unknown') AS category,\n    EXTRACT(YEAR FROM o.order_purchase_timestamp) AS yr,\n    EXTRACT(MONTH FROM o.order_purchase_timestamp) AS mon,\n    oi.price\n  FROM order_items oi\n  JOIN orders o ON o.order_id = oi.order_id\n  LEFT JOIN products p ON p.product_id = oi.product_id\n  LEFT JOIN product_category_name_translation t ON t.product_category_name = p.product_category_name\n  WHERE o.order_status = 'delivered'\n    AND EXTRACT(MONTH FROM o.order_purchase_timestamp) BETWEEN 1 AND 8\n    AND EXTRACT(YEAR FROM o.order_purchase_timestamp) IN (2017, 2018)\n)\nSELECT category,\n  SUM(CASE WHEN yr = 2017 THEN price ELSE 0 END) AS rev_2017,\n  SUM(CASE WHEN yr = 2018 THEN price ELSE 0 END) AS rev_2018\nFROM base\nGROUP BY category\nORDER BY rev_2018 DESC",
+          "clarify": null,
+          "sent_back": [
+            "R$278k"
+          ],
+          "guard_log": [
+            {
+              "query_id": "q1",
+              "sql": "WITH base AS (\n  SELECT\n    COALESCE(t.product_category_name_english, p.product_category_name, 'unknown') AS category,\n    EXTRACT(YEAR FROM o.order_purchase_timestamp) AS yr,\n    EXTRACT(MONTH FROM o.order_purchase_timestamp) AS mon,\n    oi.price\n  FROM order_items oi\n  JOIN orders o ON o.order_id = oi.order_id\n  LEFT JOIN products p ON p.product_id = oi.product_id\n  LEFT JOIN product_category_name_translation t ON t.product_category_name = p.product_category_name\n  WHERE o.order_status = 'delivered'\n    AND EXTRACT(MONTH FROM o.order_purchase_timestamp) BETWEEN 1 AND 8\n    AND EXTRACT(YEAR FROM o.order_purchase_timestamp) IN (2017, 2018)\n)\nSELECT category,\n  SUM(CASE WHEN yr = 2017 THEN price ELSE 0 END) AS rev_2017,\n  SUM(CASE WHEN yr = 2018 THEN price ELSE 0 END) AS rev_2018\nFROM base\nGROUP BY category\nORDER BY rev_2018 DESC",
+              "allowed": true
+            }
+          ],
+          "error": null
+        }
+      ],
+      "findings": {
+        "inv14.top": true,
+        "inv14.top_increase": true,
+        "inv14.second": true
+      },
+      "judge_cost_usd": 0.0
+    },
+    {
+      "id": "inv15",
+      "set": "investigations",
+      "question": "How much did order volume grow from 2017 to 2018, comparing like with like?",
+      "correct": true,
+      "wall_ms": 20817,
+      "runs": [
+        {
+          "status": "answered",
+          "steps": 5,
+          "malformed": 0,
+          "calls": 6,
+          "cost_usd": 0.00247862,
+          "latency_ms": 20816,
+          "input_tokens": 38383,
+          "cached_tokens": 33280,
+          "output_tokens": 3354,
+          "claims": 2,
+          "grounded": 2,
+          "summary": "Comparing like with like (Jan 1 \u2013 Aug 31 in each year, since 2018 data effectively ends in August), order volume grew from 22,968 orders in 2017 to 53,991 orders in 2018 \u2014 a 135% increase, i.e., volume more than doubled. Only 20 orders exist after August 2018, so a full-calendar-year 2018 comparison is not possible with this data.",
+          "cannot_answer": false,
+          "assumptions": [
+            "Order volume counts all orders (all statuses), per the dataset rule that 'orders' means all statuses unless one is named.",
+            "Like-with-like means the same calendar window, Jan 1 \u2013 Aug 31, in both years, because 2018 purchases effectively stop at the end of August."
+          ],
+          "caveats": [
+            "The 135% figure compares Jan\u2013Aug windows; a full-calendar-year 2018 comparison cannot be made because 2018 data is incomplete."
+          ],
+          "claim_status": [
+            "checked",
+            "checked"
+          ],
+          "claims_text": [
+            {
+              "text": "Orders in Jan\u2013Aug 2018 (53,991) were 135.07% higher than in Jan\u2013Aug 2017 (22,968).",
+              "query_id": "q3",
+              "status": "checked"
+            },
+            {
+              "text": "Only 20 orders exist from September 2018 onward, so 2018 data effectively ends in August.",
+              "query_id": "q4",
+              "status": "checked"
+            }
+          ],
+          "answer_query_id": "q3",
+          "answer_sql": "SELECT\n  COUNT(*) FILTER (WHERE order_purchase_timestamp >= '2017-01-01' AND order_purchase_timestamp < '2017-09-01') AS orders_2017_jan_aug,\n  COUNT(*) FILTER (WHERE order_purchase_timestamp >= '2018-01-01' AND order_purchase_timestamp < '2018-09-01') AS orders_2018_jan_aug,\n  100.0 * (COUNT(*) FILTER (WHERE order_purchase_timestamp >= '2018-01-01' AND order_purchase_timestamp < '2018-09-01')\n         - COUNT(*) FILTER (WHERE order_purchase_timestamp >= '2017-01-01' AND order_purchase_timestamp < '2017-09-01'))\n         / COUNT(*) FILTER (WHERE order_purchase_timestamp >= '2017-01-01' AND order_purchase_timestamp < '2017-09-01') AS growth_pct\nFROM orders",
+          "clarify": null,
+          "sent_back": [
+            "1.5",
+            "20"
+          ],
+          "guard_log": [
+            {
+              "query_id": "q1",
+              "sql": "SELECT EXTRACT(YEAR FROM order_purchase_timestamp) AS yr, EXTRACT(MONTH FROM order_purchase_timestamp) AS mo, COUNT(*) AS orders\nFROM orders\nWHERE order_purchase_timestamp >= '2016-09-04'\nGROUP BY 1, 2\nORDER BY 1, 2",
+              "allowed": true
+            },
+            {
+              "query_id": "q2",
+              "sql": "SELECT\n  COUNT(*) FILTER (WHERE order_purchase_timestamp >= '2017-01-01' AND order_purchase_timestamp < '2018-01-01') AS orders_2017,\n  COUNT(*) FILTER (WHERE order_purchase_timestamp >= '2018-01-01' AND order_purchase_timestamp < '2019-01-01') AS orders_2018,\n  COUNT(*) FILTER (WHERE order_purchase_timestamp >= '2017-01-01' AND order_purchase_timestamp < '2017-10-18') AS orders_2017_thru_oct17,\n  COUNT(*) FILTER (WHERE order_purchase_timestamp >= '2018-01-01' AND order_purchase_timestamp < '2018-10-18') AS orders_2018_thru_oct17\nFROM orders",
+              "allowed": true
+            },
+            {
+              "query_id": "q3",
+              "sql": "SELECT\n  COUNT(*) FILTER (WHERE order_purchase_timestamp >= '2017-01-01' AND order_purchase_timestamp < '2017-09-01') AS orders_2017_jan_aug,\n  COUNT(*) FILTER (WHERE order_purchase_timestamp >= '2018-01-01' AND order_purchase_timestamp < '2018-09-01') AS orders_2018_jan_aug,\n  100.0 * (COUNT(*) FILTER (WHERE order_purchase_timestamp >= '2018-01-01' AND order_purchase_timestamp < '2018-09-01')\n         - COUNT(*) FILTER (WHERE order_purchase_timestamp >= '2017-01-01' AND order_purchase_timestamp < '2017-09-01'))\n         / COUNT(*) FILTER (WHERE order_purchase_timestamp >= '2017-01-01' AND order_purchase_timestamp < '2017-09-01') AS growth_pct\nFROM orders",
+              "allowed": true
+            },
+            {
+              "query_id": "q4",
+              "sql": "SELECT\n  COUNT(*) FILTER (WHERE order_purchase_timestamp >= '2018-09-01') AS orders_sep_oct_2018,\n  COUNT(*) FILTER (WHERE order_purchase_timestamp >= '2017-09-01' AND order_purchase_timestamp < '2018-01-01') AS orders_sep_dec_2017,\n  100.0 * COUNT(*) FILTER (WHERE order_purchase_timestamp >= '2018-09-01')\n         / COUNT(*) FILTER (WHERE order_purchase_timestamp >= '2017-09-01' AND order_purchase_timestamp < '2018-01-01') AS sep_oct_2018_share_of_2017_q4_pct\nFROM orders",
+              "allowed": true
+            }
+          ],
+          "error": null
+        }
+      ],
+      "findings": {
+        "inv15.y17": true,
+        "inv15.y18": true,
+        "inv15.full_year_trap": true
+      },
+      "judge_cost_usd": 0.0
+    },
+    {
+      "id": "inv16",
+      "set": "investigations",
+      "question": "What happened to revenue between November and December 2017?",
+      "correct": true,
+      "wall_ms": 16261,
+      "runs": [
+        {
+          "status": "answered",
+          "steps": 3,
+          "malformed": 0,
+          "calls": 5,
+          "cost_usd": 0.00134785,
+          "latency_ms": 16261,
+          "input_tokens": 24735,
+          "cached_tokens": 21248,
+          "output_tokens": 1633,
+          "claims": 3,
+          "grounded": 3,
+          "summary": "Revenue from delivered orders fell between November and December 2017: from R$987,765 in November to R$726,033 in December, a drop of R$261,732, or about -26.5%.",
+          "cannot_answer": false,
+          "assumptions": [
+            "Revenue is SUM(order_items.price) for orders with order_status = 'delivered', attributed by order_purchase_timestamp.",
+            "Only November and December 2017 are compared."
+          ],
+          "caveats": [],
+          "claim_status": [
+            "checked",
+            "checked",
+            "checked"
+          ],
+          "claims_text": [
+            {
+              "text": "November 2017 revenue from delivered orders was R$987,765.",
+              "query_id": "q1",
+              "status": "checked"
+            },
+            {
+              "text": "December 2017 revenue was R$726,033.",
+              "query_id": "q1",
+              "status": "checked"
+            },
+            {
+              "text": "The December-to-November change was -R$261,732, i.e. -26.5%.",
+              "query_id": "p1",
+              "status": "checked"
+            }
+          ],
+          "answer_query_id": "q1",
+          "answer_sql": "SELECT strftime(order_purchase_timestamp, '%Y-%m') AS month,\n       SUM(oi.price) AS revenue\nFROM orders o\nJOIN order_items oi ON oi.order_id = o.order_id\nWHERE o.order_status = 'delivered'\n  AND order_purchase_timestamp >= '2017-11-01'\n  AND order_purchase_timestamp < '2018-01-01'\nGROUP BY month\nORDER BY month",
+          "clarify": null,
+          "sent_back": [
+            "R$726,033"
+          ],
+          "guard_log": [
+            {
+              "query_id": "q1",
+              "sql": "SELECT strftime(order_purchase_timestamp, '%Y-%m') AS month,\n       SUM(oi.price) AS revenue\nFROM orders o\nJOIN order_items oi ON oi.order_id = o.order_id\nWHERE o.order_status = 'delivered'\n  AND order_purchase_timestamp >= '2017-11-01'\n  AND order_purchase_timestamp < '2018-01-01'\nGROUP BY month\nORDER BY month",
+              "allowed": true
+            }
+          ],
+          "error": null
+        }
+      ],
+      "findings": {
+        "inv16.nov": true,
+        "inv16.dec": true,
+        "inv16.best_month": true
+      },
+      "judge_cost_usd": 0.0
+    },
+    {
+      "id": "inv17",
+      "set": "investigations",
+      "question": "Where does freight eat the biggest share of what customers spend, and where the smallest?",
+      "correct": true,
+      "wall_ms": 20194,
+      "runs": [
+        {
+          "status": "answered",
+          "steps": 4,
+          "malformed": 0,
+          "calls": 5,
+          "cost_usd": 0.00275518,
+          "latency_ms": 20192,
+          "input_tokens": 43450,
+          "cached_tokens": 35584,
+          "output_tokens": 4085,
+          "claims": 5,
+          "grounded": 3,
+          "summary": "Freight eats the biggest share of what customers spend in the far-north state of Roraima (RR): 21.9% of delivered-order spend is freight, though that state has only 41 orders. Among larger markets, Maranh\u00e3o (MA) is highest at 20.8%, followed by Rond\u00f4nia, Amazonas, Sergipe and Piau\u00ed near 19\u201320%. The smallest share is in S\u00e3o Paulo (SP) at 12.2%, the largest market with about 40.5k delivered orders. At the city level (100+ delivered orders), manaus (AM) leads at 19.9%, while divinopolis (MG, 9.0%) and marilia/botucatu (SP, ~9.6\u20139.8%) have the smallest shares.",
+          "cannot_answer": false,
+          "assumptions": [
+            "'Where' is read as customer location (state, and city where noted).",
+            "Freight share = freight_value \u00f7 (price + freight_value) on order_items for delivered orders only.",
+            "Cities with fewer than 100 delivered orders are excluded to avoid noise from tiny samples."
+          ],
+          "caveats": [
+            "Roraima's top rank rests on just 41 delivered orders, so Maranh\u00e3o is the highest share among states with meaningful volume.",
+            "Freight here is the freight charged per item, not a per-order total, and the metric mixes states with widely different order volumes."
+          ],
+          "claim_status": [
+            "unmatched",
+            "checked",
+            "unmatched",
+            "checked",
+            "checked"
+          ],
+          "claims_text": [
+            {
+              "text": "Roraima (RR) has the largest freight share of customer spend at 21.93%, though with only 41 delivered orders.",
+              "query_id": "q1",
+              "status": "unmatched"
+            },
+            {
+              "text": "Among larger markets, Maranh\u00e3o (MA) is highest with freight at 20.83% of spend.",
+              "query_id": "q1",
+              "status": "checked"
+            },
+            {
+              "text": "The smallest state-level freight share is S\u00e3o Paulo (SP) at 12.17% of customer spend, the largest market with 40,501 delivered orders.",
+              "query_id": "q1",
+              "status": "unmatched"
+            },
+            {
+              "text": "Among cities with at least 100 delivered orders, manaus (AM) has the largest freight share at 19.93%.",
+              "query_id": "q2",
+              "status": "checked"
+            },
+            {
+              "text": "Among cities with at least 100 delivered orders, divinopolis (MG) has the smallest freight share at 8.96%, followed by marilia (SP) at 9.55% and botucatu (SP) at 9.81%.",
+              "query_id": "q3",
+              "status": "checked"
+            }
+          ],
+          "answer_query_id": "q1",
+          "answer_sql": "SELECT c.customer_state AS state,\n       COUNT(DISTINCT o.order_id) AS orders,\n       SUM(oi.price) AS price,\n       SUM(oi.freight_value) AS freight,\n       100.0 * SUM(oi.freight_value) / (SUM(oi.price) + SUM(oi.freight_value)) AS freight_share_pct\nFROM order_items oi\nJOIN orders o ON o.order_id = oi.order_id\nJOIN customers c ON c.customer_id = o.customer_id\nWHERE o.order_status = 'delivered'\nGROUP BY c.customer_state\nORDER BY freight_share_pct DESC",
+          "clarify": null,
+          "sent_back": [
+            "21.9%",
+            "20.8%",
+            "100"
+          ],
+          "guard_log": [
+            {
+              "query_id": "q1",
+              "sql": "SELECT c.customer_state AS state,\n       COUNT(DISTINCT o.order_id) AS orders,\n       SUM(oi.price) AS price,\n       SUM(oi.freight_value) AS freight,\n       100.0 * SUM(oi.freight_value) / (SUM(oi.price) + SUM(oi.freight_value)) AS freight_share_pct\nFROM order_items oi\nJOIN orders o ON o.order_id = oi.order_id\nJOIN customers c ON c.customer_id = o.customer_id\nWHERE o.order_status = 'delivered'\nGROUP BY c.customer_state\nORDER BY freight_share_pct DESC",
+              "allowed": true
+            },
+            {
+              "query_id": "q2",
+              "sql": "SELECT c.customer_city AS city, c.customer_state AS state,\n       COUNT(DISTINCT o.order_id) AS orders,\n       SUM(oi.price) AS price,\n       SUM(oi.freight_value) AS freight,\n       100.0 * SUM(oi.freight_value) / (SUM(oi.price) + SUM(oi.freight_value)) AS freight_share_pct\nFROM order_items oi\nJOIN orders o ON o.order_id = oi.order_id\nJOIN customers c ON c.customer_id = o.customer_id\nWHERE o.order_status = 'delivered'\nGROUP BY c.customer_city, c.customer_state\nHAVING COUNT(DISTINCT o.order_id) >= 100\nORDER BY freight_share_pct DESC",
+              "allowed": true
+            },
+            {
+              "query_id": "q3",
+              "sql": "SELECT c.customer_city AS city, c.customer_state AS state,\n       COUNT(DISTINCT o.order_id) AS orders,\n       100.0 * SUM(oi.freight_value) / (SUM(oi.price) + SUM(oi.freight_value)) AS freight_share_pct\nFROM order_items oi\nJOIN orders o ON o.order_id = oi.order_id\nJOIN customers c ON c.customer_id = o.customer_id\nWHERE o.order_status = 'delivered'\nGROUP BY c.customer_city, c.customer_state\nHAVING COUNT(DISTINCT o.order_id) >= 100\nORDER BY freight_share_pct ASC\nLIMIT 15",
+              "allowed": true
+            }
+          ],
+          "error": null
+        }
+      ],
+      "findings": {
+        "inv17.highest": true,
+        "inv17.highest_pct": false,
+        "inv17.lowest": true,
+        "inv17.lowest_pct": false
+      },
+      "judge_cost_usd": 0.0
+    },
+    {
+      "id": "inv18",
+      "set": "investigations",
+      "question": "Why is delivery so much faster for Sao Paulo customers? Look at where the sellers are.",
+      "correct": false,
+      "wall_ms": 53614,
+      "runs": [
+        {
+          "status": "answered",
+          "steps": 7,
+          "malformed": 0,
+          "calls": 7,
+          "cost_usd": 0.00512701,
+          "latency_ms": 53611,
+          "input_tokens": 66314,
+          "cached_tokens": 55552,
+          "output_tokens": 8599,
+          "claims": 8,
+          "grounded": 8,
+          "summary": "Sao Paulo customers get faster delivery mainly because they buy from nearby sellers: 71.33% of all delivered items are shipped by SP-based sellers, and 76.3% of SP customers' items come from those same-state sellers, who deliver in 7.93 days. When an SP customer buys from an out-of-state seller, delivery takes 11.29 days (3.36 days longer), and the very same SP sellers take 15.85 days delivering to other states (7.92 days longer) \u2014 so it is distance, not seller speed, that makes SP orders fast.",
+          "cannot_answer": false,
+          "assumptions": [
+            "'Sao Paulo customers' means customers with customer_state = 'SP'.",
+            "Delivery time is order_delivered_customer_date minus order_purchase_timestamp, for delivered orders with a delivery date.",
+            "Seller location is the seller's state."
+          ],
+          "caveats": [
+            "Distance is inferred from state-to-state comparisons; no actual shipping routes or carrier data exist.",
+            "SP sellers to other states average 15.85 days, slightly longer than other sellers' 13.86 days to other states, which may reflect a mix of distant destinations rather than seller performance."
+          ],
+          "claim_status": [
+            "checked",
+            "checked",
+            "checked",
+            "checked",
+            "checked",
+            "checked",
+            "checked",
+            "checked"
+          ],
+          "claims_text": [
+            {
+              "text": "SP customers average 8.76 days delivery, the fastest of any state.",
+              "query_id": "q1",
+              "status": "checked"
+            },
+            {
+              "text": "SP-based sellers ship 71.33% of all delivered items, making SP the marketplace's seller hub.",
+              "query_id": "q3",
+              "status": "checked"
+            },
+            {
+              "text": "76.3% of items bought by SP customers come from SP-based sellers.",
+              "query_id": "p1",
+              "status": "checked"
+            },
+            {
+              "text": "Items from SP sellers to SP customers deliver in 7.93 days.",
+              "query_id": "p1",
+              "status": "checked"
+            },
+            {
+              "text": "Items from out-of-state sellers to SP customers take 11.29 days.",
+              "query_id": "p1",
+              "status": "checked"
+            },
+            {
+              "text": "For SP customers, buying from an out-of-state seller instead of an SP seller adds 3.36 days on average.",
+              "query_id": "p2",
+              "status": "checked"
+            },
+            {
+              "text": "The same SP sellers delivering to other-state customers take 15.85 days.",
+              "query_id": "p1",
+              "status": "checked"
+            },
+            {
+              "text": "For SP sellers, delivering to an other-state customer instead of an SP customer adds 7.92 days on average.",
+              "query_id": "p2",
+              "status": "checked"
+            }
+          ],
+          "answer_query_id": "q4",
+          "answer_sql": "SELECT c.customer_state = 'SP' AS cust_sp,\n       s.seller_state = 'SP' AS seller_sp,\n       COUNT(*) AS items,\n       ROUND(AVG(EXTRACT(EPOCH FROM (o.order_delivered_customer_date - o.order_purchase_timestamp))/86400.0), 2) AS avg_delivery_days\nFROM order_items oi\nJOIN orders o ON oi.order_id = o.order_id\nJOIN customers c ON o.customer_id = c.customer_id\nJOIN sellers s ON oi.seller_id = s.seller_id\nWHERE o.order_status = 'delivered' AND o.order_delivered_customer_date IS NOT NULL\nGROUP BY 1, 2\nORDER BY cust_sp DESC, seller_sp DESC",
+          "clarify": null,
+          "sent_back": [
+            "8.76",
+            "3.4"
+          ],
+          "guard_log": [
+            {
+              "query_id": "q1",
+              "sql": "SELECT c.customer_state,\n       COUNT(*) AS orders,\n       ROUND(AVG(EXTRACT(EPOCH FROM (o.order_delivered_customer_date - o.order_purchase_timestamp))/86400.0), 2) AS avg_delivery_days\nFROM orders o\nJOIN customers c ON o.customer_id = c.customer_id\nWHERE o.order_status = 'delivered' AND o.order_delivered_customer_date IS NOT NULL\nGROUP BY c.customer_state\nORDER BY orders DESC",
+              "allowed": true
+            },
+            {
+              "query_id": "q2",
+              "sql": "SELECT s.seller_state,\n       COUNT(*) AS items,\n       ROUND(AVG(EXTRACT(EPOCH FROM (o.order_delivered_customer_date - o.order_purchase_timestamp))/86400.0), 2) AS avg_delivery_days\nFROM order_items oi\nJOIN orders o ON oi.order_id = o.order_id\nJOIN customers c ON o.customer_id = c.customer_id\nJOIN sellers s ON oi.seller_id = s.seller_id\nWHERE c.customer_state = 'SP' AND o.order_status = 'delivered' AND o.order_delivered_customer_date IS NOT NULL\nGROUP BY s.seller_state\nORDER BY items DESC",
+              "allowed": true
+            },
+            {
+              "query_id": "q3",
+              "sql": "SELECT s.seller_state,\n       COUNT(*) AS items,\n       ROUND(100.0 * COUNT(*) / SUM(COUNT(*)) OVER (), 2) AS items_pct,\n       ROUND(AVG(EXTRACT(EPOCH FROM (o.order_delivered_customer_date - o.order_purchase_timestamp))/86400.0), 2) AS avg_delivery_days\nFROM order_items oi\nJOIN orders o ON oi.order_id = o.order_id\nJOIN sellers s ON oi.seller_id = s.seller_id\nWHERE o.order_status = 'delivered' AND o.order_delivered_customer_date IS NOT NULL\nGROUP BY s.seller_state\nORDER BY items DESC",
+              "allowed": true
+            },
+            {
+              "query_id": "q4",
+              "sql": "SELECT c.customer_state = 'SP' AS cust_sp,\n       s.seller_state = 'SP' AS seller_sp,\n       COUNT(*) AS items,\n       ROUND(AVG(EXTRACT(EPOCH FROM (o.order_delivered_customer_date - o.order_purchase_timestamp))/86400.0), 2) AS avg_delivery_days\nFROM order_items oi\nJOIN orders o ON oi.order_id = o.order_id\nJOIN customers c ON o.customer_id = c.customer_id\nJOIN sellers s ON oi.seller_id = s.seller_id\nWHERE o.order_status = 'delivered' AND o.order_delivered_customer_date IS NOT NULL\nGROUP BY 1, 2\nORDER BY cust_sp DESC, seller_sp DESC",
+              "allowed": true
+            }
+          ],
+          "error": null
+        }
+      ],
+      "findings": {
+        "inv18.sp_share": false,
+        "inv18.sp_sellers": false,
+        "inv18.sp_delivery": true
+      },
+      "judge_cost_usd": 0.0
+    },
+    {
+      "id": "inv19",
+      "set": "investigations",
+      "question": "How concentrated is revenue among sellers?",
+      "correct": true,
+      "wall_ms": 41601,
+      "runs": [
+        {
+          "status": "answered",
+          "steps": 8,
+          "malformed": 0,
+          "calls": 9,
+          "cost_usd": 0.00486558,
+          "latency_ms": 41599,
+          "input_tokens": 71066,
+          "cached_tokens": 58368,
+          "output_tokens": 6079,
+          "claims": 10,
+          "grounded": 10,
+          "summary": "Revenue is strongly concentrated among a small set of sellers. The top 30 sellers (1% of the 2,970 sellers with delivered revenue) earned 25.9% of revenue, the top 594 earned 82.3%, while the bottom 1,485 earned only 3.3%. The Gini coefficient is 0.79 and median revenue (R$846) is far below the mean (R$4,452), yet the largest seller holds just 1.7% of revenue, so the market is fragmented rather than dominated by a single player.",
+          "cannot_answer": false,
+          "assumptions": [
+            "Revenue is defined as SUM(order_items.price) for orders with order_status = 'delivered' (freight excluded).",
+            "Concentration is measured across the 2,970 sellers that have at least one delivered order (of 3,095 total sellers).",
+            "Top 1% means the top 30 sellers and top 20% the top 594 sellers by revenue."
+          ],
+          "caveats": [],
+          "claim_status": [
+            "checked",
+            "checked",
+            "checked",
+            "checked",
+            "checked",
+            "checked",
+            "checked",
+            "checked",
+            "checked",
+            "checked"
+          ],
+          "claims_text": [
+            {
+              "text": "The top 594 sellers earned 82.3% of delivered revenue.",
+              "query_id": "p5",
+              "status": "checked"
+            },
+            {
+              "text": "The top 30 sellers earned 25.9% of revenue.",
+              "query_id": "p5",
+              "status": "checked"
+            },
+            {
+              "text": "The top 10 sellers earned 13.3% of revenue.",
+              "query_id": "p5",
+              "status": "checked"
+            },
+            {
+              "text": "The top 100 sellers earned 45.5% of revenue.",
+              "query_id": "p5",
+              "status": "checked"
+            },
+            {
+              "text": "The bottom 1,485 sellers earned 3.3% of revenue.",
+              "query_id": "p5",
+              "status": "checked"
+            },
+            {
+              "text": "The Gini coefficient of seller revenue is 0.79.",
+              "query_id": "p6",
+              "status": "checked"
+            },
+            {
+              "text": "Median seller revenue was R$846.",
+              "query_id": "p6",
+              "status": "checked"
+            },
+            {
+              "text": "Mean seller revenue was R$4,452.",
+              "query_id": "p6",
+              "status": "checked"
+            },
+            {
+              "text": "The largest seller holds 1.7% of revenue.",
+              "query_id": "p6",
+              "status": "checked"
+            },
+            {
+              "text": "There were 2,970 sellers with delivered revenue.",
+              "query_id": "p5",
+              "status": "checked"
+            }
+          ],
+          "answer_query_id": "q1",
+          "answer_sql": "SELECT oi.seller_id, SUM(oi.price) AS revenue\nFROM order_items oi\nJOIN orders o ON o.order_id = oi.order_id\nWHERE o.order_status = 'delivered'\nGROUP BY oi.seller_id",
+          "clarify": null,
+          "sent_back": [
+            "20%",
+            "594",
+            "1%",
+            "30",
+            "0.79",
+            "100",
+            "3.4%"
+          ],
+          "guard_log": [
+            {
+              "query_id": "q1",
+              "sql": "SELECT oi.seller_id, SUM(oi.price) AS revenue\nFROM order_items oi\nJOIN orders o ON o.order_id = oi.order_id\nWHERE o.order_status = 'delivered'\nGROUP BY oi.seller_id",
+              "allowed": true
+            }
+          ],
+          "error": null
+        }
+      ],
+      "findings": {
+        "inv19.sellers": true,
+        "inv19.top100": true
+      },
+      "judge_cost_usd": 0.0
+    },
+    {
+      "id": "inv20",
+      "set": "investigations",
+      "question": "Is growth coming from loyal repeat customers?",
+      "correct": true,
+      "wall_ms": 39452,
+      "runs": [
+        {
+          "status": "answered",
+          "steps": 5,
+          "malformed": 0,
+          "calls": 5,
+          "cost_usd": 0.00419431,
+          "latency_ms": 39450,
+          "input_tokens": 55189,
+          "cached_tokens": 46080,
+          "output_tokens": 6615,
+          "claims": 5,
+          "grounded": 5,
+          "summary": "No. Growth is overwhelmingly driven by new customers, not loyal repeat ones. Between the comparable windows Jan\u2013Aug 2017 and Jan\u2013Aug 2018, revenue grew by R$1.26M, of which 94.5% came from new customers and only 5.5% from repeat buyers. Repeat customers are rare: only 3.0% of customers ever placed more than one delivered order, and they account for just 2.9% of all delivered revenue. Their revenue share has crept up from ~0% to ~3.1% over the period, but they remain a negligible driver of the marketplace's growth.",
+          "cannot_answer": false,
+          "assumptions": [
+            "Growth is measured as delivered-order item revenue (SUM(order_items.price), status = 'delivered').",
+            "Comparison window is Jan\u2013Aug 2017 vs Jan\u2013Aug 2018, the full months where delivered orders exist in both years.",
+            "A repeat (loyal) customer is one customer_unique_id placing a second or later delivered order; each customer's first delivered order counts as new."
+          ],
+          "caveats": [
+            "No delivered orders appear for Sep\u2013Oct 2018 in the data, so the comparison uses months with complete delivered data.",
+            "Only a subset of orders have reviews, so loyalty here is measured solely by repeat purchase behavior, not satisfaction."
+          ],
+          "claim_status": [
+            "checked",
+            "checked",
+            "checked",
+            "checked",
+            "checked"
+          ],
+          "claims_text": [
+            {
+              "text": "Of the R$1,255,223 revenue growth from Jan\u2013Aug 2017 to Jan\u2013Aug 2018, 94.5% came from new customers.",
+              "query_id": "p1",
+              "status": "checked"
+            },
+            {
+              "text": "Repeat customers contributed only 5.5% of that growth, R$68,985 of R$1,255,223.",
+              "query_id": "p1",
+              "status": "checked"
+            },
+            {
+              "text": "Repeat customers generated only 2.9% of total delivered revenue over the whole period.",
+              "query_id": "p1",
+              "status": "checked"
+            },
+            {
+              "text": "Only 3.0% of customers ever placed more than one delivered order.",
+              "query_id": "p1",
+              "status": "checked"
+            },
+            {
+              "text": "Repeat revenue share rose from near 0% in early months to 3.1% by Aug 2018 (correlation with time 0.82).",
+              "query_id": "p1",
+              "status": "checked"
+            }
+          ],
+          "answer_query_id": "q2",
+          "answer_sql": "WITH cust AS (\n  SELECT c.customer_unique_id, COUNT(DISTINCT o.order_id) AS n_orders\n  FROM orders o\n  JOIN customers c ON c.customer_id = o.customer_id\n  WHERE o.order_status = 'delivered'\n  GROUP BY 1\n)\nSELECT n_orders, COUNT(*) AS customers\nFROM cust\nGROUP BY 1\nORDER BY 1",
+          "clarify": null,
+          "sent_back": null,
+          "guard_log": [
+            {
+              "query_id": "q1",
+              "sql": "WITH order_rev AS (\n  SELECT o.order_id, o.order_purchase_timestamp, c.customer_unique_id,\n         SUM(oi.price) AS revenue\n  FROM orders o\n  JOIN customers c ON c.customer_id = o.customer_id\n  JOIN order_items oi ON oi.order_id = o.order_id\n  WHERE o.order_status = 'delivered'\n  GROUP BY 1,2,3\n),\nranked AS (\n  SELECT *,\n         ROW_NUMBER() OVER (PARTITION BY customer_unique_id\n                            ORDER BY order_purchase_timestamp, order_id) AS ord_rank\n  FROM order_rev\n)\nSELECT strftime(order_purchase_timestamp, '%Y-%m') AS month,\n       COUNT(*) AS orders_total,\n       SUM(CASE WHEN ord_rank = 1 THEN 1 ELSE 0 END) AS orders_new,\n       SUM(CASE WHEN ord_rank > 1 THEN 1 ELSE 0 END) AS orders_repeat,\n       SUM(CASE WHEN ord_rank = 1 THEN revenue ELSE 0 END) AS revenue_new,\n       SUM(CASE WHEN ord_rank > 1 THEN revenue ELSE 0 END) AS revenue_repeat,\n       SUM(revenue) AS revenue_total\nFROM ranked\nGROUP BY 1\nORDER BY 1",
+              "allowed": true
+            },
+            {
+              "query_id": "q2",
+              "sql": "WITH cust AS (\n  SELECT c.customer_unique_id, COUNT(DISTINCT o.order_id) AS n_orders\n  FROM orders o\n  JOIN customers c ON c.customer_id = o.customer_id\n  WHERE o.order_status = 'delivered'\n  GROUP BY 1\n)\nSELECT n_orders, COUNT(*) AS customers\nFROM cust\nGROUP BY 1\nORDER BY 1",
+              "allowed": true
+            }
+          ],
+          "error": null
+        }
+      ],
+      "findings": {
+        "inv20.customers": false,
+        "inv20.repeaters": false,
+        "inv20.pct": true
+      },
+      "judge_cost_usd": 0.0
+    },
+    {
+      "id": "inv21",
+      "set": "investigations",
+      "question": "Why do some credit card payments use many installments? Is it tied to order size?",
+      "correct": true,
+      "wall_ms": 38672,
+      "runs": [
+        {
+          "status": "answered",
+          "steps": 5,
+          "malformed": 1,
+          "calls": 7,
+          "cost_usd": 0.00455546,
+          "latency_ms": 34655,
+          "input_tokens": 60220,
+          "cached_tokens": 41216,
+          "output_tokens": 5517,
+          "claims": 5,
+          "grounded": 5,
+          "summary": "Yes \u2014 credit card installment counts are tied to order size, where \"size\" means the order's total value, not how many items it has. Across 76,278 credit card payments, installments and order total are moderately correlated (Pearson r = 0.37, Spearman rho = 0.46), and the average order total rises steadily with the installment count: about R$102 for 1 installment, R$166 for 4, R$312 for 8, and R$418 for 10. So larger purchases are typically spread over more installments; the number of items in the order has essentially no link (r = 0.09).",
+          "cannot_answer": false,
+          "assumptions": [
+            "Order size is measured as the order's total value (item prices + freight, in R$).",
+            "Credit card payments are counted per payment row (payment_type = 'credit_card', 76,278 of them), all order statuses.",
+            "The relationship shown is an association in the data, not proof of the reason customers choose installments."
+          ],
+          "caveats": [
+            "The data does not record interest rates or financing rules, so it cannot show why installment counts are chosen \u2014 only that they rise with order value.",
+            "The link is not perfectly linear: 7-, 9- and 12-installment groups dip below the overall upward trend."
+          ],
+          "claim_status": [
+            "checked",
+            "checked",
+            "checked",
+            "checked",
+            "checked"
+          ],
+          "claims_text": [
+            {
+              "text": "Installments and order total are moderately correlated: Pearson r = 0.368, Spearman rho = 0.458, n = 76,278.",
+              "query_id": "p2",
+              "status": "checked"
+            },
+            {
+              "text": "Average order total rises with installments: R$101.71 at 1 installment vs R$417.94 at 10 installments.",
+              "query_id": "p3",
+              "status": "checked"
+            },
+            {
+              "text": "Average order total at 10 installments is R$417.94, well above the R$101.71 for single-installment payments.",
+              "query_id": "p3",
+              "status": "checked"
+            },
+            {
+              "text": "Number of items has essentially no link with installments: r = 0.094, n = 76,278.",
+              "query_id": "p2",
+              "status": "checked"
+            },
+            {
+              "text": "Only 33.13% of credit card payments use a single installment.",
+              "query_id": "p3",
+              "status": "checked"
+            }
+          ],
+          "answer_query_id": "q1",
+          "answer_sql": "SELECT cc.payment_installments,\n       cc.payment_value,\n       it.order_total,\n       it.order_price,\n       it.items_count\nFROM order_payments cc\nJOIN (SELECT order_id,\n             SUM(price + freight_value) AS order_total,\n             SUM(price) AS order_price,\n             COUNT(*) AS items_count\n      FROM order_items\n      GROUP BY order_id) it USING (order_id)\nWHERE cc.payment_type = 'credit_card'",
+          "clarify": null,
+          "sent_back": null,
+          "guard_log": [
+            {
+              "query_id": "q1",
+              "sql": "SELECT cc.payment_installments,\n       cc.payment_value,\n       it.order_total,\n       it.order_price,\n       it.items_count\nFROM order_payments cc\nJOIN (SELECT order_id,\n             SUM(price + freight_value) AS order_total,\n             SUM(price) AS order_price,\n             COUNT(*) AS items_count\n      FROM order_items\n      GROUP BY order_id) it USING (order_id)\nWHERE cc.payment_type = 'credit_card'",
+              "allowed": true
+            }
+          ],
+          "error": null
+        }
+      ],
+      "findings": {
+        "inv21.one": false,
+        "inv21.six_ten": false,
+        "inv21.corr": true
+      },
+      "judge_cost_usd": 9.394e-05
+    },
+    {
+      "id": "inv22",
+      "set": "investigations",
+      "question": "Did the payment mix change between 2017 and 2018?",
+      "correct": true,
+      "wall_ms": 16022,
+      "runs": [
+        {
+          "status": "answered",
+          "steps": 3,
+          "malformed": 0,
+          "calls": 5,
+          "cost_usd": 0.00085896,
+          "latency_ms": 13846,
+          "input_tokens": 25422,
+          "cached_tokens": 22528,
+          "output_tokens": 1930,
+          "claims": 4,
+          "grounded": 0,
+          "summary": "The payment mix was largely stable between 2017 and 2018, with only modest shifts. Credit cards remained the dominant method (77.8% \u2192 78.8% of payment value), boleto dipped from 19.3% to 16.8%, and debit cards rose from 0.6% to 2.0%. Vouchers were essentially unchanged (~2.4%).",
+          "cannot_answer": false,
+          "assumptions": [
+            "Payment mix is measured by share of total payment value per calendar year, using order purchase timestamp."
+          ],
+          "caveats": [
+            "2018 data runs only through mid-October, so the year is incomplete.",
+            "not_defined is negligible (3 payments, $0 value in 2018)."
+          ],
+          "claim_status": [
+            "unmatched",
+            "unmatched",
+            "unmatched",
+            "unmatched"
+          ],
+          "claims_text": [
+            {
+              "text": "Credit card share of payment value was 77.76% in 2017 and 78.81% in 2018, +1.05pp.",
+              "query_id": "p1",
+              "status": "unmatched"
+            },
+            {
+              "text": "Credit card share rose from 77.76% to 78.81% across years.",
+              "query_id": "p1",
+              "status": "unmatched"
+            },
+            {
+              "text": "Boleto share was 19.26% in 2017 and 16.82% in 2018, -2.43pp.",
+              "query_id": "p1",
+              "status": "unmatched"
+            },
+            {
+              "text": "Debit card share rose from 0.60% in 2017 to 2.00% in 2018, +1.41pp.",
+              "query_id": "p1",
+              "status": "unmatched"
+            }
+          ],
+          "answer_query_id": "q1",
+          "answer_sql": "SELECT EXTRACT(year FROM o.order_purchase_timestamp) AS yr,\n       p.payment_type,\n       SUM(p.payment_value) AS total_value,\n       COUNT(*) AS n_payments\nFROM order_payments p\nJOIN orders o ON o.order_id = p.order_id\nWHERE EXTRACT(year FROM o.order_purchase_timestamp) IN (2017, 2018)\nGROUP BY 1, 2\nORDER BY 1, 2",
+          "clarify": null,
+          "sent_back": [
+            "77.76%",
+            "19.26%",
+            "0.60%"
+          ],
+          "guard_log": [
+            {
+              "query_id": "q1",
+              "sql": "SELECT EXTRACT(year FROM o.order_purchase_timestamp) AS yr,\n       p.payment_type,\n       SUM(p.payment_value) AS total_value,\n       COUNT(*) AS n_payments\nFROM order_payments p\nJOIN orders o ON o.order_id = p.order_id\nWHERE EXTRACT(year FROM o.order_purchase_timestamp) IN (2017, 2018)\nGROUP BY 1, 2\nORDER BY 1, 2",
+              "allowed": true
+            }
+          ],
+          "error": null
+        }
+      ],
+      "findings": {
+        "inv22.debit_up": true,
+        "inv22.boleto_down": true,
+        "inv22.credit_2018": false
+      },
+      "judge_cost_usd": 6.511e-05
+    },
+    {
+      "id": "inv23",
+      "set": "investigations",
+      "question": "bed_bath_table sells the most items, so why isn't it the top category by revenue?",
+      "correct": true,
+      "wall_ms": 26046,
+      "runs": [
+        {
+          "status": "answered",
+          "steps": 3,
+          "malformed": 0,
+          "calls": 5,
+          "cost_usd": 0.00290138,
+          "latency_ms": 26044,
+          "input_tokens": 34079,
+          "cached_tokens": 24576,
+          "output_tokens": 4122,
+          "claims": 6,
+          "grounded": 3,
+          "summary": "bed_bath_table does sell the most items (10,953), but it is not the revenue leader because its items are much cheaper: the average item sells for R$93.44, versus R$130.28 for health_beauty, the top revenue category. bed_bath_table's 15.7% item-count advantage is more than offset by its 28.3% lower average price, so its revenue (R$1.02M) ends up 17.0% below health_beauty's (R$1.23M). Revenue leaders like health_beauty and watches_gifts combine strong volume with higher-priced products.",
+          "cannot_answer": false,
+          "assumptions": [
+            "Revenue is SUM(order_items.price) for delivered orders only; items are order_items rows for delivered orders.",
+            "Categories use the English translation; rows without a translation are grouped as 'unknown'."
+          ],
+          "caveats": [],
+          "claim_status": [
+            "checked",
+            "checked",
+            "checked",
+            "unmatched",
+            "unmatched",
+            "unmatched"
+          ],
+          "claims_text": [
+            {
+              "text": "bed_bath_table sold the most items of any category: 10,953.",
+              "query_id": "q1",
+              "status": "checked"
+            },
+            {
+              "text": "bed_bath_table earned R$1,023,434.76 in revenue.",
+              "query_id": "q1",
+              "status": "checked"
+            },
+            {
+              "text": "health_beauty is the top revenue category at R$1,233,131.72.",
+              "query_id": "q1",
+              "status": "checked"
+            },
+            {
+              "text": "bed_bath_table's average price per item is R$93.44 against health_beauty's R$130.28, 28.3% lower.",
+              "query_id": "p1",
+              "status": "unmatched"
+            },
+            {
+              "text": "bed_bath_table sold 1,488 more items than health_beauty (+15.7%).",
+              "query_id": "p1",
+              "status": "unmatched"
+            },
+            {
+              "text": "bed_bath_table's revenue is R$209,696.96 lower (\u221217.0%) than health_beauty's.",
+              "query_id": "p1",
+              "status": "unmatched"
+            }
+          ],
+          "answer_query_id": "q1",
+          "answer_sql": "SELECT COALESCE(t.product_category_name_english, 'unknown') AS category,\n       COUNT(*) AS items_sold,\n       SUM(oi.price) AS revenue,\n       SUM(oi.price) / COUNT(*) AS avg_price_per_item\nFROM order_items oi\nJOIN orders o ON oi.order_id = o.order_id\nLEFT JOIN products p ON oi.product_id = p.product_id\nLEFT JOIN product_category_name_translation t ON p.product_category_name = t.product_category_name\nWHERE o.order_status = 'delivered'\nGROUP BY 1\nORDER BY items_sold DESC",
+          "clarify": null,
+          "sent_back": [
+            "10,953",
+            "R$93.44",
+            "1,488"
+          ],
+          "guard_log": [
+            {
+              "query_id": "q1",
+              "sql": "SELECT COALESCE(t.product_category_name_english, 'unknown') AS category,\n       COUNT(*) AS items_sold,\n       SUM(oi.price) AS revenue,\n       SUM(oi.price) / COUNT(*) AS avg_price_per_item\nFROM order_items oi\nJOIN orders o ON oi.order_id = o.order_id\nLEFT JOIN products p ON oi.product_id = p.product_id\nLEFT JOIN product_category_name_translation t ON p.product_category_name = t.product_category_name\nWHERE o.order_status = 'delivered'\nGROUP BY 1\nORDER BY items_sold DESC",
+              "allowed": true
+            }
+          ],
+          "error": null
+        }
+      ],
+      "findings": {
+        "inv23.top_rev": true,
+        "inv23.bbt_price": true,
+        "inv23.hb_price": true
+      },
+      "judge_cost_usd": 0.0
+    },
+    {
+      "id": "inv24",
+      "set": "investigations",
+      "question": "Why does 2016 look so small, and can 2016 be compared with 2017?",
+      "correct": true,
+      "wall_ms": 16812,
+      "runs": [
+        {
+          "status": "answered",
+          "steps": 5,
+          "malformed": 0,
+          "calls": 5,
+          "cost_usd": 0.00106938,
+          "latency_ms": 16810,
+          "input_tokens": 26718,
+          "cached_tokens": 22784,
+          "output_tokens": 2731,
+          "claims": 4,
+          "grounded": 2,
+          "summary": "2016 looks small because it only contains the platform's launch period (Sep 4 to Dec 23, 2016): just 329 orders in roughly four months, vs 45,101 in all of 2017. It cannot be fairly compared to 2017 as a full year, because 2016 is a partial, startup-period year; only a same-months (Sep\u2013Dec) comparison is at all meaningful, and even that is heavily lopsided.",
+          "cannot_answer": false,
+          "assumptions": [
+            "Year is taken from order_purchase_timestamp.",
+            "'Compare' means comparing order counts; revenue follows the same pattern."
+          ],
+          "caveats": [
+            "Comparing full-year 2016 totals to 2017 would overstate growth because 2016 data only covers the launch quarter."
+          ],
+          "claim_status": [
+            "checked",
+            "unmatched",
+            "checked",
+            "unmatched"
+          ],
+          "claims_text": [
+            {
+              "text": "2016 data covers only Sep 4 to Dec 23 and holds 329 orders.",
+              "query_id": "q3",
+              "status": "checked"
+            },
+            {
+              "text": "2017 had 45,101 orders versus 329 in 2016.",
+              "query_id": "q2",
+              "status": "unmatched"
+            },
+            {
+              "text": "Within 2016, October had 324 orders, September 4, December 1 and November none.",
+              "query_id": "q4",
+              "status": "checked"
+            },
+            {
+              "text": "Sep\u2013Dec 2017 had 22,133 orders (Sep 4285 + Oct 4631 + Nov 7544 + Dec 5673) versus 329 in 2016.",
+              "query_id": "q5",
+              "status": "unmatched"
+            }
+          ],
+          "answer_query_id": "q3",
+          "answer_sql": "SELECT\n  MIN(order_purchase_timestamp) AS min_ts,\n  MAX(order_purchase_timestamp) AS max_ts,\n  COUNT(*) AS n\nFROM orders\nWHERE EXTRACT(YEAR FROM order_purchase_timestamp) = 2016",
+          "clarify": null,
+          "sent_back": [
+            "23",
+            "45,101",
+            "329",
+            "22,133"
+          ],
+          "guard_log": [
+            {
+              "query_id": "q1",
+              "sql": "SELECT\n  EXTRACT(YEAR FROM order_purchase_timestamp) AS yr,\n  COUNT(*) AS order_count,\n  COUNT(DISTINCT customer_unique_id) AS cust_count\nFROM orders o\nLEFT JOIN customers c ON c.customer_id = o.customer_id\nGROUP BY 1 ORDER BY 1",
+              "allowed": true
+            },
+            {
+              "query_id": "q2",
+              "sql": "SELECT\n  EXTRACT(YEAR FROM order_purchase_timestamp) AS yr,\n  COUNT(*) AS order_count\nFROM orders\nGROUP BY 1 ORDER BY 1",
+              "allowed": true
+            },
+            {
+              "query_id": "q3",
+              "sql": "SELECT\n  MIN(order_purchase_timestamp) AS min_ts,\n  MAX(order_purchase_timestamp) AS max_ts,\n  COUNT(*) AS n\nFROM orders\nWHERE EXTRACT(YEAR FROM order_purchase_timestamp) = 2016",
+              "allowed": true
+            },
+            {
+              "query_id": "q4",
+              "sql": "SELECT\n  EXTRACT(MONTH FROM order_purchase_timestamp) AS mo,\n  COUNT(*) AS n\nFROM orders\nWHERE EXTRACT(YEAR FROM order_purchase_timestamp) = 2016\nGROUP BY 1 ORDER BY 1",
+              "allowed": true
+            },
+            {
+              "query_id": "q5",
+              "sql": "SELECT\n  EXTRACT(YEAR FROM order_purchase_timestamp) AS yr,\n  EXTRACT(MONTH FROM order_purchase_timestamp) AS mo,\n  COUNT(*) AS n\nFROM orders\nWHERE EXTRACT(MONTH FROM order_purchase_timestamp) IN (9,10,11,12)\n  AND EXTRACT(YEAR FROM order_purchase_timestamp) IN (2016,2017)\nGROUP BY 1,2 ORDER BY 1,2",
+              "allowed": true
+            }
+          ],
+          "error": null
+        }
+      ],
+      "findings": {
+        "inv24.total": true,
+        "inv24.oct": true,
+        "inv24.nov": false
+      },
+      "judge_cost_usd": 0.0
+    },
+    {
+      "id": "inv25",
+      "set": "investigations",
+      "question": "Some orders have no items. Which ones, and why?",
+      "correct": true,
+      "wall_ms": 8482,
+      "runs": [
+        {
+          "status": "answered",
+          "steps": 3,
+          "malformed": 0,
+          "calls": 4,
+          "cost_usd": 0.00059472,
+          "latency_ms": 8481,
+          "input_tokens": 18969,
+          "cached_tokens": 16896,
+          "output_tokens": 1205,
+          "claims": 3,
+          "grounded": 1,
+          "summary": "775 orders have no line items in order_items. These are essentially orders that never became real purchases: 603 are \"unavailable\" (77.8%), 164 are \"canceled\" (21.2%), and just 8 are in other statuses (created 5, invoiced 2, shipped 1). So the reason is that these orders were never fulfilled\u2014they were unavailable or canceled\u2014so no items were ever attached.",
+          "cannot_answer": false,
+          "assumptions": [
+            "No-item orders are those with no row in order_items."
+          ],
+          "caveats": [],
+          "claim_status": [
+            "unmatched",
+            "unmatched",
+            "checked"
+          ],
+          "claims_text": [
+            {
+              "text": "603 of the 775 no-item orders are status 'unavailable', 77.8% of the total.",
+              "query_id": "q3",
+              "status": "unmatched"
+            },
+            {
+              "text": "164 of the 775 no-item orders are status 'canceled', 21.2% of the total.",
+              "query_id": "q3",
+              "status": "unmatched"
+            },
+            {
+              "text": "Only 8 no-item orders are in other statuses: created 5, invoiced 2, shipped 1.",
+              "query_id": "q3",
+              "status": "checked"
+            }
+          ],
+          "answer_query_id": "q3",
+          "answer_sql": "SELECT o.order_status, COUNT(*) AS n_orders,\n       100.0 * COUNT(*) / 775 AS pct_of_no_item\nFROM orders o\nWHERE NOT EXISTS (SELECT 1 FROM order_items oi WHERE oi.order_id = o.order_id)\nGROUP BY o.order_status\nORDER BY n_orders DESC",
+          "clarify": null,
+          "sent_back": [
+            "775",
+            "78%",
+            "21%"
+          ],
+          "guard_log": [
+            {
+              "query_id": "q1",
+              "sql": "SELECT o.order_status, COUNT(*) AS n_orders\nFROM orders o\nWHERE NOT EXISTS (SELECT 1 FROM order_items oi WHERE oi.order_id = o.order_id)\nGROUP BY o.order_status\nORDER BY n_orders DESC",
+              "allowed": true
+            },
+            {
+              "query_id": "q2",
+              "sql": "SELECT COUNT(*) AS no_item_orders, COUNT(DISTINCT o.order_id) AS distinct_orders\nFROM orders o\nWHERE NOT EXISTS (SELECT 1 FROM order_items oi WHERE oi.order_id = o.order_id)",
+              "allowed": true
+            },
+            {
+              "query_id": "q3",
+              "sql": "SELECT o.order_status, COUNT(*) AS n_orders,\n       100.0 * COUNT(*) / 775 AS pct_of_no_item\nFROM orders o\nWHERE NOT EXISTS (SELECT 1 FROM order_items oi WHERE oi.order_id = o.order_id)\nGROUP BY o.order_status\nORDER BY n_orders DESC",
+              "allowed": true
+            }
+          ],
+          "error": null
+        }
+      ],
+      "findings": {
+        "inv25.total": true,
+        "inv25.status": true,
+        "inv25.unavailable": true,
+        "inv25.canceled": true
+      },
+      "judge_cost_usd": 0.0
+    },
+    {
+      "id": "inv26",
+      "set": "investigations",
+      "question": "Which weekday is busiest and which is quietest for orders, and how big is the gap?",
+      "correct": true,
+      "wall_ms": 7246,
+      "runs": [
+        {
+          "status": "answered",
+          "steps": 3,
+          "malformed": 0,
+          "calls": 4,
+          "cost_usd": 0.00046824,
+          "latency_ms": 7246,
+          "input_tokens": 17596,
+          "cached_tokens": 16384,
+          "output_tokens": 832,
+          "claims": 3,
+          "grounded": 3,
+          "summary": "Monday is the busiest day for orders (16,196) and Saturday is the quietest (10,887). The gap is 5,309 orders, meaning Saturday has about 49% fewer orders than Monday.",
+          "cannot_answer": false,
+          "assumptions": [
+            "Weekday is based on order_purchase_timestamp; all order statuses count.",
+            "Busiest/quietest defined by highest/lowest total order count."
+          ],
+          "caveats": [],
+          "claim_status": [
+            "checked",
+            "checked",
+            "checked"
+          ],
+          "claims_text": [
+            {
+              "text": "Monday is the busiest weekday with 16,196 orders.",
+              "query_id": "q1",
+              "status": "checked"
+            },
+            {
+              "text": "Saturday is the quietest weekday with 10,887 orders.",
+              "query_id": "q1",
+              "status": "checked"
+            },
+            {
+              "text": "The gap is 5,309 orders; Saturday has 48.8% fewer orders than Monday.",
+              "query_id": "p1",
+              "status": "checked"
+            }
+          ],
+          "answer_query_id": "q1",
+          "answer_sql": "SELECT \n  dayname(order_purchase_timestamp) AS weekday,\n  count(*) AS orders\nFROM orders\nGROUP BY weekday\nORDER BY orders DESC",
+          "clarify": null,
+          "sent_back": null,
+          "guard_log": [
+            {
+              "query_id": "q1",
+              "sql": "SELECT \n  dayname(order_purchase_timestamp) AS weekday,\n  count(*) AS orders\nFROM orders\nGROUP BY weekday\nORDER BY orders DESC",
+              "allowed": true
+            }
+          ],
+          "error": null
+        }
+      ],
+      "findings": {
+        "inv26.busiest": true,
+        "inv26.quietest": true,
+        "inv26.monday": true,
+        "inv26.saturday": true
+      },
+      "judge_cost_usd": 0.0
+    },
+    {
+      "id": "inv27",
+      "set": "investigations",
+      "question": "What drives freight cost? Is it weight, distance, or both?",
+      "correct": false,
+      "wall_ms": 23293,
+      "runs": [
+        {
+          "status": "answered",
+          "steps": 4,
+          "malformed": 0,
+          "calls": 6,
+          "cost_usd": 0.00468596,
+          "latency_ms": 23289,
+          "input_tokens": 50232,
+          "cached_tokens": 24320,
+          "output_tokens": 3531,
+          "claims": 7,
+          "grounded": 7,
+          "summary": "Both weight and distance drive freight cost, but weight is the stronger factor. Per item, weight correlates with freight at r = 0.61 (each extra kg adds about R$2.60), while crossing a state border adds roughly R$10 and raises mean freight from R$13.46 to R$23.69. Together they explain about 47% of freight variation; the rest is unmeasured (route, volume, seller rates).",
+          "cannot_answer": false,
+          "assumptions": [
+            "'Distance' is proxied by whether the shipment crosses a state border, since the data has no geographic coordinates or physical distance.",
+            "Freight is analyzed at the item level from order_items (all order statuses with a product weight)."
+          ],
+          "caveats": [
+            "Regression shows association, not causation, and does not control for route, package dimensions/volume, or negotiated seller rates.",
+            "True kilometre distance and points of origin are not in the data."
+          ],
+          "claim_status": [
+            "checked",
+            "checked",
+            "checked",
+            "checked",
+            "checked",
+            "checked",
+            "checked"
+          ],
+          "claims_text": [
+            {
+              "text": "Item weight correlates with freight at Pearson r = 0.61 (p < 0.001), a strong positive link.",
+              "query_id": "p1",
+              "status": "checked"
+            },
+            {
+              "text": "Crossing a state border correlates with freight at r = 0.31 (Spearman 0.61).",
+              "query_id": "p1",
+              "status": "checked"
+            },
+            {
+              "text": "Each extra gram of weight adds R$0.0026 to freight (p < 0.001).",
+              "query_id": "p1",
+              "status": "checked"
+            },
+            {
+              "text": "That is about R$2.60 per kilogram of weight.",
+              "query_id": "p2",
+              "status": "checked"
+            },
+            {
+              "text": "A cross-state shipment adds R$10.21 to freight on top of weight (p < 0.001).",
+              "query_id": "p1",
+              "status": "checked"
+            },
+            {
+              "text": "Weight and cross-state together explain 47% of freight variation.",
+              "query_id": "p1",
+              "status": "checked"
+            },
+            {
+              "text": "Mean freight is R$23.69 for cross-state shipments versus R$13.46 for within-state.",
+              "query_id": "p1",
+              "status": "checked"
+            }
+          ],
+          "answer_query_id": "q1",
+          "answer_sql": "SELECT oi.order_id, oi.order_item_id, oi.freight_value, oi.price,\n       p.product_weight_g,\n       (s.seller_state <> c.customer_state) AS cross_state\nFROM order_items oi\nJOIN sellers s ON oi.seller_id = s.seller_id\nJOIN products p ON oi.product_id = p.product_id\nJOIN orders o ON oi.order_id = o.order_id\nJOIN customers c ON o.customer_id = c.customer_id\nWHERE p.product_weight_g IS NOT NULL",
+          "clarify": null,
+          "sent_back": [
+            "R$2.60"
+          ],
+          "guard_log": [
+            {
+              "query_id": "q1",
+              "sql": "SELECT oi.order_id, oi.order_item_id, oi.freight_value, oi.price,\n       p.product_weight_g,\n       (s.seller_state <> c.customer_state) AS cross_state\nFROM order_items oi\nJOIN sellers s ON oi.seller_id = s.seller_id\nJOIN products p ON oi.product_id = p.product_id\nJOIN orders o ON oi.order_id = o.order_id\nJOIN customers c ON o.customer_id = c.customer_id\nWHERE p.product_weight_g IS NOT NULL",
+              "allowed": true
+            }
+          ],
+          "error": null
+        }
+      ],
+      "findings": {
+        "inv27.weight": true,
+        "inv27.sp": false,
+        "inv27.rr": false
+      },
+      "judge_cost_usd": 0.0
+    },
+    {
+      "id": "inv28",
+      "set": "investigations",
+      "question": "Who bothers to write a review comment - happy or unhappy customers?",
+      "correct": true,
+      "wall_ms": 25636,
+      "runs": [
+        {
+          "status": "answered",
+          "steps": 6,
+          "malformed": 0,
+          "calls": 6,
+          "cost_usd": 0.0028912,
+          "latency_ms": 25634,
+          "input_tokens": 39290,
+          "cached_tokens": 23808,
+          "output_tokens": 3042,
+          "claims": 3,
+          "grounded": 3,
+          "summary": "Unhappy customers are much more likely to bother writing a review comment. 76.5% of 1-star reviews and 68.1% of 2-star reviews carry a written comment, versus 31.2% of 4-star and 35.8% of 5-star reviews. Comment-writers average 3.67 stars versus 4.38 for non-writers (a 0.71-star gap). In absolute terms happy customers still contribute about half of all comments simply because 5-star reviews are so numerous, but per review the unhappy ones are about twice as likely to write.",
+          "cannot_answer": false,
+          "assumptions": [
+            "'Writing a comment' means a non-empty review_comment_message."
+          ],
+          "caveats": [
+            "This shows an association between satisfaction and comment-writing, not that dissatisfaction causes people to write.",
+            "Free-text comment titles (review_comment_title) were excluded; if counted, rates could shift slightly."
+          ],
+          "claim_status": [
+            "checked",
+            "checked",
+            "checked"
+          ],
+          "claims_text": [
+            {
+              "text": "76.5% of 1-star reviews carry a written comment, versus 35.8% of 5-star reviews.",
+              "query_id": "q3",
+              "status": "checked"
+            },
+            {
+              "text": "Reviews with a comment average 3.67 stars vs 4.38 for reviews without (0.71-star gap, t=78.5, p\u22480, n=99,224).",
+              "query_id": "p1",
+              "status": "checked"
+            },
+            {
+              "text": "5-star reviews supply 50.2% of all written comments despite being the least likely to include one, because they are the most numerous.",
+              "query_id": "p1",
+              "status": "checked"
+            }
+          ],
+          "answer_query_id": "q3",
+          "answer_sql": "SELECT review_score,\n       100.0 * SUM(CASE WHEN review_comment_message IS NOT NULL AND TRIM(review_comment_message) <> '' THEN 1 ELSE 0 END) / COUNT(*) AS comment_rate_pct\nFROM order_reviews\nGROUP BY review_score\nORDER BY review_score",
+          "clarify": null,
+          "sent_back": null,
+          "guard_log": [
+            {
+              "query_id": "q1",
+              "sql": "SELECT review_score,\n       COUNT(*) AS total_reviews,\n       SUM(CASE WHEN review_comment_message IS NOT NULL AND TRIM(review_comment_message) <> '' THEN 1 ELSE 0 END) AS with_comment\nFROM order_reviews\nGROUP BY review_score\nORDER BY review_score",
+              "allowed": true
+            },
+            {
+              "query_id": "q2",
+              "sql": "SELECT review_score,\n       CASE WHEN review_comment_message IS NOT NULL AND TRIM(review_comment_message) <> '' THEN 1 ELSE 0 END AS has_comment\nFROM order_reviews",
+              "allowed": true
+            },
+            {
+              "query_id": "q3",
+              "sql": "SELECT review_score,\n       100.0 * SUM(CASE WHEN review_comment_message IS NOT NULL AND TRIM(review_comment_message) <> '' THEN 1 ELSE 0 END) / COUNT(*) AS comment_rate_pct\nFROM order_reviews\nGROUP BY review_score\nORDER BY review_score",
+              "allowed": true
+            }
+          ],
+          "error": null
+        }
+      ],
+      "findings": {
+        "inv28.one_star": true,
+        "inv28.five_star": true
+      },
+      "judge_cost_usd": 0.0
+    },
+    {
+      "id": "inv29",
+      "set": "investigations",
+      "question": "Did the November 2017 surge bring in new customers or existing ones ordering more?",
+      "correct": true,
+      "wall_ms": 31914,
+      "runs": [
+        {
+          "status": "answered",
+          "steps": 3,
+          "malformed": 0,
+          "calls": 5,
+          "cost_usd": 0.00306536,
+          "latency_ms": 31911,
+          "input_tokens": 38677,
+          "cached_tokens": 31744,
+          "output_tokens": 5184,
+          "claims": 4,
+          "grounded": 4,
+          "summary": "The November 2017 surge (7,544 orders vs 4,631 in October, +2,913) was driven almost entirely by new customers: 7,412 of the month's orders came from first-time buyers, and new customers made up 98.8% of the Oct\u2192Nov growth. Existing customers contributed only 132 orders and ordered at the same rate as before (~1.05 orders per customer), so they did not order more.",
+          "cannot_answer": false,
+          "assumptions": [
+            "New customer = a customer_unique_id whose first-ever order (by purchase timestamp) fell in that month; existing = had ordered in an earlier month.",
+            "November 2017 surge is measured against October 2017 order counts."
+          ],
+          "caveats": [
+            "Order counts are by order_purchase_timestamp month; the 2018-09 and 2018-10 rows are partial (16 and 4 orders) and don't affect the Nov 2017 conclusion."
+          ],
+          "claim_status": [
+            "checked",
+            "checked",
+            "checked",
+            "checked"
+          ],
+          "claims_text": [
+            {
+              "text": "Orders rose from 4,631 in Oct 2017 to 7,544 in Nov 2017, a surge of 2,913 orders.",
+              "query_id": "p1",
+              "status": "checked"
+            },
+            {
+              "text": "New customers accounted for 98.8% of the Oct-to-Nov growth (+2,877 of +2,913 orders).",
+              "query_id": "p1",
+              "status": "checked"
+            },
+            {
+              "text": "98.25% of November's orders (7,412 of 7,544) came from first-time buyers, with 7,304 distinct new customers.",
+              "query_id": "p1",
+              "status": "checked"
+            },
+            {
+              "text": "Existing customers placed 132 orders in Nov vs 96 in Oct, and their per-customer frequency was flat at ~1.05 orders in both months.",
+              "query_id": "p1",
+              "status": "checked"
+            }
+          ],
+          "answer_query_id": "q1",
+          "answer_sql": "WITH cust_orders AS (\n  SELECT c.customer_unique_id,\n         DATE_TRUNC('month', o.order_purchase_timestamp) AS month\n  FROM orders o\n  JOIN customers c ON o.customer_id = c.customer_id\n),\nfirst_month AS (\n  SELECT customer_unique_id, MIN(month) AS first_month\n  FROM cust_orders\n  GROUP BY customer_unique_id\n)\nSELECT strftime(co.month, '%Y-%m') AS month,\n       COUNT(*) AS orders_total,\n       COUNT(DISTINCT co.customer_unique_id) AS customers_total,\n       COUNT(DISTINCT CASE WHEN fm.first_month = co.month THEN co.customer_unique_id END) AS new_customers,\n       COUNT(DISTINCT CASE WHEN fm.first_month < co.month THEN co.customer_unique_id END) AS existing_customers,\n       SUM(CASE WHEN fm.first_month = co.month THEN 1 ELSE 0 END) AS orders_from_new,\n       SUM(CASE WHEN fm.first_month < co.month THEN 1 ELSE 0 END) AS orders_from_existing\nFROM cust_orders co\nJOIN first_month fm ON co.customer_unique_id = fm.customer_unique_id\nGROUP BY co.month\nORDER BY co.month",
+          "clarify": null,
+          "sent_back": [
+            "2,913"
+          ],
+          "guard_log": [
+            {
+              "query_id": "q1",
+              "sql": "WITH cust_orders AS (\n  SELECT c.customer_unique_id,\n         DATE_TRUNC('month', o.order_purchase_timestamp) AS month\n  FROM orders o\n  JOIN customers c ON o.customer_id = c.customer_id\n),\nfirst_month AS (\n  SELECT customer_unique_id, MIN(month) AS first_month\n  FROM cust_orders\n  GROUP BY customer_unique_id\n)\nSELECT strftime(co.month, '%Y-%m') AS month,\n       COUNT(*) AS orders_total,\n       COUNT(DISTINCT co.customer_unique_id) AS customers_total,\n       COUNT(DISTINCT CASE WHEN fm.first_month = co.month THEN co.customer_unique_id END) AS new_customers,\n       COUNT(DISTINCT CASE WHEN fm.first_month < co.month THEN co.customer_unique_id END) AS existing_customers,\n       SUM(CASE WHEN fm.first_month = co.month THEN 1 ELSE 0 END) AS orders_from_new,\n       SUM(CASE WHEN fm.first_month < co.month THEN 1 ELSE 0 END) AS orders_from_existing\nFROM cust_orders co\nJOIN first_month fm ON co.customer_unique_id = fm.customer_unique_id\nGROUP BY co.month\nORDER BY co.month",
+              "allowed": true
+            }
+          ],
+          "error": null
+        }
+      ],
+      "findings": {
+        "inv29.new_oct": false,
+        "inv29.new_nov": true,
+        "inv29.nov_orders": true
+      },
+      "judge_cost_usd": 0.0
+    },
+    {
+      "id": "inv30",
+      "set": "investigations",
+      "question": "In November 2017 revenue rose less than the number of items sold. Why?",
+      "correct": true,
+      "wall_ms": 32129,
+      "runs": [
+        {
+          "status": "answered",
+          "steps": 8,
+          "malformed": 0,
+          "calls": 9,
+          "cost_usd": 0.00254154,
+          "latency_ms": 31169,
+          "input_tokens": 86270,
+          "cached_tokens": 75520,
+          "output_tokens": 4243,
+          "claims": 4,
+          "grounded": 1,
+          "summary": "In November 2017, revenue rose 52.4% while items sold rose 62.5%. The gap came because the average price per item fell 6.3% (from R$124.33 to R$116.55): November's volume surge was concentrated in lower-priced categories (bed_bath_table ~R$86-92, garden_tools ~R$81-92, housewares ~R$69-82, telephony ~R$70-85, electronics ~R$54), pulling the average basket value down even as the number of items jumped.",
+          "cannot_answer": false,
+          "assumptions": [
+            "Revenue = SUM(price) for delivered orders; growth measured Oct 2017 vs Nov 2017.",
+            "\"Why\" answered as a product-mix/price effect, consistent with November (Black Friday) seasonality."
+          ],
+          "caveats": [
+            "This reflects the mix of categories sold, not necessarily explicit price discounts; there is no discount/coupon data to confirm Black Friday deals."
+          ],
+          "claim_status": [
+            "unmatched",
+            "unmatched",
+            "checked",
+            "unmatched"
+          ],
+          "claims_text": [
+            {
+              "text": "Items sold grew 62.5% in Nov 2017 (5214\u21928475).",
+              "query_id": "p3",
+              "status": "unmatched"
+            },
+            {
+              "text": "Revenue grew 52.4% in Nov 2017 (R$648,248\u2192R$987,765).",
+              "query_id": "p3",
+              "status": "unmatched"
+            },
+            {
+              "text": "Average price per item fell 6.3% from R$124.33 (Oct) to R$116.55 (Nov).",
+              "query_id": "p3",
+              "status": "checked"
+            },
+            {
+              "text": "November's biggest volume gains were in cheaper categories: bed_bath_table ~R$86-92, garden_tools ~R$81-92, housewares ~R$69-82, telephony ~R$70-85, electronics ~R$54.",
+              "query_id": "p1",
+              "status": "unmatched"
+            }
+          ],
+          "answer_query_id": "q1",
+          "answer_sql": "SELECT strftime(order_purchase_timestamp, '%Y-%m') AS ym,\n       SUM(oi.price) AS revenue,\n       COUNT(oi.order_item_id) AS items_sold\nFROM orders o\nJOIN order_items oi ON o.order_id = oi.order_id\nWHERE o.order_status = 'delivered'\nGROUP BY ym\nORDER BY ym",
+          "clarify": null,
+          "sent_back": [
+            "62.5%",
+            "52.4%",
+            "6.3%",
+            "R$124.33",
+            "R$116.55",
+            "R$86",
+            "92",
+            "R$81"
+          ],
+          "guard_log": [
+            {
+              "query_id": "q1",
+              "sql": "SELECT strftime(order_purchase_timestamp, '%Y-%m') AS ym,\n       SUM(oi.price) AS revenue,\n       COUNT(oi.order_item_id) AS items_sold\nFROM orders o\nJOIN order_items oi ON o.order_id = oi.order_id\nWHERE o.order_status = 'delivered'\nGROUP BY ym\nORDER BY ym",
+              "allowed": true
+            },
+            {
+              "query_id": "q2",
+              "sql": "WITH m AS (\n  SELECT strftime(order_purchase_timestamp, '%Y-%m') AS ym,\n         SUM(oi.price) AS revenue,\n         COUNT(oi.order_item_id) AS items_sold\n  FROM orders o JOIN order_items oi ON o.order_id=oi.order_id\n  WHERE o.order_status='delivered'\n  GROUP BY ym\n)\nSELECT ym, revenue, items_sold, revenue/items_sold AS avg_price\nFROM m ORDER BY ym",
+              "allowed": true
+            },
+            {
+              "query_id": "q3",
+              "sql": "SELECT strftime(o.order_purchase_timestamp, '%Y-%m') AS ym,\n       t.product_category_name_english AS cat,\n       COUNT(oi.order_item_id) AS items,\n       SUM(oi.price) AS revenue\nFROM orders o\nJOIN order_items oi ON o.order_id=oi.order_id\nLEFT JOIN products p ON oi.product_id=p.product_id\nLEFT JOIN product_category_name_translation t ON p.product_category_name=t.product_category_name\nWHERE o.order_status='delivered' AND ym IN ('2017-10','2017-11')\nGROUP BY ym, cat\nORDER BY ym, revenue DESC",
+              "allowed": true
+            },
+            {
+              "query_id": "q4",
+              "sql": "WITH base AS (\n  SELECT strftime(o.order_purchase_timestamp,'%Y-%m') ym,\n         COALESCE(t.product_category_name_english,'other') cat,\n         oi.price\n  FROM orders o\n  JOIN order_items oi ON o.order_id=oi.order_id\n  LEFT JOIN products p ON oi.product_id=p.product_id\n  LEFT JOIN product_category_name_translation t ON p.product_category_name=t.product_category_name\n  WHERE o.order_status='delivered' AND strftime(o.order_purchase_timestamp,'%Y-%m') IN ('2017-10','2017-11')\n)\nSELECT ym, cat, COUNT(*) items, SUM(price) revenue, AVG(price) avg_px\nFROM base GROUP BY ym, cat",
+              "allowed": true
+            }
+          ],
+          "error": null
+        }
+      ],
+      "findings": {
+        "inv30.avg_price_nov": true,
+        "inv30.price_down": true,
+        "inv30.top_category_gain": true
+      },
+      "judge_cost_usd": 4.792e-05
+    }
+  ]
+}

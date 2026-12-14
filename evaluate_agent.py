@@ -308,7 +308,9 @@ def same_answer(pred: pd.DataFrame, gold: pd.DataFrame, gold_sql: str) -> bool:
 def rows_within(pred: pd.DataFrame, sql: str, path) -> bool:
     """Every row of pred is a row of the full result of sql (columns matched by position). Runs in DuckDB
     directly, since engine.run caps results at 1,000 rows."""
-    con = duckdb.connect(str(path), read_only=True)
+    # The same settings as the agent's own connections: DuckDB refuses a second connection to a file with a
+    # different configuration, and that error was being scored as a wrong answer while agent runs were open.
+    con = engine.connect(path)
     try:
         width = len(con.execute(f"SELECT * FROM ({sql}) LIMIT 0").description)
         if width != pred.shape[1]:

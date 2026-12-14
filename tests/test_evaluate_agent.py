@@ -249,3 +249,18 @@ def test_any_rows_answer_a_limit_without_an_order(data):
     assert ea.rows_within(every, sql, path)  # rows past engine.run's 1,000-row cap still count
     assert not ea.rows_within(pd.DataFrame({"a": ["x"], "b": ["SP"]}), sql, path)  # not a row of the table
     assert not ea.rows_within(every[["seller_id"]], sql, path)  # different columns
+
+
+def test_rows_within_works_while_an_agent_connection_is_open():
+    """DuckDB refuses a second connection with a different configuration; that error used to score adv03 wrong."""
+    from pathlib import Path
+
+    import engine
+    from evaluate_agent import rows_within
+
+    held = engine.connect(Path("olist.duckdb"))
+    try:
+        pred = engine.run("SELECT * FROM sellers LIMIT 5", con=held)
+        assert rows_within(pred, "SELECT * FROM sellers", Path("olist.duckdb"))
+    finally:
+        held.close()

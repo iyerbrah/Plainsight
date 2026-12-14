@@ -1,0 +1,73 @@
+{
+  "model": "deepseek/deepseek-v4-flash-0731",
+  "pass": 1,
+  "when": "2026-12-14T19:19:38",
+  "budget_usd": 0.025,
+  "split": null,
+  "judge_model": "deepseek/deepseek-v4-flash",
+  "prices_as_of": "2026-12-13",
+  "limits": {
+    "tool_calls": 10,
+    "seconds": 90
+  },
+  "set": "planted_claims",
+  "summary": {
+    "accuracy": 1.0,
+    "n": 4,
+    "passed": 4,
+    "skipped": 0,
+    "errors": 0,
+    "cost_usd": 0.0,
+    "cost_per_item": 0.0,
+    "p50_ms": 0,
+    "p95_ms": 0,
+    "steps_mean": 0,
+    "malformed_rate": 0.0,
+    "grounded_rate": null,
+    "clarified": 0,
+    "details_stated": null,
+    "run_errors": 0
+  },
+  "items": [
+    {
+      "id": "pc01",
+      "set": "planted_claims",
+      "question": "",
+      "correct": true,
+      "wall_ms": 15,
+      "runs": [],
+      "mismatches": [],
+      "planted_caught": "6/6"
+    },
+    {
+      "id": "pc02",
+      "set": "planted_claims",
+      "question": "",
+      "correct": true,
+      "wall_ms": 7,
+      "runs": [],
+      "mismatches": [],
+      "planted_caught": "2/2"
+    },
+    {
+      "id": "pc03",
+      "set": "planted_claims",
+      "question": "",
+      "correct": true,
+      "wall_ms": 4,
+      "runs": [],
+      "mismatches": [],
+      "planted_caught": "2/2"
+    },
+    {
+      "id": "pc04",
+      "set": "planted_claims",
+      "question": "",
+      "correct": true,
+      "wall_ms": 7,
+      "runs": [],
+      "mismatches": [],
+      "planted_caught": "1/1"
+    }
+  ]
+}

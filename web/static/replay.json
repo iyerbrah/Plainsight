@@ -1,5 +1,5 @@
 {
- "source": "results/agent/investigations__deepseek-deepseek-v4-flash-0731__p2.json, item inv26",
+ "source": "results/agent/superseded/round1/investigations__deepseek-deepseek-v4-flash-0731__p2.json, item inv26",
  "note": "A real run from the final benchmark passes (pass 2, item inv26): the question, SQL, answer and checks are as the agent produced them. For the replay, the query titles were added, the rows were re-run from the stored SQL on olist.duckdb, and the chart is drawn from Query 1 (the run predates charts).",
  "model": "deepseek/deepseek-v4-flash-0731",
  "cost_usd": 0.00045648,

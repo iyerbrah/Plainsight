@@ -1,0 +1,1177 @@
+{
+  "model": "deepseek/deepseek-v4-flash-0731",
+  "pass": 1,
+  "when": "2026-12-14T19:19:33",
+  "budget_usd": 0.66,
+  "split": null,
+  "judge_model": "deepseek/deepseek-v4-flash",
+  "prices_as_of": "2026-12-13",
+  "limits": {
+    "tool_calls": 10,
+    "seconds": 90
+  },
+  "set": "messy",
+  "summary": {
+    "accuracy": 0.9,
+    "n": 20,
+    "passed": 18,
+    "skipped": 0,
+    "errors": 0,
+    "cost_usd": 0.013335,
+    "cost_per_item": 0.000667,
+    "p50_ms": 6086,
+    "p95_ms": 10370,
+    "steps_mean": 1.85,
+    "malformed_rate": 0.0,
+    "grounded_rate": 1.0,
+    "clarified": 0,
+    "details_stated": null,
+    "run_errors": 0,
+    "detection_recall": 1.0,
+    "fix_fidelity": 0.9991,
+    "cleaning_by_file": {
+      "payments.csv": {
+        "detected": "3/3",
+        "fix_fidelity": 1.0
+      },
+      "orders.csv": {
+        "detected": "7/7",
+        "fix_fidelity": 1.0
+      },
+      "order_items.csv": {
+        "detected": "5/5",
+        "fix_fidelity": 1.0
+      },
+      "customers.csv": {
+        "detected": "4/4",
+        "fix_fidelity": 1.0
+      },
+      "products.csv": {
+        "detected": "4/4",
+        "fix_fidelity": 1.0
+      },
+      "reviews.csv": {
+        "detected": "5/5",
+        "fix_fidelity": 0.9952
+      },
+      "sellers.csv": {
+        "detected": "3/3",
+        "fix_fidelity": 1.0
+      },
+      "seller_monthly.csv": {
+        "detected": "3/3",
+        "fix_fidelity": 1.0
+      }
+    }
+  },
+  "items": [
+    {
+      "id": "mq01",
+      "set": "messy",
+      "question": "What is the total of all payment values?",
+      "correct": true,
+      "wall_ms": 6012,
+      "runs": [
+        {
+          "status": "answered",
+          "steps": 1,
+          "malformed": 0,
+          "calls": 3,
+          "cost_usd": 0.00053969,
+          "latency_ms": 5531,
+          "input_tokens": 8780,
+          "cached_tokens": 6656,
+          "output_tokens": 540,
+          "claims": 1,
+          "grounded": 1,
+          "summary": "The sum of all payment values is 243,604.92.",
+          "cannot_answer": false,
+          "assumptions": [],
+          "caveats": [],
+          "claim_status": [
+            "checked"
+          ],
+          "claims_text": [
+            {
+              "text": "The total of all payment values is 243,604.92.",
+              "query_id": "q1",
+              "status": "checked"
+            }
+          ],
+          "answer_query_id": "q1",
+          "answer_sql": "SELECT SUM(payment_value) AS total_payment_value FROM payments",
+          "clarify": null,
+          "sent_back": [
+            "1,594"
+          ],
+          "guard_log": [
+            {
+              "query_id": "q1",
+              "sql": "SELECT SUM(payment_value) AS total_payment_value FROM payments",
+              "allowed": true
+            }
+          ],
+          "error": null
+        }
+      ]
+    },
+    {
+      "id": "mq02",
+      "set": "messy",
+      "question": "How many payments were made by credit card?",
+      "correct": true,
+      "wall_ms": 8279,
+      "runs": [
+        {
+          "status": "answered",
+          "steps": 2,
+          "malformed": 0,
+          "calls": 4,
+          "cost_usd": 0.00061149,
+          "latency_ms": 8259,
+          "input_tokens": 12449,
+          "cached_tokens": 11008,
+          "output_tokens": 748,
+          "claims": 1,
+          "grounded": 1,
+          "summary": "1,163 payments were made by credit card, the most common payment type in the table.",
+          "cannot_answer": false,
+          "assumptions": [],
+          "caveats": [],
+          "claim_status": [
+            "checked"
+          ],
+          "claims_text": [
+            {
+              "text": "1,163 payments were made by credit card.",
+              "query_id": "q2",
+              "status": "checked"
+            }
+          ],
+          "answer_query_id": "q2",
+          "answer_sql": "SELECT COUNT(*) AS credit_card_payments FROM payments WHERE payment_type = 'credit_card'",
+          "clarify": null,
+          "sent_back": [
+            "1,594"
+          ],
+          "guard_log": [
+            {
+              "query_id": "q1",
+              "sql": "SELECT payment_type, COUNT(*) AS n FROM payments GROUP BY payment_type ORDER BY n DESC",
+              "allowed": true
+            },
+            {
+              "query_id": "q2",
+              "sql": "SELECT COUNT(*) AS credit_card_payments FROM payments WHERE payment_type = 'credit_card'",
+              "allowed": true
+            }
+          ],
+          "error": null
+        }
+      ]
+    },
+    {
+      "id": "mq03",
+      "set": "messy",
+      "question": "What is the average payment value for each payment type?",
+      "correct": true,
+      "wall_ms": 8487,
+      "runs": [
+        {
+          "status": "answered",
+          "steps": 2,
+          "malformed": 0,
+          "calls": 4,
+          "cost_usd": 0.00079641,
+          "latency_ms": 8458,
+          "input_tokens": 12594,
+          "cached_tokens": 7424,
+          "output_tokens": 983,
+          "claims": 3,
+          "grounded": 3,
+          "summary": "Credit card payments have the highest average value at 165.44, followed by boleto (144.55), debit card (122.14), and voucher (51.34). Note that credit card dominates the data with 1,163 of the 1,594 total payments, while debit card has only 17.",
+          "cannot_answer": false,
+          "assumptions": [],
+          "caveats": [],
+          "claim_status": [
+            "checked",
+            "checked",
+            "checked"
+          ],
+          "claims_text": [
+            {
+              "text": "Credit card payments average 165.44 per payment.",
+              "query_id": "q1",
+              "status": "checked"
+            },
+            {
+              "text": "Boleto averages 144.55, debit card 122.14, and voucher 51.34.",
+              "query_id": "q1",
+              "status": "checked"
+            },
+            {
+              "text": "Volumes differ widely: 1,163 credit card, 299 boleto, 115 voucher, only 17 debit card.",
+              "query_id": "q1",
+              "status": "checked"
+            }
+          ],
+          "answer_query_id": "q1",
+          "answer_sql": "SELECT payment_type, AVG(payment_value) AS avg_payment_value, COUNT(*) AS n\nFROM payments\nGROUP BY payment_type\nORDER BY avg_payment_value DESC",
+          "clarify": null,
+          "sent_back": [
+            "1,594"
+          ],
+          "guard_log": [
+            {
+              "query_id": "q1",
+              "sql": "SELECT payment_type, AVG(payment_value) AS avg_payment_value, COUNT(*) AS n\nFROM payments\nGROUP BY payment_type\nORDER BY avg_payment_value DESC",
+              "allowed": true
+            }
+          ],
+          "error": null
+        }
+      ]
+    },
+    {
+      "id": "mq04",
+      "set": "messy",
+      "question": "How many orders were delivered?",
+      "correct": false,
+      "wall_ms": 7490,
+      "runs": [
+        {
+          "status": "answered",
+          "steps": 2,
+          "malformed": 0,
+          "calls": 4,
+          "cost_usd": 0.00084573,
+          "latency_ms": 7294,
+          "input_tokens": 12672,
+          "cached_tokens": 9728,
+          "output_tokens": 999,
+          "claims": 2,
+          "grounded": 2,
+          "summary": "2,897 orders were delivered. This matches both the order_status = 'delivered' count and the count of orders that have a customer delivery date.",
+          "cannot_answer": false,
+          "assumptions": [
+            "'Delivered' is read as the order status 'delivered' (equivalently, having a delivery date)."
+          ],
+          "caveats": [],
+          "claim_status": [
+            "checked",
+            "checked"
+          ],
+          "claims_text": [
+            {
+              "text": "2,897 orders have order_status 'delivered'.",
+              "query_id": "q1",
+              "status": "checked"
+            },
+            {
+              "text": "2,897 orders have a non-null order_delivered_customer_date, confirming the same count.",
+              "query_id": "q2",
+              "status": "checked"
+            }
+          ],
+          "answer_query_id": "q1",
+          "answer_sql": "SELECT order_status, COUNT(*) AS n FROM orders GROUP BY order_status ORDER BY n DESC",
+          "clarify": null,
+          "sent_back": [
+            "3,000"
+          ],
+          "guard_log": [
+            {
+              "query_id": "q1",
+              "sql": "SELECT order_status, COUNT(*) AS n FROM orders GROUP BY order_status ORDER BY n DESC",
+              "allowed": true
+            },
+            {
+              "query_id": "q2",
+              "sql": "SELECT COUNT(*) AS with_delivery_date FROM orders WHERE order_delivered_customer_date IS NOT NULL",
+              "allowed": true
+            }
+          ],
+          "error": null
+        }
+      ]
+    },
+    {
+      "id": "mq05",
+      "set": "messy",
+      "question": "How many orders were purchased in 2017?",
+      "correct": true,
+      "wall_ms": 3893,
+      "runs": [
+        {
+          "status": "answered",
+          "steps": 2,
+          "malformed": 0,
+          "calls": 3,
+          "cost_usd": 0.00046776,
+          "latency_ms": 3862,
+          "input_tokens": 10011,
+          "cached_tokens": 7168,
+          "output_tokens": 321,
+          "claims": 1,
+          "grounded": 1,
+          "summary": "There were 1,330 orders purchased in 2017, based on the order purchase timestamp.",
+          "cannot_answer": false,
+          "assumptions": [
+            "2017 is defined by the order_purchase_timestamp year."
+          ],
+          "caveats": [],
+          "claim_status": [
+            "checked"
+          ],
+          "claims_text": [
+            {
+              "text": "1,330 orders were purchased in 2017.",
+              "query_id": "q1",
+              "status": "checked"
+            }
+          ],
+          "answer_query_id": "q1",
+          "answer_sql": "SELECT COUNT(*) AS cnt FROM orders WHERE EXTRACT(YEAR FROM order_purchase_timestamp) = 2017",
+          "clarify": null,
+          "sent_back": null,
+          "guard_log": [
+            {
+              "query_id": "q1",
+              "sql": "SELECT COUNT(*) AS cnt FROM orders WHERE EXTRACT(YEAR FROM order_purchase_timestamp) = 2017",
+              "allowed": true
+            }
+          ],
+          "error": null
+        }
+      ]
+    },
+    {
+      "id": "mq06",
+      "set": "messy",
+      "question": "How many orders were purchased in each month of 2018?",
+      "correct": false,
+      "wall_ms": 10404,
+      "runs": [
+        {
+          "status": "answered",
+          "steps": 3,
+          "malformed": 0,
+          "calls": 4,
+          "cost_usd": 0.00087111,
+          "latency_ms": 10370,
+          "input_tokens": 12931,
+          "cached_tokens": 10752,
+          "output_tokens": 1103,
+          "claims": 2,
+          "grounded": 2,
+          "summary": "Orders purchased in 2018 by month: January 220, February 187, March 209, April 230, May 214, June 213, July 199, August 188, and September 1. The dataset's last order was purchased on September 6, 2018, so counts for September and later months are not a full picture of those months.",
+          "cannot_answer": false,
+          "assumptions": [
+            "'Purchased' means the order_purchase_timestamp, grouped by calendar month of 2018."
+          ],
+          "caveats": [
+            "The dataset ends on 2018-09-06, so September count (1) is incomplete and later 2018 months have no data in this table."
+          ],
+          "claim_status": [
+            "checked",
+            "checked"
+          ],
+          "claims_text": [
+            {
+              "text": "2018 orders per month: Jan 220, Feb 187, Mar 209, Apr 230, May 214, Jun 213, Jul 199, Aug 188, Sep 1.",
+              "query_id": "q1",
+              "status": "checked"
+            },
+            {
+              "text": "The data's latest purchase timestamp is 2018-09-06, so September only covers the first 6 days.",
+              "query_id": "q2",
+              "status": "checked"
+            }
+          ],
+          "answer_query_id": "q1",
+          "answer_sql": "SELECT strftime(order_purchase_timestamp, '%Y-%m') AS month, COUNT(*) AS order_count\nFROM orders\nWHERE strftime(order_purchase_timestamp, '%Y') = '2018'\nGROUP BY month\nORDER BY month",
+          "clarify": null,
+          "sent_back": null,
+          "guard_log": [
+            {
+              "query_id": "q1",
+              "sql": "SELECT strftime(order_purchase_timestamp, '%Y-%m') AS month, COUNT(*) AS order_count\nFROM orders\nWHERE strftime(order_purchase_timestamp, '%Y') = '2018'\nGROUP BY month\nORDER BY month",
+              "allowed": true
+            },
+            {
+              "query_id": "q2",
+              "sql": "SELECT MIN(order_purchase_timestamp) AS min_ts, MAX(order_purchase_timestamp) AS max_ts, COUNT(*) AS total_orders FROM orders",
+              "allowed": true
+            }
+          ],
+          "error": null
+        }
+      ]
+    },
+    {
+      "id": "mq07",
+      "set": "messy",
+      "question": "How many delivered orders reached the customer after the estimated delivery date?",
+      "correct": true,
+      "wall_ms": 6384,
+      "runs": [
+        {
+          "status": "answered",
+          "steps": 3,
+          "malformed": 0,
+          "calls": 4,
+          "cost_usd": 0.0022949,
+          "latency_ms": 6364,
+          "input_tokens": 16444,
+          "cached_tokens": 1280,
+          "output_tokens": 771,
+          "claims": 1,
+          "grounded": 1,
+          "summary": "167 delivered orders reached the customer after the estimated delivery date.",
+          "cannot_answer": false,
+          "assumptions": [
+            "'Delivered' counted orders whose order_status is delivered and whose order_delivered_customer_date is strictly after order_estimated_delivery_date."
+          ],
+          "caveats": [
+            "Orders with a missing delivery date were excluded since they cannot be compared.",
+            "orders.order_delivered_customer_date is empty in 103 of 3,000 rows after cleaning; those rows are left out of sums and averages."
+          ],
+          "claim_status": [
+            "checked"
+          ],
+          "claims_text": [
+            {
+              "text": "167 delivered orders were delivered after the estimated delivery date.",
+              "query_id": "q1",
+              "status": "checked"
+            }
+          ],
+          "answer_query_id": "q1",
+          "answer_sql": "SELECT COUNT(*) AS late_delivered FROM orders WHERE order_status = 'delivered' AND order_delivered_customer_date > order_estimated_delivery_date",
+          "clarify": null,
+          "sent_back": [
+            "3,000"
+          ],
+          "guard_log": [
+            {
+              "query_id": "q1",
+              "sql": "SELECT COUNT(*) AS late_delivered FROM orders WHERE order_status = 'delivered' AND order_delivered_customer_date > order_estimated_delivery_date",
+              "allowed": true
+            }
+          ],
+          "error": null
+        }
+      ]
+    },
+    {
+      "id": "mq08",
+      "set": "messy",
+      "question": "What is the total price of all items?",
+      "correct": true,
+      "wall_ms": 3468,
+      "runs": [
+        {
+          "status": "answered",
+          "steps": 1,
+          "malformed": 0,
+          "calls": 2,
+          "cost_usd": 0.00055054,
+          "latency_ms": 3331,
+          "input_tokens": 5489,
+          "cached_tokens": 1024,
+          "output_tokens": 322,
+          "claims": 1,
+          "grounded": 1,
+          "summary": "The total price of all items across the order_items table is 193,341.74.",
+          "cannot_answer": false,
+          "assumptions": [],
+          "caveats": [],
+          "claim_status": [
+            "checked"
+          ],
+          "claims_text": [
+            {
+              "text": "The total price of all items is 193,341.74.",
+              "query_id": "q1",
+              "status": "checked"
+            }
+          ],
+          "answer_query_id": "q1",
+          "answer_sql": "SELECT SUM(price) AS total_price FROM order_items",
+          "clarify": null,
+          "sent_back": null,
+          "guard_log": [
+            {
+              "query_id": "q1",
+              "sql": "SELECT SUM(price) AS total_price FROM order_items",
+              "allowed": true
+            }
+          ],
+          "error": null
+        }
+      ]
+    },
+    {
+      "id": "mq09",
+      "set": "messy",
+      "question": "What is the average freight value per item?",
+      "correct": true,
+      "wall_ms": 6257,
+      "runs": [
+        {
+          "status": "answered",
+          "steps": 1,
+          "malformed": 0,
+          "calls": 3,
+          "cost_usd": 0.00060347,
+          "latency_ms": 6235,
+          "input_tokens": 8940,
+          "cached_tokens": 6656,
+          "output_tokens": 728,
+          "claims": 2,
+          "grounded": 2,
+          "summary": "The average freight value across all 1,697 order items is about R$19.32 per item.",
+          "cannot_answer": false,
+          "assumptions": [],
+          "caveats": [
+            "order_items.freight_value is empty in 42 of 1,697 rows after cleaning; those rows are left out of sums and averages."
+          ],
+          "claim_status": [
+            "checked",
+            "checked"
+          ],
+          "claims_text": [
+            {
+              "text": "The average freight value per item is 19.31691842900302, or about R$19.32.",
+              "query_id": "q1",
+              "status": "checked"
+            },
+            {
+              "text": "The average is based on 1,697 order items.",
+              "query_id": "q1",
+              "status": "checked"
+            }
+          ],
+          "answer_query_id": "q1",
+          "answer_sql": "SELECT AVG(freight_value) AS avg_freight, COUNT(*) AS n_items FROM order_items",
+          "clarify": null,
+          "sent_back": [
+            "R$19.32"
+          ],
+          "guard_log": [
+            {
+              "query_id": "q1",
+              "sql": "SELECT AVG(freight_value) AS avg_freight, COUNT(*) AS n_items FROM order_items",
+              "allowed": true
+            }
+          ],
+          "error": null
+        }
+      ]
+    },
+    {
+      "id": "mq10",
+      "set": "messy",
+      "question": "How many different sellers appear in the items?",
+      "correct": true,
+      "wall_ms": 3340,
+      "runs": [
+        {
+          "status": "answered",
+          "steps": 1,
+          "malformed": 0,
+          "calls": 2,
+          "cost_usd": 0.00014112,
+          "latency_ms": 3316,
+          "input_tokens": 5394,
+          "cached_tokens": 5120,
+          "output_tokens": 266,
+          "claims": 1,
+          "grounded": 1,
+          "summary": "There are 658 different sellers in the order_items table.",
+          "cannot_answer": false,
+          "assumptions": [],
+          "caveats": [],
+          "claim_status": [
+            "checked"
+          ],
+          "claims_text": [
+            {
+              "text": "658 distinct sellers appear in the order_items table.",
+              "query_id": "q1",
+              "status": "checked"
+            }
+          ],
+          "answer_query_id": "q1",
+          "answer_sql": "SELECT COUNT(DISTINCT seller_id) AS distinct_sellers FROM order_items",
+          "clarify": null,
+          "sent_back": null,
+          "guard_log": [
+            {
+              "query_id": "q1",
+              "sql": "SELECT COUNT(DISTINCT seller_id) AS distinct_sellers FROM order_items",
+              "allowed": true
+            }
+          ],
+          "error": null
+        }
+      ]
+    },
+    {
+      "id": "mq11",
+      "set": "messy",
+      "question": "Which 5 states have the most customers? Give the state and the number of customers.",
+      "correct": true,
+      "wall_ms": 7230,
+      "runs": [
+        {
+          "status": "answered",
+          "steps": 3,
+          "malformed": 0,
+          "calls": 3,
+          "cost_usd": 0.00037746,
+          "latency_ms": 7062,
+          "input_tokens": 10260,
+          "cached_tokens": 7168,
+          "output_tokens": 469,
+          "claims": 2,
+          "grounded": 2,
+          "summary": "The 5 states with the most customers are SP (1,617), RJ (518), MG (487), RS (232), and PR (215).",
+          "cannot_answer": false,
+          "assumptions": [
+            "The state is the column_5 field; customers are counted by customer_id rows."
+          ],
+          "caveats": [
+            "8 rows look like a copy of an earlier row once spaces and capitals are ignored and customer_id is set aside. Kept, but flagged."
+          ],
+          "claim_status": [
+            "checked",
+            "checked"
+          ],
+          "claims_text": [
+            {
+              "text": "SP has 1,617 customers, the most of any state.",
+              "query_id": "q1",
+              "status": "checked"
+            },
+            {
+              "text": "RJ has 518, MG 487, RS 232, and PR 215 customers.",
+              "query_id": "q1",
+              "status": "checked"
+            }
+          ],
+          "answer_query_id": "q1",
+          "answer_sql": "SELECT column_5 AS state, COUNT(*) AS customers\nFROM customers\nGROUP BY column_5\nORDER BY customers DESC\nLIMIT 5",
+          "clarify": null,
+          "sent_back": null,
+          "guard_log": [
+            {
+              "query_id": "q1",
+              "sql": "SELECT column_5 AS state, COUNT(*) AS customers\nFROM customers\nGROUP BY column_5\nORDER BY customers DESC\nLIMIT 5",
+              "allowed": true
+            }
+          ],
+          "error": null
+        }
+      ]
+    },
+    {
+      "id": "mq12",
+      "set": "messy",
+      "question": "How many unique customers are there, counting each customer_unique_id once?",
+      "correct": true,
+      "wall_ms": 3831,
+      "runs": [
+        {
+          "status": "answered",
+          "steps": 1,
+          "malformed": 0,
+          "calls": 2,
+          "cost_usd": 0.00051232,
+          "latency_ms": 3806,
+          "input_tokens": 5571,
+          "cached_tokens": 2560,
+          "output_tokens": 293,
+          "claims": 1,
+          "grounded": 1,
+          "summary": "There are 3,992 unique customers, counting each distinct customer_unique_id once.",
+          "cannot_answer": false,
+          "assumptions": [],
+          "caveats": [
+            "8 rows look like a copy of an earlier row once spaces and capitals are ignored and customer_id is set aside. Kept, but flagged."
+          ],
+          "claim_status": [
+            "checked"
+          ],
+          "claims_text": [
+            {
+              "text": "There are 3,992 unique customers.",
+              "query_id": "q1",
+              "status": "checked"
+            }
+          ],
+          "answer_query_id": "q1",
+          "answer_sql": "SELECT COUNT(DISTINCT customer_unique_id) AS unique_customers FROM customers",
+          "clarify": null,
+          "sent_back": null,
+          "guard_log": [
+            {
+              "query_id": "q1",
+              "sql": "SELECT COUNT(DISTINCT customer_unique_id) AS unique_customers FROM customers",
+              "allowed": true
+            }
+          ],
+          "error": null
+        }
+      ]
+    },
+    {
+      "id": "mq13",
+      "set": "messy",
+      "question": "Which city has the most customers, and how many?",
+      "correct": true,
+      "wall_ms": 5917,
+      "runs": [
+        {
+          "status": "answered",
+          "steps": 4,
+          "malformed": 0,
+          "calls": 4,
+          "cost_usd": 0.00071693,
+          "latency_ms": 5888,
+          "input_tokens": 14430,
+          "cached_tokens": 9984,
+          "output_tokens": 579,
+          "claims": 2,
+          "grounded": 2,
+          "summary": "S\u00e3o Paulo has the most customers with 609, well ahead of Rio de Janeiro (274) in second place.",
+          "cannot_answer": false,
+          "assumptions": [
+            "Each row in the customers table counts as one customer; city names were standardized (whitespace trimmed and case fixed)."
+          ],
+          "caveats": [
+            "8 rows look like a copy of an earlier row once spaces and capitals are ignored and customer_id is set aside. Kept, but flagged."
+          ],
+          "claim_status": [
+            "checked",
+            "checked"
+          ],
+          "claims_text": [
+            {
+              "text": "S\u00e3o Paulo has the most customers, with 609.",
+              "query_id": "q1",
+              "status": "checked"
+            },
+            {
+              "text": "Rio de Janeiro is second with 274 customers.",
+              "query_id": "q1",
+              "status": "checked"
+            }
+          ],
+          "answer_query_id": "q1",
+          "answer_sql": "SELECT city, COUNT(*) AS customer_count FROM customers GROUP BY city ORDER BY customer_count DESC LIMIT 5",
+          "clarify": null,
+          "sent_back": null,
+          "guard_log": [
+            {
+              "query_id": "q1",
+              "sql": "SELECT city, COUNT(*) AS customer_count FROM customers GROUP BY city ORDER BY customer_count DESC LIMIT 5",
+              "allowed": true
+            }
+          ],
+          "error": null
+        }
+      ]
+    },
+    {
+      "id": "mq14",
+      "set": "messy",
+      "question": "How many products have no category?",
+      "correct": true,
+      "wall_ms": 3687,
+      "runs": [
+        {
+          "status": "answered",
+          "steps": 1,
+          "malformed": 0,
+          "calls": 2,
+          "cost_usd": 0.0005639,
+          "latency_ms": 3566,
+          "input_tokens": 5563,
+          "cached_tokens": 1024,
+          "output_tokens": 384,
+          "claims": 1,
+          "grounded": 1,
+          "summary": "59 products have no category (blank or empty product_category_name) out of 3,000 total.",
+          "cannot_answer": false,
+          "assumptions": [
+            "A product with no category means product_category_name is NULL or an empty string."
+          ],
+          "caveats": [
+            "products.product_category_name is empty in 59 of 3,000 rows after cleaning; those rows are left out of sums and averages."
+          ],
+          "claim_status": [
+            "checked"
+          ],
+          "claims_text": [
+            {
+              "text": "59 of 3,000 products have a missing or empty category.",
+              "query_id": "q1",
+              "status": "checked"
+            }
+          ],
+          "answer_query_id": "q1",
+          "answer_sql": "SELECT\n  COUNT(*) AS total_products,\n  COUNT(*) FILTER (WHERE product_category_name IS NULL OR product_category_name = '') AS products_without_category\nFROM products",
+          "clarify": null,
+          "sent_back": null,
+          "guard_log": [
+            {
+              "query_id": "q1",
+              "sql": "SELECT\n  COUNT(*) AS total_products,\n  COUNT(*) FILTER (WHERE product_category_name IS NULL OR product_category_name = '') AS products_without_category\nFROM products",
+              "allowed": true
+            }
+          ],
+          "error": null
+        }
+      ]
+    },
+    {
+      "id": "mq15",
+      "set": "messy",
+      "question": "What is the average product weight in grams?",
+      "correct": true,
+      "wall_ms": 25273,
+      "runs": [
+        {
+          "status": "answered",
+          "steps": 2,
+          "malformed": 0,
+          "calls": 3,
+          "cost_usd": 0.00055882,
+          "latency_ms": 6616,
+          "input_tokens": 8617,
+          "cached_tokens": 6656,
+          "output_tokens": 452,
+          "claims": 1,
+          "grounded": 1,
+          "summary": "The average product weight across all products is 2,248 grams (2,247.994 g exactly).",
+          "cannot_answer": false,
+          "assumptions": [
+            "The average is a simple mean over all 3,000 product rows in the products table."
+          ],
+          "caveats": [],
+          "claim_status": [
+            "checked"
+          ],
+          "claims_text": [
+            {
+              "text": "The average product weight is 2247.994 grams.",
+              "query_id": "q1",
+              "status": "checked"
+            }
+          ],
+          "answer_query_id": "q1",
+          "answer_sql": "SELECT AVG(product_weight_g) AS avg_product_weight_g FROM products",
+          "clarify": null,
+          "sent_back": null,
+          "guard_log": [
+            {
+              "query_id": "q1",
+              "sql": "SELECT AVG(product_weight_g) AS avg_product_weight_g FROM products",
+              "allowed": true
+            }
+          ],
+          "error": null
+        }
+      ]
+    },
+    {
+      "id": "mq16",
+      "set": "messy",
+      "question": "What is the average review score?",
+      "correct": true,
+      "wall_ms": 24876,
+      "runs": [
+        {
+          "status": "answered",
+          "steps": 1,
+          "malformed": 0,
+          "calls": 3,
+          "cost_usd": 0.00056634,
+          "latency_ms": 6590,
+          "input_tokens": 8866,
+          "cached_tokens": 6656,
+          "output_tokens": 609,
+          "claims": 2,
+          "grounded": 2,
+          "summary": "The average review score across all reviews is 4.11 out of 5, based on 2,525 reviews.",
+          "cannot_answer": false,
+          "assumptions": [],
+          "caveats": [
+            "reviews.review_score is empty in 75 of 2,525 rows after cleaning; those rows are left out of sums and averages.",
+            "25 rows look like a copy of an earlier row once spaces and capitals are ignored and review_id is set aside. Kept, but flagged."
+          ],
+          "claim_status": [
+            "checked",
+            "checked"
+          ],
+          "claims_text": [
+            {
+              "text": "The average review score is 4.108.",
+              "query_id": "q1",
+              "status": "checked"
+            },
+            {
+              "text": "This is based on 2,525 reviews.",
+              "query_id": "q1",
+              "status": "checked"
+            }
+          ],
+          "answer_query_id": "q1",
+          "answer_sql": "SELECT AVG(review_score) AS avg_review_score, COUNT(*) AS n FROM reviews",
+          "clarify": null,
+          "sent_back": [
+            "2,525"
+          ],
+          "guard_log": [
+            {
+              "query_id": "q1",
+              "sql": "SELECT AVG(review_score) AS avg_review_score, COUNT(*) AS n FROM reviews",
+              "allowed": true
+            }
+          ],
+          "error": null
+        }
+      ]
+    },
+    {
+      "id": "mq17",
+      "set": "messy",
+      "question": "What was the average review score in each year the reviews were created?",
+      "correct": true,
+      "wall_ms": 24310,
+      "runs": [
+        {
+          "status": "answered",
+          "steps": 2,
+          "malformed": 0,
+          "calls": 3,
+          "cost_usd": 0.00046012,
+          "latency_ms": 6086,
+          "input_tokens": 8929,
+          "cached_tokens": 6656,
+          "output_tokens": 617,
+          "claims": 3,
+          "grounded": 3,
+          "summary": "Average review scores by the year the review was created: 2016 averaged 3.43, 2017 averaged 4.18, and 2018 averaged 4.06 (on the 1\u20135 scale). Reviews were created in 2016\u20132018 only.",
+          "cannot_answer": false,
+          "assumptions": [],
+          "caveats": [
+            "reviews.review_score is empty in 75 of 2,525 rows after cleaning; those rows are left out of sums and averages.",
+            "25 rows look like a copy of an earlier row once spaces and capitals are ignored and review_id is set aside. Kept, but flagged."
+          ],
+          "claim_status": [
+            "checked",
+            "checked",
+            "checked"
+          ],
+          "claims_text": [
+            {
+              "text": "Reviews created in 2016 averaged 3.43 out of 5.",
+              "query_id": "q1",
+              "status": "checked"
+            },
+            {
+              "text": "Reviews created in 2017 averaged 4.18 out of 5.",
+              "query_id": "q1",
+              "status": "checked"
+            },
+            {
+              "text": "Reviews created in 2018 averaged 4.06 out of 5.",
+              "query_id": "q1",
+              "status": "checked"
+            }
+          ],
+          "answer_query_id": "q1",
+          "answer_sql": "SELECT EXTRACT(YEAR FROM review_creation_date) AS review_year,\n       AVG(review_score) AS avg_score\nFROM reviews\nGROUP BY review_year\nORDER BY review_year",
+          "clarify": null,
+          "sent_back": null,
+          "guard_log": [
+            {
+              "query_id": "q1",
+              "sql": "SELECT EXTRACT(YEAR FROM review_creation_date) AS review_year,\n       AVG(review_score) AS avg_score\nFROM reviews\nGROUP BY review_year\nORDER BY review_year",
+              "allowed": true
+            }
+          ],
+          "error": null
+        }
+      ]
+    },
+    {
+      "id": "mq18",
+      "set": "messy",
+      "question": "How many sellers are in the state SP?",
+      "correct": true,
+      "wall_ms": 2238,
+      "runs": [
+        {
+          "status": "answered",
+          "steps": 1,
+          "malformed": 0,
+          "calls": 2,
+          "cost_usd": 0.00034361,
+          "latency_ms": 2134,
+          "input_tokens": 5554,
+          "cached_tokens": 3840,
+          "output_tokens": 267,
+          "claims": 1,
+          "grounded": 1,
+          "summary": "There are 1,849 sellers in the state of SP (S\u00e3o Paulo).",
+          "cannot_answer": false,
+          "assumptions": [],
+          "caveats": [],
+          "claim_status": [
+            "checked"
+          ],
+          "claims_text": [
+            {
+              "text": "1,849 sellers are in the state SP.",
+              "query_id": "q1",
+              "status": "checked"
+            }
+          ],
+          "answer_query_id": "q1",
+          "answer_sql": "SELECT COUNT(*) AS seller_count FROM sellers WHERE seller_state = 'SP'",
+          "clarify": null,
+          "sent_back": null,
+          "guard_log": [
+            {
+              "query_id": "q1",
+              "sql": "SELECT COUNT(*) AS seller_count FROM sellers WHERE seller_state = 'SP'",
+              "allowed": true
+            }
+          ],
+          "error": null
+        }
+      ]
+    },
+    {
+      "id": "mq19",
+      "set": "messy",
+      "question": "Which 3 cities have the most sellers? Give the city and the number of sellers.",
+      "correct": true,
+      "wall_ms": 3491,
+      "runs": [
+        {
+          "status": "answered",
+          "steps": 1,
+          "malformed": 0,
+          "calls": 2,
+          "cost_usd": 0.00039294,
+          "latency_ms": 3467,
+          "input_tokens": 5628,
+          "cached_tokens": 3840,
+          "output_tokens": 373,
+          "claims": 3,
+          "grounded": 3,
+          "summary": "The three cities with the most sellers are S\u00e3o Paulo (694), Curitiba (127), and Rio de Janeiro (96).",
+          "cannot_answer": false,
+          "assumptions": [],
+          "caveats": [],
+          "claim_status": [
+            "checked",
+            "checked",
+            "checked"
+          ],
+          "claims_text": [
+            {
+              "text": "S\u00e3o Paulo has 694 sellers.",
+              "query_id": "q1",
+              "status": "checked"
+            },
+            {
+              "text": "Curitiba has 127 sellers.",
+              "query_id": "q1",
+              "status": "checked"
+            },
+            {
+              "text": "Rio de Janeiro has 96 sellers.",
+              "query_id": "q1",
+              "status": "checked"
+            }
+          ],
+          "answer_query_id": "q1",
+          "answer_sql": "SELECT seller_city, COUNT(*) AS num_sellers\nFROM sellers\nGROUP BY seller_city\nORDER BY num_sellers DESC\nLIMIT 3",
+          "clarify": null,
+          "sent_back": null,
+          "guard_log": [
+            {
+              "query_id": "q1",
+              "sql": "SELECT seller_city, COUNT(*) AS num_sellers\nFROM sellers\nGROUP BY seller_city\nORDER BY num_sellers DESC\nLIMIT 3",
+              "allowed": true
+            }
+          ],
+          "error": null
+        }
+      ]
+    },
+    {
+      "id": "mq20",
+      "set": "messy",
+      "question": "What was the total seller revenue across all months of 2018?",
+      "correct": true,
+      "wall_ms": 20424,
+      "runs": [
+        {
+          "status": "answered",
+          "steps": 3,
+          "malformed": 0,
+          "calls": 4,
+          "cost_usd": 0.00111993,
+          "latency_ms": 6039,
+          "input_tokens": 14875,
+          "cached_tokens": 10752,
+          "output_tokens": 1088,
+          "claims": 2,
+          "grounded": 2,
+          "summary": "Total seller revenue across all 2018 months was 1,304,154.76, from 1,622 monthly seller records. Note: the data's latest month is August 2018, so this covers January through August 2018 only.",
+          "cannot_answer": false,
+          "assumptions": [
+            "2018 means months from 2018-01-01 through 2018-12-31; the data contains only January\u2013August 2018."
+          ],
+          "caveats": [],
+          "claim_status": [
+            "checked",
+            "checked"
+          ],
+          "claims_text": [
+            {
+              "text": "Total 2018 seller revenue was 1,304,154.76.",
+              "query_id": "q1",
+              "status": "checked"
+            },
+            {
+              "text": "This total is made up of 1,622 monthly seller records.",
+              "query_id": "q1",
+              "status": "checked"
+            }
+          ],
+          "answer_query_id": "q1",
+          "answer_sql": "SELECT SUM(revenue) AS total_revenue_2018, COUNT(*) AS row_count FROM seller_monthly WHERE month >= DATE '2018-01-01' AND month <= DATE '2018-12-31'",
+          "clarify": null,
+          "sent_back": [
+            "1,304,154.76"
+          ],
+          "guard_log": [
+            {
+              "query_id": "q1",
+              "sql": "SELECT SUM(revenue) AS total_revenue_2018, COUNT(*) AS row_count FROM seller_monthly WHERE month >= DATE '2018-01-01' AND month <= DATE '2018-12-31'",
+              "allowed": true
+            }
+          ],
+          "error": null
+        }
+      ]
+    }
+  ]
+}
