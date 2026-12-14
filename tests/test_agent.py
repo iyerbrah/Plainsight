@@ -244,3 +244,19 @@ def test_history_carries_python_steps_and_titles():
                                                     "result": {"columns": ["name"], "rows": [["p_value"]]}}]}])
     assert messages[0]["content"] == "Do late deliveries hurt reviews?"
     assert "Late hurts:" in messages[1]["content"] and "ttest(q1" in messages[1]["content"]
+
+
+def test_flag_only_issues_become_plain_caveats(olist, scripted):
+    from dataclasses import replace
+    issues = [{"id": "f1", "table": "orders", "column": "order_status", "kind": "near_duplicate", "flag_only": True,
+               "action": "flag", "plain": "12 orders look like near-duplicates of each other.", "detail": "x"},
+              {"id": "f2", "table": "order_items", "column": "price", "kind": "impossible_value", "flag_only": True,
+               "action": "flag", "plain": "3 rows have a negative price.", "detail": "x"}]
+    src = replace(olist, issues=issues)
+    client = scripted(
+        [("run_sql", {"sql": "SELECT count(*) AS orders FROM orders", "purpose": "count"})],
+        [("final_answer", {"summary": "x", "answer_query_id": "q1", "claims": []})],
+    )
+    caveats = run_agent("How many?", src, client=client)["answer"]["caveats"]
+    assert "12 orders look like near-duplicates of each other." in caveats
+    assert not any("negative price" in c or "problem that wasn't cleaned" in c for c in caveats)

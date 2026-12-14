@@ -788,6 +788,13 @@ class Agent:
         sql = query.sql.lower()
         for issue in self.source.issues:
             table, col = issue["table"], issue.get("column")
+            if issue.get("flag_only") and table in self.source.table_names():
+                # flags change nothing: say what they found; a near-duplicate concerns the whole table
+                reads = table.lower() in sql if issue.get("kind") == "near_duplicate" else bool(col) and col.lower() in sql
+                text = issue.get("plain") or issue.get("detail")
+                if reads and text and text not in out:
+                    out.append(str(text))
+                continue
             if not col or col.lower() not in sql or table not in self.source.table_names():
                 continue
             if issue["id"] not in self.source.approved and (issue.get("fix") or issue.get("action")):
