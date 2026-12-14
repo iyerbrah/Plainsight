@@ -72,3 +72,12 @@ def test_a_python_claim_can_be_checked_against_the_printed_test():
     assert ground(claim, {"p1": step}) == "checked"
     wrong_cell = {"text": "Late orders average 4.29 stars.", "query_id": "p1", "column": "mean", "row": "1"}
     assert ground({**wrong_cell, "text": "Late orders average 3.10 stars."}, {"p1": step}) == "unmatched"
+
+
+def test_a_number_in_the_row_label_names_the_row():
+    """"The top 100 sellers hold 45.5%" pinned to the row top_100_share: 100 is part of the label, not a value."""
+    df = pd.DataFrame({"name": ["top_10_share", "top_100_share"], "value": [13.27, 45.52]})
+    results = {"p1": SimpleNamespace(df=df)}
+    claim = {"query_id": "p1", "column": "value", "row": "top_100_share"}
+    assert ground(claim | {"text": "The top 100 sellers hold 45.5% of revenue."}, results) == "checked"
+    assert ground(claim | {"text": "The top 100 sellers hold 13.3% of revenue."}, results) == "unmatched"

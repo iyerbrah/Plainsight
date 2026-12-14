@@ -370,6 +370,10 @@ class RunView {
         if (event.query_id) this.charts.push(event);
         break;
       case "delta": this.delta(event.text || ""); break;
+      case "revise":
+        // The draft named numbers no result holds: it goes back to be worked out, so take the streamed draft away.
+        if (this.streaming) { this.streaming.remove(); this.streaming = null; }
+        break;
       case "clarify": this.clarify(event); break;
       case "answer": this.answer(event); break;
       case "error": this.problem(event.message || "Something went wrong."); break;

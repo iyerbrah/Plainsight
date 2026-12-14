@@ -261,6 +261,7 @@ def compact(run: dict) -> dict:
         "answer_query_id": qid,
         "answer_sql": (run["queries"].get(qid) or {}).get("sql") if qid else None,
         "clarify": next((e for e in run["events"] if e["type"] == "clarify"), None),
+        "sent_back": next((e["numbers"] for e in run["events"] if e["type"] == "revise"), None),
         "guard_log": run["guard_log"],
         "error": next((f"{e.get('message')} ({e.get('detail')})" for e in run["events"] if e["type"] == "error"), None),
     }
@@ -828,7 +829,12 @@ def main(argv=None):
     parser.add_argument("--workers", type=int, default=4)
     parser.add_argument("--only", help="comma-separated item ids")
     parser.add_argument("--final-report", action="store_true", help="only summarise the saved full passes")
+    parser.add_argument("--out", help="write results here instead of results/agent (for trial runs, so they never "
+                                      "mix with the final passes)")
     args = parser.parse_args(argv)
+    global RESULTS
+    if args.out:
+        RESULTS = Path(args.out)
     if args.final_report:
         for model in args.model.split(","):
             print(json.dumps(final_report(model.strip())["overall"], indent=2))
