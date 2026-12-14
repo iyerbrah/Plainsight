@@ -1,0 +1,65 @@
+# Offline grounding checks: no model call. Each item is a small result table and claims about it.
+# A claim must come out as `expect`: checked (the number sits in the column and row the claim names),
+# unmatched (the number is wrong, or sits in a different column or row), or unchecked (nothing pins
+# the number to a column). The planted wrong-cell claims quote a real number from the wrong cell.
+
+- id: pc01
+  note: top categories by revenue, with orders alongside
+  columns: [category, orders, revenue]
+  rows:
+    - [health_beauty, 8836, 1258681.34]
+    - [watches_gifts, 5624, 1205005.68]
+    - [bed_bath_table, 9417, 1036988.68]
+    - [sports_leisure, 7720, 988048.97]
+    - [computers_accessories, 6689, 911954.32]
+  claims:
+    - {text: "Health & beauty led with R$ 1,258,681 in revenue.", expect: checked}
+    - {text: "Health & beauty brought in R$ 1.26 million from 8,836 orders.", expect: checked}
+    - {text: "Bed, bath & table had the most orders: 9,417.", expect: checked}
+    - {text: "Watches & gifts had 5,624 orders.", expect: checked, column: orders, row: watches_gifts}
+    - {text: "Health & beauty led with R$ 1,205,006 in revenue.", expect: unmatched, planted: wrong row}
+    - {text: "Health & beauty had 9,417 orders.", expect: unmatched, planted: wrong row}
+    - {text: "Sports & leisure had 988,049 orders.", expect: unmatched, planted: wrong column}
+    - {text: "Computers & accessories had 911,954 orders.", expect: unmatched, planted: wrong column}
+    - {text: "Watches & gifts had 8,836 orders.", expect: unmatched, column: orders, row: watches_gifts, planted: wrong row}
+    - {text: "The top category made 1,036,989.", expect: unchecked}
+    - {text: "Revenue reached R$ 2,000,000.", expect: unmatched, planted: not in result}
+
+- id: pc02
+  note: orders per day in late November 2017
+  columns: [day, orders]
+  dates: [day]
+  rows:
+    - ["2017-11-22", 156]
+    - ["2017-11-23", 170]
+    - ["2017-11-24", 1147]
+    - ["2017-11-25", 499]
+    - ["2017-11-26", 391]
+  claims:
+    - {text: "Orders peaked on 24 November 2017 at 1,147.", expect: checked}
+    - {text: "On Nov 24, 2017 there were 1,147 orders, against 170 the day before.", expect: checked}
+    - {text: "Nov 25 had 499 orders.", expect: checked}
+    - {text: "On Nov 24 there were 499 orders.", expect: unmatched, planted: wrong row}
+    - {text: "On 23 November 2017 orders hit 1,147.", expect: unmatched, planted: wrong row}
+
+- id: pc03
+  note: late against on-time deliveries and their review scores
+  columns: [delivery, avg_review, orders]
+  rows:
+    - [late, 2.57, 6535]
+    - [on time, 4.29, 89941]
+  claims:
+    - {text: "Late orders averaged 2.57 stars across 6,535 orders.", expect: checked}
+    - {text: "On-time orders averaged 4.29 stars.", expect: checked, row: on time}
+    - {text: "Late orders averaged 4.29 stars.", expect: unmatched, planted: wrong row}
+    - {text: "There were 4.29 late orders on average review.", expect: unmatched, column: orders, planted: wrong column}
+
+- id: pc04
+  note: one row of totals with first and last dates as text
+  columns: [total_orders, first_order, last_order]
+  rows:
+    - [99441, "2016-09-04T21:15:19", "2018-10-17T17:30:18"]
+  claims:
+    - {text: "The last order was placed on 2018-10-17.", expect: checked}
+    - {text: "There are 99,441 orders from 2016-09-04 to 2018-10-17.", expect: checked}
+    - {text: "The last order was placed on 2018-10-19.", expect: unmatched, planted: wrong date}

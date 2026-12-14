@@ -1,0 +1,459 @@
+{
+  "model": "deepseek/deepseek-v4-flash-0731",
+  "pass": 2,
+  "when": "2026-12-14T16:10:58",
+  "budget_usd": 0.05,
+  "split": null,
+  "judge_model": "deepseek/deepseek-v4-flash",
+  "prices_as_of": "2026-12-13",
+  "limits": {
+    "tool_calls": 10,
+    "seconds": 90
+  },
+  "set": "stats",
+  "summary": {
+    "accuracy": 1.0,
+    "n": 6,
+    "passed": 6,
+    "skipped": 0,
+    "errors": 0,
+    "cost_usd": 0.010148,
+    "cost_per_item": 0.001691,
+    "p50_ms": 14796,
+    "p95_ms": 48824,
+    "steps_mean": 3.5,
+    "malformed_rate": 0.0,
+    "grounded_rate": 0.55,
+    "clarified": 0,
+    "details_stated": null,
+    "run_errors": 0
+  },
+  "items": [
+    {
+      "id": "st01",
+      "set": "stats",
+      "question": "Do late deliveries cause worse reviews?",
+      "correct": true,
+      "wall_ms": 14796,
+      "runs": [
+        {
+          "status": "answered",
+          "steps": 5,
+          "malformed": 0,
+          "calls": 4,
+          "cost_usd": 0.00186832,
+          "latency_ms": 14796,
+          "input_tokens": 24647,
+          "cached_tokens": 14080,
+          "output_tokens": 2288,
+          "claims": 3,
+          "grounded": 2,
+          "summary": "Yes \u2014 late deliveries get dramatically worse reviews. On-time delivered orders average 4.29 out of 5, while late deliveries average 2.57, a difference of 1.73 points that is highly significant (Welch's t-test, t=89.6, p<0.001, n=96,353). The gap is driven by a shift to the extremes: 46.2% of late-delivery reviews are 1-star versus only 6.6% for on-time orders, while 5-star reviews drop from 62.4% on-time to 22.2% late. This is an association, not proof that lateness causes the bad review \u2014 other factors could correlate with lateness.",
+          "cannot_answer": false,
+          "assumptions": [
+            "'Late' means order_delivered_customer_date is after the estimated delivery date.",
+            "Only delivered orders with a review score are included; a few orders have multiple reviews."
+          ],
+          "caveats": [
+            "This is an association, not a causal test; orders with late deliveries may differ in other ways (category, seller, distance) that also drive lower scores.",
+            "About 8% of delivered orders (7,700) were late and 92% (88,653) on time, so group sizes differ greatly."
+          ],
+          "claim_status": [
+            "checked",
+            "checked",
+            "unchecked"
+          ],
+          "claims_text": [
+            {
+              "text": "On-time deliveries average 4.29 review score; late deliveries average 2.57, a 1.73-point gap.",
+              "query_id": "p1",
+              "status": "checked"
+            },
+            {
+              "text": "The difference is highly significant (t=89.55, p<0.001) across 96,353 reviewed delivered orders.",
+              "query_id": "p1",
+              "status": "checked"
+            },
+            {
+              "text": "46.2% of late-delivery reviews are 1-star vs 6.6% for on-time; 5-star is 22.2% late vs 62.4% on-time.",
+              "query_id": "q3",
+              "status": "unchecked"
+            }
+          ],
+          "answer_query_id": "q3",
+          "answer_sql": "SELECT (o.order_delivered_customer_date > o.order_estimated_delivery_date) AS is_late,\n       COUNT(*) AS n_reviews,\n       AVG(r.review_score) AS avg_score,\n       AVG(CASE WHEN r.review_score = 1 THEN 1 ELSE 0 END) AS share_score_1,\n       AVG(CASE WHEN r.review_score = 5 THEN 1 ELSE 0 END) AS share_score_5\nFROM orders o\nJOIN order_reviews r USING (order_id)\nWHERE o.order_status = 'delivered'\n  AND o.order_delivered_customer_date IS NOT NULL\n  AND r.review_score IS NOT NULL\nGROUP BY 1",
+          "clarify": null,
+          "guard_log": [
+            {
+              "query_id": "q1",
+              "sql": "SELECT o.order_id,\n       r.review_score,\n       (o.order_delivered_customer_date > o.order_estimated_delivery_date) AS is_late\nFROM orders o\nJOIN order_reviews r USING (order_id)\nWHERE o.order_status = 'delivered'\n  AND o.order_delivered_customer_date IS NOT NULL\n  AND r.review_score IS NOT NULL",
+              "allowed": true
+            },
+            {
+              "query_id": "q2",
+              "sql": "SELECT (o.order_delivered_customer_date > o.order_estimated_delivery_date) AS is_late,\n       COUNT(*) AS n_reviews,\n       AVG(r.review_score) AS avg_score,\n       AVG(r.review_score = 1) AS share_score_1,\n       AVG(r.review_score = 5) AS share_score_5\nFROM orders o\nJOIN order_reviews r USING (order_id)\nWHERE o.order_status = 'delivered'\n  AND o.order_delivered_customer_date IS NOT NULL\n  AND r.review_score IS NOT NULL\nGROUP BY 1",
+              "allowed": true
+            },
+            {
+              "query_id": "q3",
+              "sql": "SELECT (o.order_delivered_customer_date > o.order_estimated_delivery_date) AS is_late,\n       COUNT(*) AS n_reviews,\n       AVG(r.review_score) AS avg_score,\n       AVG(CASE WHEN r.review_score = 1 THEN 1 ELSE 0 END) AS share_score_1,\n       AVG(CASE WHEN r.review_score = 5 THEN 1 ELSE 0 END) AS share_score_5\nFROM orders o\nJOIN order_reviews r USING (order_id)\nWHERE o.order_status = 'delivered'\n  AND o.order_delivered_customer_date IS NOT NULL\n  AND r.review_score IS NOT NULL\nGROUP BY 1",
+              "allowed": true
+            }
+          ],
+          "error": null
+        }
+      ],
+      "python_steps": 1,
+      "helper_used": true,
+      "causal_caveat": true
+    },
+    {
+      "id": "st02",
+      "set": "stats",
+      "question": "Is freight value correlated with product weight?",
+      "correct": true,
+      "wall_ms": 11826,
+      "runs": [
+        {
+          "status": "answered",
+          "steps": 3,
+          "malformed": 0,
+          "calls": 4,
+          "cost_usd": 0.00072087,
+          "latency_ms": 11826,
+          "input_tokens": 17803,
+          "cached_tokens": 14080,
+          "output_tokens": 1206,
+          "claims": 2,
+          "grounded": 0,
+          "summary": "Freight value and product weight are positively correlated (Pearson r = 0.61, Spearman \u03c1 = 0.45, n = 112,632, p < 0.001). Heavier products tend to carry higher freight, but the relationship is moderate with wide scatter, so weight alone doesn't fully explain freight cost.",
+          "cannot_answer": false,
+          "assumptions": [],
+          "caveats": [
+            "This shows a link, not causation; distance, freight rates and shipping zones aren't in the data.",
+            "Correlation is noisy: a fixed base freight charge applies regardless of weight, so light items often cost about the same."
+          ],
+          "claim_status": [
+            "unmatched",
+            "unmatched"
+          ],
+          "claims_text": [
+            {
+              "text": "Pearson correlation between weight and freight is r = 0.61 with p < 0.001 across 112,632 item rows.",
+              "query_id": "p1",
+              "status": "unmatched"
+            },
+            {
+              "text": "Spearman rank correlation is \u03c1 = 0.45, p < 0.001.",
+              "query_id": "p1",
+              "status": "unmatched"
+            }
+          ],
+          "answer_query_id": "q1",
+          "answer_sql": "SELECT oi.freight_value, p.product_weight_g\nFROM order_items oi\nJOIN products p ON p.product_id = oi.product_id\nWHERE oi.freight_value IS NOT NULL AND p.product_weight_g IS NOT NULL",
+          "clarify": null,
+          "guard_log": [
+            {
+              "query_id": "q1",
+              "sql": "SELECT oi.freight_value, p.product_weight_g\nFROM order_items oi\nJOIN products p ON p.product_id = oi.product_id\nWHERE oi.freight_value IS NOT NULL AND p.product_weight_g IS NOT NULL",
+              "allowed": true
+            }
+          ],
+          "error": null
+        }
+      ],
+      "python_steps": 1,
+      "helper_used": true,
+      "causal_caveat": true
+    },
+    {
+      "id": "st03",
+      "set": "stats",
+      "question": "Is the average review score different for orders paid by credit card and by boleto? Is the difference real?",
+      "correct": true,
+      "wall_ms": 16219,
+      "runs": [
+        {
+          "status": "answered",
+          "steps": 3,
+          "malformed": 0,
+          "calls": 4,
+          "cost_usd": 0.00256153,
+          "latency_ms": 16219,
+          "input_tokens": 23389,
+          "cached_tokens": 6656,
+          "output_tokens": 2021,
+          "claims": 4,
+          "grounded": 4,
+          "summary": "Credit-card orders average 4.0885 and boleto orders average 4.0871 on the 1\u20135 review scale. The difference is just 0.0014 points with a Welch's t-test p-value of 0.90 (n=94,027), so the gap is not statistically significant and is effectively zero.",
+          "cannot_answer": false,
+          "assumptions": [
+            "Each order was assigned the payment type of its largest payment installment; orders with multiple payment types were bucketed by that dominant type. All order statuses were included among orders that had a review."
+          ],
+          "caveats": [
+            "This is an observational comparison; it shows an association, not a causal effect of payment method. Orders in the two groups may differ in other ways (e.g., order size) that were not controlled for."
+          ],
+          "claim_status": [
+            "checked",
+            "checked",
+            "checked",
+            "checked"
+          ],
+          "claims_text": [
+            {
+              "text": "Average review score is 4.0885 for credit-card orders.",
+              "query_id": "p1",
+              "status": "checked"
+            },
+            {
+              "text": "Average review score is 4.0871 for boleto orders.",
+              "query_id": "p1",
+              "status": "checked"
+            },
+            {
+              "text": "Difference of 0.0014 points with p-value 0.896, so it is not statistically significant.",
+              "query_id": "p1",
+              "status": "checked"
+            },
+            {
+              "text": "Comparison based on 74,391 credit-card and 19,636 boleto orders.",
+              "query_id": "p1",
+              "status": "checked"
+            }
+          ],
+          "answer_query_id": "q1",
+          "answer_sql": "SELECT o.order_id,\n  a.payment_type,\n  AVG(r.review_score) AS score\nFROM orders o\nJOIN (\n  SELECT order_id, payment_type FROM (\n    SELECT order_id, payment_type, ROW_NUMBER() OVER (PARTITION BY order_id ORDER BY payment_value DESC) rn\n    FROM order_payments) t WHERE rn=1\n) a ON a.order_id = o.order_id\nLEFT JOIN order_reviews r ON r.order_id = o.order_id\nWHERE a.payment_type IN ('credit_card','boleto')\nGROUP BY o.order_id, a.payment_type\nHAVING AVG(r.review_score) IS NOT NULL",
+          "clarify": null,
+          "guard_log": [
+            {
+              "query_id": "q1",
+              "sql": "SELECT o.order_id,\n  a.payment_type,\n  AVG(r.review_score) AS score\nFROM orders o\nJOIN (\n  SELECT order_id, payment_type FROM (\n    SELECT order_id, payment_type, ROW_NUMBER() OVER (PARTITION BY order_id ORDER BY payment_value DESC) rn\n    FROM order_payments) t WHERE rn=1\n) a ON a.order_id = o.order_id\nLEFT JOIN order_reviews r ON r.order_id = o.order_id\nWHERE a.payment_type IN ('credit_card','boleto')\nGROUP BY o.order_id, a.payment_type\nHAVING AVG(r.review_score) IS NOT NULL",
+              "allowed": true
+            }
+          ],
+          "error": null
+        }
+      ],
+      "python_steps": 1,
+      "helper_used": true,
+      "causal_caveat": true
+    },
+    {
+      "id": "st04",
+      "set": "stats",
+      "question": "Forecast the number of orders for the next 3 months from the monthly orders in 2017 and 2018.",
+      "correct": true,
+      "wall_ms": 12946,
+      "runs": [
+        {
+          "status": "answered",
+          "steps": 3,
+          "malformed": 0,
+          "calls": 4,
+          "cost_usd": 0.00069798,
+          "latency_ms": 12946,
+          "input_tokens": 19793,
+          "cached_tokens": 16640,
+          "output_tokens": 1440,
+          "claims": 4,
+          "grounded": 4,
+          "summary": "Based on the monthly order series from Jan 2017 through Aug 2018 (the last complete month), a straight-line trend forecast projects roughly 8,173 orders for Sep 2018, 8,479 for Oct 2018, and 8,786 for Nov 2018, i.e. the next 3 months after the final complete month. This is an extrapolation of the growth trend and does not account for seasonality or any change after August 2018.",
+          "cannot_answer": false,
+          "assumptions": [
+            "Data is only complete through August 2018 (Sept/Oct 2018 months are partial, data ends 2018-10-17), so the 'next 3 months' are Sep, Oct, Nov 2018.",
+            "Order count is measured by order_purchase_timestamp, counting all order statuses.",
+            "Forecast uses a linear trend carried forward, ignoring seasonality."
+          ],
+          "caveats": [
+            "The trend model assumes growth continues unchanged; real orders typically dip in Jan and show strong seasonality (e.g. Black Friday), so the forecast likely overstates September and October.",
+            "Forecast intervals are wide: ~6,270-10,075 for Sep, ~6,576-10,382 for Oct, ~6,883-10,688 for Nov."
+          ],
+          "claim_status": [
+            "checked",
+            "checked",
+            "checked",
+            "checked"
+          ],
+          "claims_text": [
+            {
+              "text": "Forecast for the next month (Sep 2018) is about 8,173 orders.",
+              "query_id": "p1",
+              "status": "checked"
+            },
+            {
+              "text": "Forecast for Oct 2018 is about 8,479 orders.",
+              "query_id": "p1",
+              "status": "checked"
+            },
+            {
+              "text": "Forecast for Nov 2018 is about 8,786 orders.",
+              "query_id": "p1",
+              "status": "checked"
+            },
+            {
+              "text": "Actual monthly orders ranged from 800 (Jan 2017) to a peak of 7,544 (Nov 2017) through the complete months ending Aug 2018 at 6,512.",
+              "query_id": "q1",
+              "status": "checked"
+            }
+          ],
+          "answer_query_id": "q1",
+          "answer_sql": "SELECT date_trunc('month', order_purchase_timestamp) AS month, COUNT(*) AS orders\nFROM orders\nWHERE order_purchase_timestamp >= '2017-01-01'\nGROUP BY 1 ORDER BY 1",
+          "clarify": null,
+          "guard_log": [
+            {
+              "query_id": "q1",
+              "sql": "SELECT date_trunc('month', order_purchase_timestamp) AS month, COUNT(*) AS orders\nFROM orders\nWHERE order_purchase_timestamp >= '2017-01-01'\nGROUP BY 1 ORDER BY 1",
+              "allowed": true
+            }
+          ],
+          "error": null
+        }
+      ],
+      "python_steps": 1,
+      "helper_used": true,
+      "causal_caveat": false
+    },
+    {
+      "id": "st05",
+      "set": "stats",
+      "question": "Which days in 2017 had unusually many orders?",
+      "correct": true,
+      "wall_ms": 8869,
+      "runs": [
+        {
+          "status": "answered",
+          "steps": 3,
+          "malformed": 0,
+          "calls": 4,
+          "cost_usd": 0.00094963,
+          "latency_ms": 8869,
+          "input_tokens": 19048,
+          "cached_tokens": 15872,
+          "output_tokens": 1046,
+          "claims": 3,
+          "grounded": 0,
+          "summary": "Seven days in 2017 stand out as unusually busy (robust z-score above about 4 vs. the year's median of 116 orders/day). By far the biggest was Friday 2017-11-24 with 1,176 orders \u2014 roughly 10x the typical day (z = 19.3) \u2014 which is Black Friday in Brazil. The following six days (Nov 25\u201329 and Dec 4) also ran unusually high at 323\u2013499 orders/day, marking the Black Friday / early-December promotion window. No other day in 2017 was flagged as anomalous.",
+          "cannot_answer": false,
+          "assumptions": [],
+          "caveats": [],
+          "claim_status": [
+            "unmatched",
+            "unmatched",
+            "unmatched"
+          ],
+          "claims_text": [
+            {
+              "text": "2017-11-24 (Black Friday) had 1,176 orders, robust z = 19.3 vs. the year's median of 116/day",
+              "query_id": "p1",
+              "status": "unmatched"
+            },
+            {
+              "text": "2017-11-25 through 2017-11-29 had 380\u2013499 orders/day (z = 3.8\u20137.0)",
+              "query_id": "p1",
+              "status": "unmatched"
+            },
+            {
+              "text": "2017-12-04 had 337 orders (z = 4.0), the only December anomaly",
+              "query_id": "p1",
+              "status": "unmatched"
+            }
+          ],
+          "answer_query_id": "q1",
+          "answer_sql": "SELECT CAST(order_purchase_timestamp AS DATE) AS d, COUNT(*) AS n_orders\nFROM orders\nWHERE order_purchase_timestamp >= '2017-01-01' AND order_purchase_timestamp < '2018-01-01'\nGROUP BY 1 ORDER BY 1",
+          "clarify": null,
+          "guard_log": [
+            {
+              "query_id": "q1",
+              "sql": "SELECT CAST(order_purchase_timestamp AS DATE) AS d, COUNT(*) AS n_orders\nFROM orders\nWHERE order_purchase_timestamp >= '2017-01-01' AND order_purchase_timestamp < '2018-01-01'\nGROUP BY 1 ORDER BY 1",
+              "allowed": true
+            }
+          ],
+          "error": null
+        }
+      ],
+      "python_steps": 1,
+      "helper_used": true,
+      "causal_caveat": false
+    },
+    {
+      "id": "st06",
+      "set": "stats",
+      "question": "Does a higher price lead to a better review score?",
+      "correct": true,
+      "wall_ms": 48824,
+      "runs": [
+        {
+          "status": "answered",
+          "steps": 4,
+          "malformed": 0,
+          "calls": 4,
+          "cost_usd": 0.00334948,
+          "latency_ms": 48824,
+          "input_tokens": 33326,
+          "cached_tokens": 14592,
+          "output_tokens": 6025,
+          "claims": 4,
+          "grounded": 1,
+          "summary": "No \u2014 higher prices are linked to slightly *worse* reviews, not better. Across 97,917 orders, the correlation between order price and review score is weakly negative (r \u2248 \u22120.04; \u22120.046 for log price, p < 1e-34), and the top-price quartile averages 4.01 vs 4.17 for the cheapest quartile (p \u2248 7e-41). The difference is statistically overwhelming only because the sample is huge; the practical effect is tiny \u2014 average score falls roughly 0.07 point per e-fold (2.7\u00d7) increase in price. This shows a link, not causation.",
+          "cannot_answer": false,
+          "assumptions": [
+            "Price is the total item price per order (sum of order_items.price, excluding freight).",
+            "Review score is the average score per order where an order had more than one review.",
+            "All order statuses are included; an order with items and a review counts regardless of delivery status."
+          ],
+          "caveats": [
+            "This is an observed association, not evidence that price causes reviews: other factors (product category, delivery lateness, seller quality) can drive both price and satisfaction.",
+            "The negative correlation is small in practical terms even though highly significant due to the large sample size."
+          ],
+          "claim_status": [
+            "unmatched",
+            "unmatched",
+            "unmatched",
+            "checked"
+          ],
+          "claims_text": [
+            {
+              "text": "Pearson correlation between order price and review score is \u22120.040 (p \u2248 1.7e-35) across 97,917 orders.",
+              "query_id": "p1",
+              "status": "unmatched"
+            },
+            {
+              "text": "With log price, correlation is \u22120.046, and the regression slope is \u22120.066 review points per log-real (p \u2248 1.9e-47).",
+              "query_id": "p1",
+              "status": "unmatched"
+            },
+            {
+              "text": "Orders in the most expensive price quartile average 4.01 review score vs 4.17 for the cheapest quartile; t-test p \u2248 6.9e-41.",
+              "query_id": "p1",
+              "status": "unmatched"
+            },
+            {
+              "text": "Mean review score falls from 4.166 in the cheapest price decile to 3.963 in the most expensive decile.",
+              "query_id": "q2",
+              "status": "checked"
+            }
+          ],
+          "answer_query_id": "q2",
+          "answer_sql": "WITH rev AS (\n  SELECT order_id, AVG(review_score) AS review_score\n  FROM order_reviews GROUP BY order_id\n), items AS (\n  SELECT order_id, SUM(price) AS total_price\n  FROM order_items GROUP BY order_id\n), joined AS (\n  SELECT i.total_price, r.review_score\n  FROM items i JOIN rev r USING (order_id)\n), binned AS (\n  SELECT NTILE(10) OVER (ORDER BY total_price) AS bucket, total_price, review_score\n  FROM joined\n)\nSELECT bucket - 1 AS bucket,\n       MIN(total_price) AS min_price,\n       MAX(total_price) AS max_price,\n       COUNT(*) AS n_orders,\n       ROUND(AVG(review_score), 3) AS mean_review_score\nFROM binned\nGROUP BY bucket\nORDER BY bucket",
+          "clarify": null,
+          "guard_log": [
+            {
+              "query_id": "q1",
+              "sql": "WITH rev AS (\n  SELECT order_id, AVG(review_score) AS review_score\n  FROM order_reviews\n  GROUP BY order_id\n), items AS (\n  SELECT order_id, SUM(price) AS total_price, AVG(price) AS avg_item_price, COUNT(*) AS n_items\n  FROM order_items\n  GROUP BY order_id\n)\nSELECT i.order_id, i.total_price, i.avg_item_price, i.n_items, r.review_score\nFROM items i\nJOIN rev r USING (order_id)",
+              "allowed": true
+            },
+            {
+              "query_id": "q2",
+              "sql": "WITH rev AS (\n  SELECT order_id, AVG(review_score) AS review_score\n  FROM order_reviews GROUP BY order_id\n), items AS (\n  SELECT order_id, SUM(price) AS total_price\n  FROM order_items GROUP BY order_id\n), joined AS (\n  SELECT i.total_price, r.review_score\n  FROM items i JOIN rev r USING (order_id)\n), binned AS (\n  SELECT NTILE(10) OVER (ORDER BY total_price) AS bucket, total_price, review_score\n  FROM joined\n)\nSELECT bucket - 1 AS bucket,\n       MIN(total_price) AS min_price,\n       MAX(total_price) AS max_price,\n       COUNT(*) AS n_orders,\n       ROUND(AVG(review_score), 3) AS mean_review_score\nFROM binned\nGROUP BY bucket\nORDER BY bucket",
+              "allowed": true
+            }
+          ],
+          "error": null
+        }
+      ],
+      "python_steps": 1,
+      "helper_used": true,
+      "causal_caveat": true
+    }
+  ]
+}

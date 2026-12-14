@@ -93,7 +93,7 @@ def test_numbers_with_stray_text_count_failures_and_report_mixed_types():
     found = issues_by(df)
     assert found[("number_as_text", "freight")].fix.failed_after == 2
     mixed = found[("mixed_types", "freight")]
-    assert mixed.rows_affected == 2 and set(mixed.examples) == {"free", "unknown"}
+    assert mixed.rows_affected == 2 and set(mixed.samples) == {"free", "unknown"}
 
 
 def test_codes_that_look_like_numbers_are_left_alone():
@@ -133,7 +133,7 @@ def test_mixed_date_formats_and_failures():
     issue = found[("mixed_date_formats", "bought_at")]
     assert issue.fix.output_type == "TIMESTAMP"
     assert issue.fix.failed_after == 1 and issue.rows_affected == 3
-    assert found[("mixed_types", "bought_at")].examples == ["garbage"]
+    assert found[("mixed_types", "bought_at")].samples == ["garbage"]
     out = cleaned(df, kinds={"mixed_date_formats"})["bought_at"].tolist()
     assert out[0] == datetime(2017, 10, 2, 10, 56, 33) and out[3] == datetime(2017, 11, 18, 19, 28, 6)
     assert pd.isna(out[5])
@@ -188,7 +188,7 @@ def test_duplicate_ids():
     assert ("duplicate_ids", "order_id") not in issues_by(df, "order_payments")  # first column, but 3% repeats
     later = pd.DataFrame({"value": range(62), "order_id": ids})
     assert ("duplicate_ids", "order_id") not in issues_by(later, "payments")  # someone else's id: repeats by design
-    assert issue.rows_affected == 2 and set(issue.examples) == {"order001", "order002"}
+    assert issue.rows_affected == 2 and set(issue.samples) == {"order001", "order002"}
 
 
 def test_first_column_id_with_rare_repeats():
@@ -249,7 +249,7 @@ def test_mixed_python_types_from_sqlite():
     df = pd.DataFrame({"v": [1, 2, "three", 4, 5, 6, 7, 8, 9, 10]}, dtype=object)
     found = issues_by(df)
     assert found[("number_as_text", "v")].fix.failed_after == 1
-    assert found[("mixed_types", "v")].examples == ["three"]
+    assert found[("mixed_types", "v")].samples == ["three"]
 
 
 # ---------- build_view_sql ----------
@@ -387,3 +387,81 @@ def _same(x, y) -> bool:
     if isinstance(x, (int, float, Decimal)) or isinstance(y, (int, float, Decimal)):
         return abs(float(x) - float(y)) < 1e-9
     return str(x) == str(y)
+
+
+# ---------- plain words and before -> after examples ----------
+
+def test_every_issue_has_a_plain_sentence_and_real_examples():
+    df = pd.DataFrame({
+        "when": ["03/01/2026", "2026-01-04", "15/02/2026", "N/A"] * 5,
+        "city": ["DELHI", "Delhi", "Delhi", "delhi "] * 5,
+        "price": ["₹1,200", "350", "₹90", "N/A"] * 5,
+    })
+    issues = detect(df, "t")
+    assert all(i.plain and "\n" not in i.plain for i in issues)
+    pairs = {(e["before"], e["after"]) for i in issues for e in i.examples}
+    assert ("03/01/2026", "3 Jan 2026") in pairs
+    assert ("DELHI", "Delhi") in pairs
+    assert ("₹1,200", "1200") in pairs
+    assert ("N/A", "empty") in pairs
+    assert all(len(i.examples) <= 3 for i in issues)
+
+
+# ---------- flags: kept, explained, never fixed ----------
+
+def flags(df, table="t", today=date(2026, 12, 14)):
+    return {(i.kind, i.column): i for i in detect(df, table, today=today) if i.flag_only}
+
+
+def test_negative_units_sold_is_flagged():
+    df = pd.DataFrame({"units_sold": [str(n) for n in [3, 4, -5, 2, 7, 1, 9, 2]], "balance_change": ["-3"] * 8})
+    issue = flags(df)[("impossible_value", "units_sold")]
+    assert issue.rows_affected == 1 and issue.fix is None and issue.action == "flag"
+    assert issue.plain == "1 row has a negative units sold (lowest: −5). Kept, but flagged."
+    assert ("impossible_value", "balance_change") not in flags(df)
+
+
+def test_rating_outside_its_scale_is_flagged():
+    ratings = [1, 2, 3, 4, 5] * 8 + [7, 0]
+    issue = flags(pd.DataFrame({"rating": ratings}))[("impossible_value", "rating")]
+    assert issue.rows_affected == 2 and "1–5" in issue.plain
+    assert not flags(pd.DataFrame({"rating": [1, 2, 3, 4, 5] * 8}))
+
+
+def test_percent_over_100_and_impossible_dates_are_flagged():
+    df = pd.DataFrame({"discount_pct": ["10%", "25%", "140%"] + ["5%"] * 30,
+                       "ordered_on": ["2026-01-05"] * 30 + ["2031-03-01", "1850-01-01", "2026-02-01"]})
+    found = flags(df)
+    assert found[("impossible_value", "discount_pct")].rows_affected == 1
+    dates = found[("impossible_value", "ordered_on")]
+    assert dates.rows_affected == 2 and "future" in dates.plain and "1900" in dates.plain
+    assert not flags(pd.DataFrame({"due_date": ["2027-01-01"] + ["2026-01-01"] * 20}))
+
+
+def test_near_duplicate_rows_are_flagged():
+    rows = [[1000 + i, f"C{i % 40:03d}", f"2026-{1 + i % 11:02d}-{1 + i % 28:02d}", ["Delhi", "Pune", "Goa"][i % 3],
+             str(1 + i % 9), f"{100 + 7 * i}"] for i in range(60)]
+    copy = list(rows[10])
+    copy[0], copy[3] = 2000, copy[3].upper() + " "
+    df = pd.DataFrame(rows + [copy], columns=["order_id", "customer_id", "order_date", "city", "units", "price"])
+    issue = flags(df, "orders")[("near_duplicate", "order_id")]
+    assert issue.rows_affected == 1 and "Kept, but flagged" in issue.plain
+    assert issue.examples[0]["before"].startswith("row 61:") and "row 11" in issue.examples[0]["after"]
+    # An exact copy is a duplicate row (fixable), not a near-duplicate.
+    exact = pd.DataFrame(rows + [rows[10]], columns=df.columns)
+    assert not flags(exact, "orders") and any(i.kind == "duplicate_rows" for i in detect(exact, "orders"))
+
+
+def test_rows_that_differ_in_one_value_are_flagged():
+    rows = [[i, f"C{i:03d}", f"2026-01-{1 + i % 28:02d}", f"name {i}", str(i % 7), f"{50 + i}"] for i in range(50)]
+    changed = list(rows[5])
+    changed[0], changed[5] = 99, "999"
+    df = pd.DataFrame(rows + [changed], columns=["id", "customer", "day", "name", "units", "price"])
+    issue = flags(df)[("near_duplicate", "price")]
+    assert issue.rows_affected == 1 and "every column but one" in issue.plain
+
+
+def test_categories_that_repeat_are_not_near_duplicates():
+    df = pd.DataFrame({"id": range(40), "state": ["SP", "RJ"] * 20, "kind": ["a", "b", "c", "d"] * 10,
+                       "active": ["yes", "no"] * 20})
+    assert not flags(df)

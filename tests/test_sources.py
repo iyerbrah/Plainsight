@@ -102,7 +102,10 @@ def test_sqlite_parquet_and_duckdb_files(store, tmp_path):
 
 @pytest.mark.parametrize("files, message", [
     ([], "at least one file"),
-    ([("a.xlsx", b"x")], "upload CSV"),
+    ([("a.pdf", b"x")], "upload CSV"),
+    ([("a.xls", b"x")], "Save it as .xlsx"),
+    ([("a.xlsx", b"x")], "readable Excel"),
+    ([("a.json", b"{oops")], "valid JSON"),
     ([("a.csv", b"")], "empty"),
     ([(f"f{i}.csv", b"a\n1\n") for i in range(16)], "at most 15"),
     ([("wide.csv", (",".join(f"c{i}" for i in range(51)) + "\n" + ",".join("1" * 51)).encode())], "51 columns"),
@@ -223,3 +226,195 @@ def test_sqlite_column_with_mixed_types_is_stored_as_text(store, tmp_path):
     raw = engine.run("SELECT price FROM raw_prices ORDER BY id", path=src.path)["price"].tolist()
     assert raw[:3] == ["10.5", "free", "7"] and pd.isna(raw[3])
     assert any(i["column"] == "price" and i["kind"] == "mixed_types" for i in src.issues)
+
+
+# ---------- Excel and JSON ----------
+
+def _xlsx(sheets: dict) -> bytes:
+    import io
+
+    import openpyxl
+    book = openpyxl.Workbook()
+    book.remove(book.active)
+    for title, rows in sheets.items():
+        sheet = book.create_sheet(title)
+        for r in rows:
+            sheet.append(r)
+    buffer = io.BytesIO()
+    book.save(buffer)
+    return buffer.getvalue()
+
+
+def test_excel_sheets_become_joinable_tables(store):
+    import datetime
+
+    import profiler
+    data = _xlsx({
+        "Orders": [["Shop export"], [], ["Order ID", "Customer ID", "Ordered", "Price"]]
+        + [[100 + i, f"C{i % 5}", datetime.datetime(2026, 1, 1 + i), f"₹{1000 + i:,}"] for i in range(12)],
+        "Customers": [["customer_id", "name"]] + [[f"C{i}", f"Person {i}"] for i in range(5)],
+        "Empty": [],
+    })
+    src = sources.ingest(store, [("Shop.xlsx", data)])
+    assert src.table_names() == ["shop_orders", "shop_customers"]
+    orders = src.tables[0]
+    assert orders["columns"] == ["order_id", "customer_id", "ordered", "price"] and orders["rows"] == 12
+    assert orders["file"] == "Shop.xlsx · Orders" and src.name == "Shop.xlsx"
+    src = sources.apply_fixes(store, src, [i["id"] for i in src.issues])
+    con = src.connect()
+    try:
+        assert con.execute("SELECT min(ordered), sum(price) FROM shop_orders").fetchone() == (
+            datetime.date(2026, 1, 1), sum(1000 + i for i in range(12)))
+    finally:
+        con.close()
+    joins = profiler.profile(src)["joins"]
+    assert {"left": "shop_orders.customer_id", "right": "shop_customers.customer_id", "overlap": 1.0} in joins
+
+
+def test_single_sheet_excel_is_named_after_the_file(store):
+    src = sources.ingest(store, [("sales.xlsx", _xlsx({"Sheet1": [["a", "b"], [1, "x"], [2, "y"]]}))])
+    assert src.table_names() == ["sales"]
+
+
+@pytest.mark.parametrize("payload, tables", [
+    (b'[{"id": 1, "city": "Delhi", "price": {"amount": 10, "currency": "INR"}}, {"id": 2, "city": "Pune"}]',
+     {"shop": ["id", "city", "price_amount", "price_currency"]}),
+    (b'{"orders": [{"id": 1, "customer": "a"}], "customers": [{"customer": "a", "tags": ["x", "y"]}], "version": 3}',
+     {"shop_orders": ["id", "customer"], "shop_customers": ["customer", "tags"]}),
+    (b'{"id": 1, "city": "Delhi"}\n{"id": 2, "city": "Pune", "extra": true}\n',
+     {"shop": ["id", "city", "extra"]}),
+])
+def test_json_shapes(store, payload, tables):
+    src = sources.ingest(store, [("shop.json", payload)])
+    assert {t["name"]: t["columns"] for t in src.tables} == tables
+
+
+def test_json_values_stay_readable(store):
+    src = sources.ingest(store, [("shop.jsonl", b'{"id": 1, "tags": ["a"], "ok": true}\n{"id": 2, "tags": [], "ok": false}\n')])
+    con = src.connect()
+    try:
+        assert con.execute('SELECT tags, ok FROM shop ORDER BY id').fetchall() == [('["a"]', "true"), ("[]", "false")]
+    finally:
+        con.close()
+
+
+def test_demo_workbook_uploads_and_flags_its_problems(store):
+    from pathlib import Path
+    path = Path("bench/messy/demo_shop.xlsx")
+    src = sources.ingest(store, [(path.name, path.read_bytes())])
+    assert src.table_names() == ["demo_shop_orders", "demo_shop_customers"]
+    flags = {(i["table"], i["column"], i["kind"]) for i in src.issues if i.get("flag_only")}
+    assert flags == {("demo_shop_orders", "units_sold", "impossible_value"),
+                     ("demo_shop_orders", "order_id", "near_duplicate"),
+                     ("demo_shop_customers", "rating", "impossible_value")}
+    assert all(i["plain"] for i in src.issues)
+    dates = next(i for i in src.issues if i["column"] == "order_date")
+    assert dates["examples"] and all(e["before"] != e["after"] for e in dates["examples"])
+    # Flags can't be "approved" away: they stay unfixed, so the agent's caveats keep mentioning them.
+    src = sources.apply_fixes(store, src, [i["id"] for i in src.issues])
+    assert not any(i.get("flag_only") and i["id"] in src.approved for i in src.issues)
+
+
+def test_upload_page_offers_one_limit_and_the_new_formats(tmp_state, monkeypatch):
+    from web import main
+
+    monkeypatch.setattr(main, "store", Store())
+    page = TestClient(main.app).get("/upload").text
+    assert f'data-max-files="{sources.MAX_FILES}"' in page and ".xlsx" in page and ".json" in page
+    assert 'href="/">Or use the example data' in page and "/static/intake.css" in page
+
+
+def test_flags_reach_the_agent_as_caveats(store):
+    """agent.cleaning_caveats lists unapproved issues with a fix or an action; flags carry action "flag" and
+    can't be approved, so an answer that uses the column always mentions them."""
+    from pathlib import Path
+
+    import agent
+
+    path = Path("bench/messy/demo_shop.xlsx")
+    src = sources.ingest(store, [(path.name, path.read_bytes())])
+    src = sources.apply_fixes(store, src, [i["id"] for i in src.issues])
+    run = agent.Agent(src, "units by city", client=object())
+    run.con = src.connect()
+    try:
+        run.run_sql("SELECT city, sum(units_sold) AS units FROM demo_shop_orders GROUP BY 1", "units by city")
+        assert any("negative units sold" in c for c in run.cleaning_caveats("q1"))  # the flag's plain sentence
+    finally:
+        run.con.close()
+
+
+def test_csv_title_lines_above_the_header_are_skipped(store):
+    data = b'"Shop export, March 2026"\n\nOrder ID,City,Units\n1,Delhi,3\n2,Pune,4\n3,Goa,5\n'
+    src = sources.ingest(store, [("shop.csv", data)])
+    assert src.tables[0]["columns"] == ["order_id", "city", "units"] and src.tables[0]["rows"] == 3
+    # A header with a blank name is still the header.
+    src = sources.ingest(store, [("blank.csv", b"a,,c,d\n1,2,3,4\n5,6,7,8\n")])
+    assert src.tables[0]["rows"] == 2 and src.tables[0]["columns"][0] == "a"
+
+
+def test_excel_date_cells_and_day_numbers_become_dates(store):
+    import datetime
+    data = _xlsx({"Sheet1": [["order_date", "units"],
+                             [datetime.datetime(2026, 1, 2), 3],
+                             [46024, 4],  # an Excel day number in a cell not formatted as a date: 2 Jan 2026
+                             ["2026-01-05", 5],
+                             [datetime.datetime(2026, 3, 1, 14, 30), 6]]})
+    src = sources.ingest(store, [("days.xlsx", data)])
+    src = sources.apply_fixes(store, src, [i["id"] for i in src.issues])
+    con = src.connect()
+    try:
+        got = [r[0] for r in con.execute("SELECT order_date FROM days").fetchall()]
+    finally:
+        con.close()
+    assert [g.date() if isinstance(g, datetime.datetime) else g for g in got] == [
+        datetime.date(2026, 1, 2), datetime.date(2026, 1, 2), datetime.date(2026, 1, 5), datetime.date(2026, 3, 1)]
+    # Numbers in a column that isn't about dates stay numbers.
+    src = sources.ingest(store, [("n.xlsx", _xlsx({"S": [["amount"], [46025], [30000], [41000]]}))])
+    con = src.connect()
+    try:
+        assert con.execute("SELECT sum(amount) FROM n").fetchone()[0] == 46025 + 30000 + 41000
+    finally:
+        con.close()
+
+
+def test_demo_workbook_end_to_end_over_http(tmp_state, monkeypatch):
+    """Upload demo_shop.xlsx through the API, read the cleaning page, approve the fixes, preview the cleaned rows."""
+    import json
+    import re
+    from pathlib import Path
+
+    from web import main
+
+    store = Store()
+    monkeypatch.setattr(main, "store", store)
+    monkeypatch.setattr(main, "limiter", Limiter(store, per_hour=10, daily_usd=2))
+    client = TestClient(main.app)
+    path = Path("bench/messy/demo_shop.xlsx")
+    response = client.post("/api/sources", files=[("files", (path.name, path.read_bytes(), "application/octet-stream"))])
+    assert response.status_code == 200, response.text
+    source_id = response.json()["id"]
+
+    page = client.get(f"/sources/{source_id}").text
+    assert "2 tables, 240 rows. 4 fixes to review, 3 applied on upload. 3 things flagged." in page
+    # The cleaning list is drawn by source.js from the issues embedded in the page.
+    embedded = re.search(r'<script id="issues-data" type="application/json">(.*?)</script>', page, re.S).group(1)
+    shown = json.loads(embedded)
+    plain = [i["plain"] for i in shown]
+    assert "1 row has a negative units sold (lowest: −5). Kept, but flagged." in plain
+    assert any("looks like a copy of an earlier row" in p for p in plain)
+    assert any("outside its 1–5 range (7)" in p for p in plain)
+    dates = next(i for i in shown if i["column"] == "order_date")
+    assert dates["plain"].startswith("Reads ") and {"before": "21/11/2026", "after": "21 Nov 2026"} in dates["examples"]
+
+    src = sources.get(store, source_id)
+    approve = [i["id"] for i in src.issues if (i.get("fix") or i.get("action")) and not i.get("flag_only")]
+    saved = client.post(f"/api/sources/{source_id}/fixes", json={"approved": [i["id"] for i in src.issues]})
+    assert saved.status_code == 200 and sorted(saved.json()["approved"]) == sorted(approve)
+
+    preview = client.get(f"/api/sources/{source_id}/preview", params={"table": "demo_shop_orders"}).json()
+    rows = [dict(zip(preview["columns"], r, strict=True)) for r in preview["rows"]]
+    assert preview["total"] == 180
+    assert all(r["order_date"][:4] == "2026" and r["order_date"][4] == "-" for r in rows)  # every format read as a date
+    assert {r["city"] for r in rows} <= {"Delhi", "Mumbai", "Bengaluru", "Chennai", "Pune", "Kolkata"}
+    raw = client.get(f"/api/sources/{source_id}/preview", params={"table": "demo_shop_orders", "raw": "1"}).json()
+    assert any(r[raw["columns"].index("city")] != r[raw["columns"].index("city")].strip().title() for r in raw["rows"])

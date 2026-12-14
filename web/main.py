@@ -10,6 +10,7 @@ The website around the agent.
   GET  /sources/<id>            review the cleaning fixes and edit the notes
   POST /api/sources/<id>/fixes, /api/sources/<id>/draft-notes, PUT /api/sources/<id>/notes
   POST /api/runs/<id>/correction   a correction in; a proposed edit to the notes out
+  POST /api/sources/<id>/first-look   3-5 insight cards streamed as NDJSON (cached per source); GET: the cache
   GET  /ops                     every run's tokens, cost, latency and outcome
   GET  /scorecard               the benchmark results
   GET  /healthz                 liveness, and the model serving
@@ -38,6 +39,7 @@ from starlette.exceptions import HTTPException
 
 import agent
 import engine
+import firstlook
 import models
 import profiler
 import sources
@@ -259,6 +261,11 @@ def history_for(parent: dict) -> list[dict]:
         turn = {"question": r["question"]}
         if answer:
             turn["summary"] = answer.get("summary", "")
+            turn["title"] = answer.get("title", "")
+            turn["python"] = [{"title": e.get("title"), "code": e.get("code"),
+                               "result": {"columns": (e.get("result") or {}).get("columns"),
+                                          "rows": (e.get("result") or {}).get("rows", [])[:8]}}
+                              for e in r["events"] if e["type"] == "python" and not e.get("error")]
             qid = answer.get("answer_query_id")
             query = next((e for e in r["events"] if e["type"] == "query" and e.get("id") == qid), None)
             if query:
@@ -309,7 +316,7 @@ def start_run(body: RunRequest, request: Request):
     def work():
         created = time.time()
         try:
-            result = agent.run_agent(question, src, history=history, emit=events.put, run_id=run_id)
+            result = agent.run_agent(question, src, history=history, emit=events.put, run_id=run_id, stream=True)
             store.save_run({
                 "id": run_id, "created": created, "source_id": src.id, "parent_id": body.parent_id,
                 "question": question, "cache_key": cache_key, "hidden": int(src.hidden), "model": result["model"],
@@ -383,7 +390,7 @@ async def upload(request: Request, files: list[UploadFile] = File(...)):  # noqa
         return error(400, str(e))
     except Exception:
         log.exception("Upload failed")
-        return error(400, "Couldn't read those files. Check they're CSV, Parquet, SQLite or DuckDB.")
+        return error(400, "Couldn't read those files. Check they're CSV, Excel, JSON, Parquet, SQLite or DuckDB.")
     return {"id": src.id, "url": f"/sources/{src.id}"}
 
 
@@ -477,6 +484,129 @@ class CorrectionRequest(BaseModel):
     correction: str = Field(min_length=3, max_length=500)
 
 
+# --------------------------------------------------------------------------- first look
+FIRST_LOOKS_RUNNING: dict[str, threading.Event] = {}  # source id -> set when its paid run has finished
+FIRST_LOOK_LOCK = threading.Lock()
+FIRST_LOOK_WAIT_S = 120
+
+
+def cached_first_look(src) -> dict | None:
+    """The stored first look: the committed file for the example (never a paid run), the store for uploads."""
+    if src.example:
+        path = Path(firstlook.EXAMPLE_FILE)
+        return json.loads(path.read_text(encoding="utf-8")) if path.exists() else None
+    cached = store.get_first_look(src.id)
+    return cached if cached and cached["insights"] is not None else None
+
+
+def replay_first_look(src, cached: dict):
+    yield ndjson({"type": "start", "source": src.id, "cached": True})
+    for insight in cached["insights"]:
+        yield ndjson({"type": "insight", **insight})
+    yield ndjson({"type": "done", "status": "answered", "cached": True})
+
+
+def save_agent_run(result: dict, src, question: str, created: float, parent_id=None, cache_key=None, hidden=None):
+    store.save_run({
+        "id": result["id"], "created": created, "source_id": src.id, "parent_id": parent_id,
+        "question": question, "cache_key": cache_key, "hidden": int(src.hidden if hidden is None else hidden),
+        "model": result["model"], "status": result["status"], "steps": result["steps"],
+        "input_tokens": result["input_tokens"], "cached_tokens": result["cached_tokens"],
+        "output_tokens": result["output_tokens"], "cost_usd": result["cost_usd"], "latency_ms": result["latency_ms"],
+        "grounded": result["grounded"], "claims": result["claims"], "events": result["events"],
+    })
+
+
+def draft_notes_in_background(src):
+    """Uploads with no notes get a draft (for the user to review); it never replaces their notes."""
+    def work():
+        created = time.time()
+        try:
+            notes, usage = profiler.draft_notes(src)
+            store.save_draft_notes(src.id, notes[:MAX_NOTES_CHARS])
+            record_side_call(src, "notes", usage, created)
+        except Exception:
+            log.exception("Drafting notes for %s failed", src.id)
+    threading.Thread(target=work, daemon=True).start()
+
+
+@app.get("/api/sources/{source_id}/first-look")
+def get_first_look(source_id: str):
+    src = get_source(source_id)
+    cached = cached_first_look(src) if src else None
+    if not cached:
+        return error(404, "No first look for this data yet.")
+    return {"insights": cached["insights"], "draft_notes": cached.get("draft_notes")}
+
+
+@app.post("/api/sources/{source_id}/first-look")
+def first_look(source_id: str, request: Request):
+    src = get_source(source_id)
+    if src is None:
+        return error(404, "That upload has expired or doesn't exist. Please upload the files again.")
+    cached = cached_first_look(src)
+    if cached:
+        return StreamingResponse(replay_first_look(src, cached), media_type="application/x-ndjson",
+                                 headers=STREAM_HEADERS)
+    if src.example:  # the example's first look is precomputed; visitors never pay for one
+        return error(404, "No first look for the example data yet.")
+    with FIRST_LOOK_LOCK:
+        running = FIRST_LOOKS_RUNNING.get(src.id)
+        if running is None:
+            hit = limiter.take(visitor(request))
+            if hit:
+                return error(429, limit_message(hit))
+            finished = FIRST_LOOKS_RUNNING[src.id] = threading.Event()
+    if running is not None:  # someone else's run is under way: wait for it, then serve what it stored
+        def wait_then_replay():
+            yield ndjson({"type": "progress", "text": "Taking a first look…"})
+            while not running.wait(15):
+                yield ndjson({"type": "ping"})
+            stored = cached_first_look(src)
+            if stored:
+                yield from replay_first_look(src, stored)
+            else:
+                yield ndjson({"type": "error", "message": "The first look didn't finish. Please try again."})
+        return StreamingResponse(wait_then_replay(), media_type="application/x-ndjson", headers=STREAM_HEADERS)
+    events: queue.Queue = queue.Queue()
+
+    def work():
+        created = time.time()
+        try:
+            events.put({"type": "progress", "text": f"Profiling {len(src.tables)} tables, "
+                                                    f"{sum(t['rows'] for t in src.tables):,} rows"})
+            profile = profiler.profile(src)
+            if not src.notes.strip() and not (store.get_first_look(src.id) or {}).get("draft_notes"):
+                draft_notes_in_background(src)
+            out = firstlook.run_first_look(src, emit=events.put, profile=profile)
+            save_agent_run(out["run"], src, "first look", created, hidden=1)
+            if out["insights"]:
+                store.save_first_look(src.id, out["insights"])
+        except Exception:
+            log.exception("First look at %s failed", src.id)
+            events.put({"type": "error", "message": "Something went wrong on our side. Please try again."})
+        finally:
+            with FIRST_LOOK_LOCK:
+                FIRST_LOOKS_RUNNING.pop(src.id, None)
+            finished.set()
+            events.put(None)
+
+    threading.Thread(target=work, daemon=True).start()
+
+    def stream():
+        while True:
+            try:
+                event = events.get(timeout=20)
+            except queue.Empty:
+                yield ndjson({"type": "ping"})
+                continue
+            if event is None:
+                break
+            yield ndjson(event)
+
+    return StreamingResponse(stream(), media_type="application/x-ndjson", headers=STREAM_HEADERS)
+
+
 @app.post("/api/runs/{run_id}/correction")
 def correction(run_id: str, body: CorrectionRequest, request: Request):
     run = store.get_run(run_id)
@@ -499,8 +629,20 @@ def correction(run_id: str, body: CorrectionRequest, request: Request):
     return {"proposal": proposal}
 
 
+# "How it's built" (web/pages.py)
+from web import pages  # noqa: E402
+
+app.include_router(pages.router)
+
+
 @app.exception_handler(404)
 def not_found(request: Request, exc: HTTPException):
     if request.url.path.startswith("/api/"):
         return error(404, "Not found.")
     return templates.TemplateResponse(request, "not_found.html", {}, status_code=404)
+
+
+# Notebook and PDF exports (web/export_routes.py)
+from web.export_routes import router as export_router  # noqa: E402
+
+app.include_router(export_router)

@@ -1,6 +1,7 @@
 """Make the messy-file benchmark: slices of Olist made dirty on purpose, with a list of every problem added.
 
-    python bench/make_messy.py
+    python bench/make_messy.py          # everything
+    python bench/make_messy.py demo     # only bench/messy/demo_shop.xlsx, the demo upload (no olist.duckdb needed)
 
 Reads olist.duckdb read-only and writes bench/messy/*.csv plus bench/messy/manifest.yaml. The output is
 the same on every run (fixed seed, every slice ordered by an md5 of its key), so the files are committed.
@@ -412,5 +413,77 @@ def main() -> None:
         yaml.safe_dump(manifest, f, sort_keys=False, allow_unicode=True, width=120, default_flow_style=None)
 
 
+# ---------- the demo upload: a small messy shop workbook ----------
+
+DEMO = OUT / "demo_shop.xlsx"
+CITIES = ["Delhi", "Mumbai", "Bengaluru", "Chennai", "Pune", "Kolkata"]
+FIRST = ["Asha", "Ravi", "Meera", "Arjun", "Priya", "Kabir", "Nisha", "Vikram", "Anil", "Sara", "Rohan", "Divya"]
+LAST = ["Sharma", "Iyer", "Patel", "Khan", "Reddy", "Das", "Nair", "Gupta", "Singh", "Menon"]
+
+
+def demo_shop(path: Path = DEMO) -> Path:
+    """bench/messy/demo_shop.xlsx: two sheets that join on customer_id, messy the way a real export is.
+
+    orders (180 rows, under a title row): order dates in three text formats, plus real date cells and bare
+    Excel day numbers, cities in mixed case with stray
+    spaces, prices with rupee signs and thousands separators, one units_sold of -5, and one order entered
+    twice under a new order_id. customers (60 rows): one rating of 7 on a 1-5 scale.
+    """
+    import datetime as dt
+
+    import openpyxl
+
+    rng = np.random.default_rng(SEED)
+    book = openpyxl.Workbook()
+    orders = book.active
+    orders.title = "orders"
+    orders.append(["Demo Shop: orders export, Jan to Nov 2026"])
+    orders.append([])
+    orders.append(["Order ID", "Customer ID", "Order Date", "City", "Units Sold", "Price"])
+    customers = [f"C{i:03d}" for i in range(1, 61)]
+    home = {c: CITIES[int(rng.integers(len(CITIES)))] for c in customers}
+    rows = []
+    for i in range(179):
+        day = dt.date(2026, 1, 1) + dt.timedelta(days=int(rng.integers(0, 330)))
+        style = i % 3
+        when = day.isoformat() if style == 0 else day.strftime("%d/%m/%Y") if style == 1 else (
+            f"{day.day} {MONTHS[day.month - 1]} {day.year}")
+        if i % 20 == 7:
+            when = (day - dt.date(1899, 12, 30)).days  # an Excel day number in a cell not formatted as a date
+        elif i % 20 == 13:
+            when = dt.datetime(day.year, day.month, day.day)  # a real date cell
+        customer = customers[int(rng.integers(len(customers)))]
+        city = home[customer]
+        spelling = rng.random()
+        city = city.upper() if spelling < 0.1 else city.lower() + " " if spelling < 0.2 else city
+        units = int(rng.integers(1, 13))
+        rupees = int(rng.integers(2, 120)) * 50
+        price = f"₹{rupees:,}" if rng.random() < 0.6 else rupees
+        rows.append([1001 + i, customer, when, city, units, price])
+    rows[41][4] = -5  # a return typed as a sale
+    copy = list(rows[17])
+    copy[0] = 1001 + len(rows)
+    copy[3] = copy[3].strip().lower() + " " if isinstance(copy[3], str) else copy[3]
+    rows.append(copy)  # the same order entered twice, under a new id
+    for r in rows:
+        orders.append(r)
+    sheet = book.create_sheet("customers")
+    sheet.append(["customer_id", "name", "city", "signup_date", "rating"])
+    for c in customers:
+        name = f"{FIRST[int(rng.integers(len(FIRST)))]} {LAST[int(rng.integers(len(LAST)))]}"
+        signup = dt.datetime(2025, 1, 1) + dt.timedelta(days=int(rng.integers(0, 330)))
+        rating = int(rng.choice([3, 4, 4, 5, 5, 2, 1]))
+        sheet.append([c, name, home[c], signup, rating])
+    sheet.cell(row=1 + 23, column=5, value=7)  # a 1-5 rating of 7
+    stamp = dt.datetime(2026, 12, 1)
+    book.properties.created = book.properties.modified = stamp
+    book.save(path)
+    return path
+
+
 if __name__ == "__main__":
-    main()
+    if sys.argv[1:] == ["demo"]:
+        print(demo_shop())
+    else:
+        main()
+        print(demo_shop())

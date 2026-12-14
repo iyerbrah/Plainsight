@@ -51,6 +51,12 @@ CREATE TABLE IF NOT EXISTS hits (
   at REAL NOT NULL
 );
 CREATE INDEX IF NOT EXISTS hits_visitor ON hits(visitor, at);
+CREATE TABLE IF NOT EXISTS first_looks (
+  source_id TEXT PRIMARY KEY,
+  created REAL NOT NULL,
+  insights TEXT,
+  draft_notes TEXT
+);
 """
 
 
@@ -172,6 +178,27 @@ class Store:
     def delete_source(self, source_id: str):
         with self.db() as con:
             con.execute("DELETE FROM sources WHERE id = ?", (source_id,))
+            con.execute("DELETE FROM first_looks WHERE source_id = ?", (source_id,))
+
+    # ---------------------------------------------------------- first looks
+    def save_first_look(self, source_id: str, insights: list):
+        with self.db() as con:
+            con.execute("INSERT INTO first_looks (source_id, created, insights) VALUES (?, ?, ?) "
+                        "ON CONFLICT(source_id) DO UPDATE SET insights = excluded.insights, created = excluded.created",
+                        (source_id, time.time(), json.dumps(insights, default=str)))
+
+    def save_draft_notes(self, source_id: str, notes: str):
+        with self.db() as con:
+            con.execute("INSERT INTO first_looks (source_id, created, draft_notes) VALUES (?, ?, ?) "
+                        "ON CONFLICT(source_id) DO UPDATE SET draft_notes = excluded.draft_notes",
+                        (source_id, time.time(), notes))
+
+    def get_first_look(self, source_id: str) -> dict | None:
+        row = self._con().execute("SELECT * FROM first_looks WHERE source_id = ?", (source_id,)).fetchone()
+        if not row:
+            return None
+        return {"insights": json.loads(row["insights"]) if row["insights"] else None, "draft_notes": row["draft_notes"],
+                "created": row["created"]}
 
     # ---------------------------------------------------------------- hits
     def add_hit(self, visitor: str, at: float):

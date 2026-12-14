@@ -1,0 +1,254 @@
+{
+  "model": "deepseek/deepseek-v4-flash-0731",
+  "pass": 3,
+  "when": "2026-12-14T16:16:46",
+  "budget_usd": 0.05,
+  "split": null,
+  "judge_model": "deepseek/deepseek-v4-flash",
+  "prices_as_of": "2026-12-13",
+  "limits": {
+    "tool_calls": 10,
+    "seconds": 90
+  },
+  "set": "first_look",
+  "summary": {
+    "accuracy": 1.0,
+    "n": 3,
+    "passed": 3,
+    "skipped": 0,
+    "errors": 0,
+    "cost_usd": 0.0076,
+    "cost_per_item": 0.002533,
+    "p50_ms": 16897,
+    "p95_ms": 26720,
+    "steps_mean": 7,
+    "malformed_rate": 0.0,
+    "grounded_rate": 0.95,
+    "clarified": 0,
+    "details_stated": null,
+    "run_errors": 0
+  },
+  "items": [
+    {
+      "id": "fl01",
+      "set": "first_look",
+      "question": "",
+      "correct": true,
+      "wall_ms": 17533,
+      "runs": [
+        {
+          "status": "answered",
+          "steps": 5,
+          "malformed": 0,
+          "calls": 2,
+          "cost_usd": 0.00271761,
+          "latency_ms": 16897,
+          "input_tokens": 15011,
+          "cached_tokens": 768,
+          "output_tokens": 3647,
+          "claims": 4,
+          "grounded": 4,
+          "summary": null,
+          "cannot_answer": null,
+          "assumptions": null,
+          "caveats": null,
+          "claim_status": [],
+          "claims_text": [],
+          "answer_query_id": null,
+          "answer_sql": null,
+          "clarify": null,
+          "guard_log": [
+            {
+              "query_id": "q1",
+              "sql": "SELECT date_trunc('month', order_purchase_timestamp) AS month, COUNT(*) AS orders\nFROM orders\nGROUP BY 1 ORDER BY 1",
+              "allowed": true
+            },
+            {
+              "query_id": "q2",
+              "sql": "SELECT COALESCE(t.product_category_name_english, p.product_category_name) AS category,\n       SUM(i.price) AS revenue, COUNT(DISTINCT o.order_id) AS orders\nFROM order_items i\nJOIN orders o ON o.order_id = i.order_id\nLEFT JOIN products p ON p.product_id = i.product_id\nLEFT JOIN product_category_name_translation t ON t.product_category_name = p.product_category_name\nWHERE o.order_status = 'delivered'\nGROUP BY 1 ORDER BY revenue DESC LIMIT 12",
+              "allowed": true
+            },
+            {
+              "query_id": "q3",
+              "sql": "SELECT order_status, COUNT(*) AS orders, ROUND(100.0*COUNT(*)/SUM(COUNT(*)) OVER (), 1) AS pct\nFROM orders GROUP BY 1 ORDER BY 2 DESC",
+              "allowed": true
+            },
+            {
+              "query_id": "q4",
+              "sql": "SELECT COUNT(*) AS delivered,\n       COUNT(*) FILTER (WHERE order_delivered_customer_date > order_estimated_delivery_date) AS late,\n       ROUND(100.0*COUNT(*) FILTER (WHERE order_delivered_customer_date > order_estimated_delivery_date)/COUNT(*), 1) AS late_pct,\n       ROUND(AVG(datediff('day', order_purchase_timestamp, order_delivered_customer_date)), 1) AS avg_delivery_days\nFROM orders\nWHERE order_status='delivered' AND order_delivered_customer_date IS NOT NULL",
+              "allowed": true
+            },
+            {
+              "query_id": "q5",
+              "sql": "SELECT\n (SELECT COUNT(*) FROM orders) AS total_orders,\n (SELECT COUNT(*) FROM orders o WHERE NOT EXISTS (SELECT 1 FROM order_items i WHERE i.order_id=o.order_id)) AS orders_no_items,\n (SELECT COUNT(*) FROM products WHERE product_category_name IS NULL) AS products_no_category,\n (SELECT COUNT(*) - COUNT(DISTINCT review_id) FROM order_reviews) AS duplicate_review_ids,\n (SELECT COUNT(*) FROM products) AS total_products",
+              "allowed": true
+            }
+          ],
+          "error": null
+        }
+      ],
+      "insights": 3,
+      "checked_share": 1.0,
+      "unmatched": 0,
+      "seconds": 17.5,
+      "titles": [
+        "99k orders over two years",
+        "Three data-quality gaps to know",
+        "Order status distribution"
+      ],
+      "set_aside": [
+        "health_beauty is the top category",
+        "Clear seasonality, November peak",
+        "8.1% of deliveries arrive late"
+      ]
+    },
+    {
+      "id": "fl02",
+      "set": "first_look",
+      "question": "",
+      "correct": true,
+      "wall_ms": 15564,
+      "runs": [
+        {
+          "status": "answered",
+          "steps": 8,
+          "malformed": 0,
+          "calls": 4,
+          "cost_usd": 0.00168442,
+          "latency_ms": 15368,
+          "input_tokens": 17243,
+          "cached_tokens": 9216,
+          "output_tokens": 2223,
+          "claims": 10,
+          "grounded": 9,
+          "summary": null,
+          "cannot_answer": null,
+          "assumptions": null,
+          "caveats": null,
+          "claim_status": [],
+          "claims_text": [],
+          "answer_query_id": null,
+          "answer_sql": null,
+          "clarify": null,
+          "guard_log": [
+            {
+              "query_id": "q1",
+              "sql": "SELECT COUNT(*) AS orders, COUNT(DISTINCT customer_id) AS customers, SUM(units_sold * price) AS revenue, SUM(units_sold) AS total_units, MIN(order_date) AS first_date, MAX(order_date) AS last_date FROM demo_shop_orders",
+              "allowed": true
+            },
+            {
+              "query_id": "q2",
+              "sql": "SELECT city, COUNT(*) AS orders, SUM(units_sold * price) AS revenue FROM demo_shop_orders GROUP BY city ORDER BY revenue DESC",
+              "allowed": true
+            },
+            {
+              "query_id": "q3",
+              "sql": "SELECT DATE_TRUNC('month', order_date) AS month, COUNT(*) AS orders, SUM(units_sold * price) AS revenue FROM demo_shop_orders GROUP BY month ORDER BY month",
+              "allowed": true
+            },
+            {
+              "query_id": "q4",
+              "sql": "SELECT COUNT(*) AS negative_orders, SUM(units_sold) AS negative_units FROM demo_shop_orders WHERE units_sold <= 0",
+              "allowed": true
+            },
+            {
+              "query_id": "q5",
+              "sql": "WITH vals AS (SELECT order_id, customer_id, units_sold * price AS order_value FROM demo_shop_orders) SELECT order_id, customer_id, order_value FROM vals ORDER BY order_value DESC LIMIT 5",
+              "allowed": true
+            },
+            {
+              "query_id": "q6",
+              "sql": "WITH vals AS (SELECT units_sold * price AS order_value FROM demo_shop_orders) SELECT MAX(order_value) AS max_val, MIN(order_value) AS min_val, AVG(order_value) AS avg_val FROM vals",
+              "allowed": true
+            }
+          ],
+          "error": null
+        }
+      ],
+      "insights": 5,
+      "checked_share": 0.9,
+      "unmatched": 0,
+      "seconds": 15.4,
+      "titles": [
+        "Size and span",
+        "Mumbai leads, Bengaluru lags",
+        "Uneven monthly trend",
+        "Big outliers at the top",
+        "Data-quality surprise"
+      ],
+      "set_aside": []
+    },
+    {
+      "id": "fl03",
+      "set": "first_look",
+      "question": "",
+      "correct": true,
+      "wall_ms": 27394,
+      "runs": [
+        {
+          "status": "answered",
+          "steps": 8,
+          "malformed": 0,
+          "calls": 3,
+          "cost_usd": 0.00319762,
+          "latency_ms": 26720,
+          "input_tokens": 17044,
+          "cached_tokens": 3840,
+          "output_tokens": 5283,
+          "claims": 6,
+          "grounded": 6,
+          "summary": null,
+          "cannot_answer": null,
+          "assumptions": null,
+          "caveats": null,
+          "claim_status": [],
+          "claims_text": [],
+          "answer_query_id": null,
+          "answer_sql": null,
+          "clarify": null,
+          "guard_log": [
+            {
+              "query_id": "q1",
+              "sql": "SELECT strftime(order_purchase_timestamp, '%Y-%m') AS month, count(*) AS orders FROM orders GROUP BY 1 ORDER BY 1",
+              "allowed": true
+            },
+            {
+              "query_id": "q2",
+              "sql": "SELECT coalesce(p.product_category_name,'(missing)') AS category, sum(oi.price) AS revenue, count(*) AS items, round(avg(oi.price),2) AS avg_price FROM order_items oi JOIN products p ON oi.product_id = p.product_id GROUP BY 1 ORDER BY revenue DESC LIMIT 10",
+              "allowed": true
+            },
+            {
+              "query_id": "q3",
+              "sql": "SELECT order_status, count(*) AS n FROM orders GROUP BY 1 ORDER BY n DESC",
+              "allowed": true
+            },
+            {
+              "query_id": "q4",
+              "sql": "SELECT count(*) AS items, round(min(price),2) AS min_price, round(max(price),2) AS max_price, round(avg(price),2) AS avg_price, round(median(price),2) AS med_price, round(quantile_cont(price,0.9),2) AS p90_price, round(sum(price),2) AS total_revenue FROM order_items",
+              "allowed": true
+            },
+            {
+              "query_id": "q5",
+              "sql": "SELECT count(*) AS order_rows, count(DISTINCT order_id) AS distinct_orders, count(DISTINCT customer_id) AS distinct_customers FROM orders",
+              "allowed": true
+            }
+          ],
+          "error": null
+        }
+      ],
+      "insights": 3,
+      "checked_share": 1.0,
+      "unmatched": 0,
+      "seconds": 26.8,
+      "titles": [
+        "Two-year order history, last month incomplete",
+        "Volume roughly tripled over the two years",
+        "Bed/bath/table leads; cool_stuff is the priciest"
+      ],
+      "set_aside": [
+        "Item prices are heavily right-skewed",
+        "Items table covers only about half the orders"
+      ]
+    }
+  ]
+}

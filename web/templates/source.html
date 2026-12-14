@@ -1,6 +1,7 @@
 {% extends "base.html" %}
 {% block title %}{{ source.name }} · Plainsight{% endblock %}
 {% block body_class %}inner{% endblock %}
+{% block head %}<link rel="stylesheet" href="/static/intake.css?v={{ asset_version }}">{% endblock %}
 
 {% block hero %}
 <div class="page-hero">
@@ -13,6 +14,21 @@
 
 {% block content %}
 <div class="page" id="source" data-source="{{ source.id }}">
+  {%- set n = namespace(rows=0, review=0, auto=0, flags=0) -%}
+  {%- for t in source.tables %}{% set n.rows = n.rows + t.rows %}{% endfor -%}
+  {%- for i in source.issues -%}
+    {%- if i.flag_only %}{% set n.flags = n.flags + 1 -%}
+    {%- elif i.fix and i.routine %}{% set n.auto = n.auto + 1 -%}
+    {%- elif i.fix or i.action %}{% set n.review = n.review + 1 %}{% endif -%}
+  {%- endfor -%}
+  {%- set tables = source.tables | length %}
+  <p class="intake-summary" id="source-summary">{{ tables }} table{{ "" if tables == 1 else "s" }},
+    {{- " " ~ "{:,}".format(n.rows) }} row{{ "" if n.rows == 1 else "s" }}.
+    {%- if n.review %} {{ n.review }} fix{{ "" if n.review == 1 else "es" }} to review
+      {%- if n.auto %}, {{ n.auto }} applied on upload{% endif %}.
+    {%- elif n.auto %} {{ n.auto }} type fix{{ "" if n.auto == 1 else "es" }} applied on upload, nothing else to review.
+    {%- else %} Nothing to fix.{% endif %}
+    {%- if n.flags %} {{ n.flags }} thing{{ "" if n.flags == 1 else "s" }} flagged.{% endif %}</p>
   <section>
     <h2>Tables</h2>
     <div class="scroll">
@@ -31,12 +47,13 @@
   <section>
     <h2>Cleaning</h2>
     {% if source.issues %}
-    <p class="section-lede">Found by code, not by the model. Each fix is one expression in the view the agent reads;
-      the numbers show what it changes.</p>
+    <p class="section-lede">Found by code, not by the model. Each fix says what it does, with examples from your
+      data; tick the ones you agree with. Flagged rows are kept as they are, and the agent mentions them when an answer
+      uses them.</p>
     <div class="fix-actions">
       <button type="button" class="copy" id="approve-all">Tick every fix</button>
     </div>
-    <ul class="issues" id="issues"></ul>
+    <ul class="clean-groups" id="issues"></ul>
     <button class="button" id="save-fixes" type="button">Apply the ticked fixes</button>
     <p id="fix-status" class="caption" aria-live="polite"></p>
     {% else %}
