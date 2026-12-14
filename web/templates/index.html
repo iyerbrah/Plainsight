@@ -34,9 +34,11 @@
     {% if source.example %}
     <p class="clean-status"><span class="dot" aria-hidden="true"></span><span>Clean already: the example ships checked.</span></p>
     {% else %}
+    {% set fixes = source.issues | rejectattr("flag_only") | list %}
+    {% set flags = (source.issues | length) - (fixes | length) %}
     <p class="clean-status"><span class="dot" aria-hidden="true"></span>
-      <span>{{ source.approved | length }} of {{ source.issues | length }} fix{{ "" if source.issues | length == 1 else "es" }} applied ·
-        <a href="/sources/{{ source.id }}">review</a></span></p>
+      <span>{% if fixes %}{{ source.approved | length }} of {{ fixes | length }} fix{{ "" if fixes | length == 1 else "es" }} applied{% else %}Nothing to fix{% endif %}{% if flags %},
+        {{ flags }} flagged{% endif %} · <a href="/sources/{{ source.id }}">review</a></span></p>
     {% endif %}
 
     <p class="rail-label">Schema</p>
