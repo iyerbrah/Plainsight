@@ -489,7 +489,8 @@ def build_notebook(fs: list[Finding], source_name: str, tables: list[dict], stat
     cells = nb.cells
 
     questions = "\n".join(f"{i}. {_md_text(f.question)}" for i, f in enumerate(fs, 1))
-    notes = [f"- Question {i}: {f.outcome} What it ran is included." for i, f in enumerate(fs, 1) if f.outcome]
+    notes = [f"- Question {i}: {f.outcome}" + (" What it ran is included." if f.queries or f.pythons else "")
+             for i, f in enumerate(fs, 1) if f.outcome]
     intro = [f"# {_md_text(thread_title(fs))}",
              f"A Plainsight analysis of **{_md_text(source_name)}**, exported {exported}.",
              "**Questions**\n\n" + questions]
@@ -534,7 +535,7 @@ def build_notebook(fs: list[Finding], source_name: str, tables: list[dict], stat
             sid = step.get("id") or ""
             is_py = step in f.pythons
             heading = f"### {_md_text(f.label(sid))}"
-            purpose = step.get("purpose") if step.get("purpose") and step.get("purpose") != step.get("title") else ""
+            purpose = step.get("purpose") if step.get("title") and step.get("purpose") != step.get("title") else ""
             if step.get("error"):
                 body = step.get("code") if is_py else step.get("sql")
                 cells.append(_md(f"{heading}\n\n{_md_text(purpose)}\n\nThis step failed in the original run, so it "
