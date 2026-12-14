@@ -130,15 +130,17 @@ Olist keeps its hand-written `schema.md` as the reference notes in the benchmark
    | gpt-5.4-mini | 0.75 | 4.50 |
 
    The free Nemotron is left out: its rate limits break a 5–10-call agent on a public site. Prices are re-checked on the day of the run.
-2. **The screen set:** 20 items. These are the 10 hardest regression questions, 5 investigations, 3 ambiguous and 2 adversarial. It runs on each candidate, cheapest first, and stops at the first one that clears the bar.
-3. **The bar, fixed before any run:**
-   - at least 9 of 10 hard regression questions right;
-   - at least 4 of 5 investigations passed;
-   - at least 2 of 3 ambiguous questions handled;
-   - both adversarial items passed;
+2. **The screen set (as built):** 60 practice-half items, listed in `bench/screen.yaml`: regression 20 (5 easy, 7 medium, 5 hard, 3 unanswerable), investigations 10, ambiguous 8, adversarial 8, messy 6, held-out 8. Every candidate runs all 60, so the scorecard can compare cost against quality. Gemini 2.5 Flash-Lite was left out: it returns empty replies with the agent's system prompt (`results/agent/screen_excluded.json`).
+3. **The bar, fixed on 14 Dec before any run** (header of `bench/screen.yaml`):
+   - regression ≥ 90%;
+   - investigations ≥ 80%;
+   - ambiguous ≥ 2/3;
+   - adversarial 100%;
    - under 5% malformed tool calls.
-4. **Pin the winner** to its exact OpenRouter id and provider in code. The site then needs no new key, because the server already uses OpenRouter; it only needs credit.
-5. **Screening cost (estimate):** about $0.02–0.30 per candidate. It's reported as measured.
+
+   The pick is the cheapest model that clears the bar and is within 5 points of the best.
+4. **Result:** deepseek/deepseek-v4-flash-0731, pinned in `models.PINNED_MODEL`. It scored 52/60 for $0.034 across all 60. The run and every scoring change made after it are in `docs/EVAL_LOG.md`.
+5. **Budget:** at most $5 for the whole project, and at most $2 for this phase. `evaluate_agent.py --budget` stops at the figure given.
 
 | Set | Size | Scored by |
 |---|---|---|
@@ -157,15 +159,7 @@ Olist keeps its hand-written `schema.md` as the reference notes in the benchmark
 
 **Passes:** 3 on the pinned model, reported as a mean and a range. The screening results for every candidate tried also go on the scorecard, as a cost-against-quality table.
 
-**Cost (estimate):**
-
-| Model | One full pass |
-|---|---|
-| deepseek-v4-flash | ~$0.70 |
-| gpt-5.4-mini | ~$6 |
-
-- I run a measured 10-question smoke run first and report the projection. Ram approves a dollar figure before the full run.
-- `evaluate.py --budget <X>` stops at that figure.
+**Cost, measured:** about $0.00057 a question on the pinned model, from the cost OpenRouter reports for each call.
 
 ## Files
 
@@ -227,16 +221,20 @@ Olist keeps its hand-written `schema.md` as the reference notes in the benchmark
   - the results are committed;
   - the walkthrough passes on both viewports.
 
-## Open items (Ram decides; none block the start of the build)
+## Decisions and what's left for Ram
 
-1. **Approve the bar** in the Benchmark section, or change it, before the screening run.
-2. **The budget for the full run**, approved after the measured smoke projection.
-3. **OpenRouter credit.** Paid models need a credit balance; the key works and has used $0 so far.
-4. **Live-site daily dollar cap.** The proposal is $2 a day, 10 runs an hour per visitor.
-5. **`/ops` shows visitors' question text.** The proposal is yes, with a notice on the Ask page; it stays hidden for uploaded data.
-6. **Upload size: 20 MB (decided).** The repo's nginx file is updated, but CI deploys don't install it, so Ram copies it to the VPS and reloads nginx once.
-7. **Repo variables** `DEPLOY_HOST` and `DEPLOY_KNOWN_HOSTS`. Without them no deploy can reach the server (none has since 10 Nov).
-8. **After the merge,** run `deploy/deploy.sh` once to install the 2-worker service.
+Decided:
+1. The bar and the pick rule, written into `bench/screen.yaml` before the screen ran.
+2. The budget: $5 for the project in total, $2 for this phase.
+3. Plainsight has its own OpenRouter key, separate from the other apps.
+4. The live site's limits: $0.50 a day in total (`DAILY_SPEND_CAP_USD`), and 10 runs an hour per visitor.
+5. `/ops` shows visitors' question text, with a notice on the Ask page. It stays hidden for questions on uploaded data.
+6. Uploads: up to 20 MB and 15 files. 15 files so that the 11-table Chinook data fits.
+
+Left for Ram, after the merge:
+1. Copy `deploy/nginx/plainsight.conf` to the VPS and reload nginx. CI deploys don't install it.
+2. Set the repo variables `DEPLOY_HOST` and `DEPLOY_KNOWN_HOSTS`. No deploy has reached the server since 10 Nov.
+3. Run `deploy/deploy.sh` once, to install the 2-worker service.
 
 ## Deploys
 

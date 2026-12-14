@@ -40,6 +40,9 @@ percentage above 100, negative money, a join that multiplies rows), fix the quer
 value), compare the right periods, and check whether the data is simply incomplete before blaming the business.
 - If the question can mean clearly different things and the answer would change, call ask_clarifying with 2-4 short \
 options. Do not ask when the notes or a sensible default settle it; then state the assumption instead.
+- Whenever you pick one reading of something that could mean more than one thing, put that choice in \
+assumptions, in one short sentence: which time period, how a metric is defined, or which rows count. Say it \
+even when the choice seems obvious to you.
 - If the data cannot answer the question (see the notes), say so in final_answer and make no claims.
 - Finish with final_answer. Every claim must cite the query_id whose result shows its numbers; quote numbers as they \
 appear in that result (rounding is fine). Compute shares, ratios and differences in SQL rather than in your head, \
@@ -209,7 +212,11 @@ def claim_numbers(text: str) -> list[tuple[float, int, str]]:
 
 
 def number_found(value: float, decimals: int, unit: str, df: pd.DataFrame) -> bool:
-    cells = [float(v) for v in df.select_dtypes("number").to_numpy().ravel() if v is not None and not pd.isna(v)]
+    numeric = df.select_dtypes("number").copy()
+    for col in numeric.columns:  # time spans (date differences) are checked as days
+        if numeric[col].dtype.kind == "m":
+            numeric[col] = numeric[col].dt.total_seconds() / 86400
+    cells = [float(v) for v in numeric.to_numpy().ravel() if v is not None and not pd.isna(v)]
     for raw in df.select_dtypes(exclude="number").to_numpy().ravel():  # numbers stored as text
         try:
             cells.append(float(str(raw).replace(",", "")))

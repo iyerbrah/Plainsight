@@ -32,10 +32,13 @@
     GROUP BY ar.Name ORDER BY albums DESC LIMIT 5
 
 - id: ho07
-  question: Which 5 tracks have sold the most units? Return the track name and the units sold.
+  # Was "Which 5 tracks have sold the most units?": 256 tracks tie at 2 units, so no top 5 exists and
+  # the gold picked 5 of them at random. Replaced on 14 Dec 2026; see docs/EVAL_LOG.md.
+  question: Which 5 artists have sold the most units? Return the artist name and the units sold.
   gold_sql: >
-    SELECT t.Name, sum(il.Quantity) AS units FROM InvoiceLine il JOIN Track t ON il.TrackId = t.TrackId
-    GROUP BY t.TrackId, t.Name ORDER BY units DESC LIMIT 5
+    SELECT ar.Name, sum(il.Quantity) AS units FROM InvoiceLine il JOIN Track t ON il.TrackId = t.TrackId
+    JOIN Album al ON t.AlbumId = al.AlbumId JOIN Artist ar ON al.ArtistId = ar.ArtistId
+    GROUP BY ar.ArtistId, ar.Name ORDER BY units DESC LIMIT 5
 
 - id: ho08
   question: Which sales support agent's customers have spent the most? Return the agent's name and the total.

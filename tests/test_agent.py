@@ -173,3 +173,13 @@ def test_openrouter_request_fields(monkeypatch):
     assert models.extra_body("deepseek/deepseek-v4-flash") == {"usage": {"include": True}}
     monkeypatch.setitem(models.PROVIDERS, "some/model", ["one-provider"])
     assert models.extra_body("some/model")["provider"] == {"order": ["one-provider"], "allow_fallbacks": False}
+
+
+def test_a_claim_about_a_time_span_is_checked_in_days():
+    import pandas as pd
+
+    from agent import number_found
+
+    df = pd.DataFrame({"state": ["AM"], "wait": [pd.Timedelta(days=26, hours=6)]})
+    assert number_found(26.25, 2, "", df)
+    assert not number_found(40, 0, "", df)

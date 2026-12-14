@@ -103,3 +103,44 @@ Caveats:
 - The three final passes measure whether that holds.
 - These two scoring changes were made after seeing answers. Each is logged here with its reason,
   applies to every model alike, and keeps the original score as `correct_as_run`.
+
+## 14 Dec 2026: the improvement round (practice half only)
+
+Tuning looked only at the practice half: the 60 screen items, and the practice runs below. The exam
+half has not been looked at. It is reported apart in the final passes, so any gain that comes from
+fitting the practice items would show there as a gap.
+
+**Agent fixes**, found by reading deepseek-v4-flash-0731's failed practice answers:
+- **A crash on time spans.** inv13 ended in an error. A query returned a date difference (a
+  timedelta column), and the claim checker couldn't turn it into a number. Time spans are now
+  checked as days, and a test covers it.
+- **Unstated assumptions.** The model often picked one reading of a vague question without saying
+  so (amb09, amb14). The prompt now says to put any such choice (time period, metric definition,
+  which rows count) in `assumptions`, even when it seems obvious. The wording is general and names
+  no benchmark item.
+
+**A broken held-out item replaced.** ho07 asked "which 5 tracks have sold the most units?". In
+Chinook, 256 tracks tie at 2 units, so there is no top 5, and the answer key held 5 of them picked
+arbitrarily. It now asks for the top 5 artists (140, 107, 91, 87 and 45 units, with no tie at the
+cut). A check of every reference query ending in LIMIT found no other cut through a tie that changes
+the answer. ho16 ties two playlists that are both named "Music", so the answer is the same.
+
+**Kept strict, noted:** ho20 asks for "the customer's full name". An answer that returns first and
+last name as two columns counts as wrong, because the columns don't match. This is left as it is.
+
+**After the changes: the practice half, one pass ($0.060).** Results are in `results/agent/tuning/`.
+
+On the 60 screen items, the score went from 52 to 53. Nine answers changed between the two runs,
+four for the worse and five for the better: h14, inv17, inv19 and amb01 failed this time, and m14,
+inv29, amb09, ho07 (the replaced item) and ho20 passed. That is run-to-run noise, not a measured
+gain.
+
+**What this run does show:**
+- The crash is gone: inv13 now answers, though it still misses the findings.
+- The model is not yet steady on a single run. That is why the final numbers use three passes,
+  and report how many items were right in all three.
+
+Across all 100 practice items the score is 91/100. Two things to note:
+- amb14 now gives full-year 2017 revenue but labels it "Jan–Aug 2017". The number is right; the
+  label is wrong.
+- inv17 asked a clarifying question instead of investigating, which counts as a fail.
