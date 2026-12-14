@@ -317,7 +317,7 @@ def norm_text(text) -> str:
     return re.sub(r"\s+", " ", text).strip()
 
 
-def date_variants(value) -> list[str]:
+def date_variants(value, monthly: bool = False) -> list[str]:
     try:
         ts = pd.Timestamp(value)
     except (ValueError, TypeError):
@@ -325,11 +325,11 @@ def date_variants(value) -> list[str]:
     if pd.isna(ts):
         return []
     mon, full, d, y = MONTHS[ts.month - 1][:3], MONTHS[ts.month - 1], ts.day, ts.year
+    if monthly:  # a month-level column: "November 2017", "Nov 2017", "2017-11"
+        return [f"{full} {y}", f"{mon} {y}", f"{y}-{ts.month:02d}", ts.date().isoformat()]
     out = [ts.date().isoformat()]
     for m in {mon, full}:
         out += [f"{m} {d} {y}", f"{d} {m} {y}", f"{m} {d}", f"{d} {m}", f"{m}. {d}"]
-    if d == 1:
-        out += [f"{full} {y}", f"{mon} {y}", f"{y}-{ts.month:02d}"]
     return sorted(set(out), key=len, reverse=True)
 
 
@@ -353,12 +353,16 @@ def mentioned_rows(df: pd.DataFrame, text: str, row_hint) -> tuple[pd.Index | No
     for col in label_columns(df):
         s = df[col]
         is_date = charts.is_time(s, str(col))
+        monthly = False
+        if is_date and s.dtype.kind not in "iu":
+            parsed = pd.to_datetime(s, errors="coerce")
+            monthly = bool(parsed.notna().any() and (parsed.dropna().dt.day == 1).all() and len(parsed.dropna()) > 1)
         hit = []
         for idx, value in s.items():
             if value is None or (not isinstance(value, str) and pd.isna(value)):
                 continue
             if is_date:
-                names = date_variants(value)
+                names = date_variants(value, monthly)
                 if s.dtype.kind in "iu":
                     names = [str(value)]
             else:
