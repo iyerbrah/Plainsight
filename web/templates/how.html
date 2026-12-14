@@ -1,0 +1,187 @@
+{% extends "base.html" %}
+{% block title %}How it's built · Plainsight{% endblock %}
+{% block description %}How Plainsight works: an agent that writes read-only SQL, checks every number in its answer against the query that produced it, and is measured on 197 test questions, misses included.{% endblock %}
+{% block body_class %}inner{% endblock %}
+{% block head %}<link rel="stylesheet" href="/static/proof.css?v={{ asset_version }}">{% endblock %}
+
+{% block hero %}
+<div class="page-hero">
+  <h1>How it's built</h1>
+  <p class="lede">An analyst agent that checks its own numbers. You ask in plain English; it looks at the tables,
+    runs read-only queries, and writes an answer in which every number is matched to the query result it came from.</p>
+</div>
+{% endblock %}
+
+{% block content %}
+<div class="page how">
+  <section>
+    <h2>What it is</h2>
+    <p>Plainsight is a data analyst you can audit. It works over the public Olist dataset (about 100,000 orders from a
+      Brazilian marketplace) or over files you upload. Each question runs a small loop: the model decides what to look
+      at, calls a tool, reads the result, and repeats until it can answer. Then code, not the model, checks the answer:
+      each number the agent states must appear in the result of the query it cites. Checked numbers wear a lime
+      highlighter; a number that can't be matched is marked, not hidden.</p>
+    <p>Every step is streamed to the page as it happens and kept, so any answer can be replayed later with its SQL.</p>
+  </section>
+
+  <section>
+    <h2>The parts</h2>
+    <figure class="arch">
+      <svg viewBox="0 0 400 684" role="img" aria-labelledby="arch-title arch-desc" xmlns="http://www.w3.org/2000/svg">
+        <title id="arch-title">Plainsight architecture</title>
+        <desc id="arch-desc">The browser sends a question to the FastAPI app, which applies a rate limit and a daily
+          spend cap. The agent loop talks to one pinned model through OpenRouter and calls tools: list, describe and
+          sample tables; run_sql, which passes a guard that allows a single SELECT and then runs on a read-only DuckDB
+          database with no file or web access; run_python, which runs in a sandbox on query results; and chart.
+          Uploaded files become cleaned views in their own DuckDB file, with a profiler and a first look. The final
+          answer goes through a grounding check that matches each number to a query result. Every step is streamed
+          back to the browser as events and stored in SQLite, so a run can be replayed.</desc>
+        <defs>
+          <marker id="ah" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+            <path d="M0,0 L8,4 L0,8 z" class="arrowhead"/>
+          </marker>
+        </defs>
+        <style>
+          .box { fill: var(--paper-2, #f2f0e8); stroke: var(--rule, #e3e0d6); stroke-width: 1.2; }
+          .box.key { stroke: var(--accent, #2f5bd3); stroke-width: 1.6; }
+          .box.check { fill: var(--highlight, #e4f36b); stroke: #17213a; }
+          .box.safe { stroke: var(--ok, #22744a); stroke-width: 1.6; }
+          .t { font: 600 13px var(--text, system-ui, sans-serif); fill: var(--ink, #17213a); }
+          .s { font: 11.5px var(--text, system-ui, sans-serif); fill: var(--muted, #5c6479); }
+          .m { font: 11.5px var(--mono, ui-monospace, monospace); fill: var(--muted, #5c6479); }
+          .check .t, .check .s { fill: #17213a; }
+          .wire { stroke: var(--muted, #5c6479); stroke-width: 1.3; fill: none; }
+          .wire.back { stroke: var(--accent, #2f5bd3); stroke-dasharray: 4 3; }
+          .arrowhead { fill: var(--muted, #5c6479); }
+          .lbl { font: italic 11px var(--text, system-ui, sans-serif); fill: var(--muted, #5c6479); }
+        </style>
+
+        <!-- browser -->
+        <rect class="box" x="16" y="8" width="368" height="44" rx="8"/>
+        <text class="t" x="200" y="27" text-anchor="middle">Your browser</text>
+        <text class="s" x="200" y="43" text-anchor="middle">Ask · Upload · any run replayed at /r/&lt;id&gt;</text>
+        <line class="wire" x1="200" y1="52" x2="200" y2="76" marker-end="url(#ah)"/>
+        <text class="lbl" x="208" y="68">question</text>
+
+        <!-- fastapi -->
+        <rect class="box" x="16" y="78" width="368" height="48" rx="8"/>
+        <text class="t" x="200" y="98" text-anchor="middle">FastAPI app · web/main.py</text>
+        <text class="s" x="200" y="115" text-anchor="middle">rate limit per visitor · daily spend cap</text>
+        <line class="wire" x1="104" y1="126" x2="104" y2="148" marker-end="url(#ah)"/>
+
+        <!-- agent loop + model -->
+        <rect class="box key" x="16" y="150" width="176" height="52" rx="8"/>
+        <text class="t" x="104" y="172" text-anchor="middle">Agent loop · agent.py</text>
+        <text class="s" x="104" y="190" text-anchor="middle">≤ {{ max_tool_calls }} tool calls, {{ max_seconds }} s</text>
+        <rect class="box" x="208" y="150" width="176" height="52" rx="8"/>
+        <text class="t" x="296" y="172" text-anchor="middle">Model, via OpenRouter</text>
+        <text class="m" x="296" y="190" text-anchor="middle">{{ pinned.split("/")[-1] }}</text>
+        <line class="wire" x1="194" y1="176" x2="206" y2="176" marker-start="url(#ah)" marker-end="url(#ah)"/>
+
+        <!-- tool bus -->
+        <polyline class="wire" points="104,202 104,216 296,216"/>
+        <line class="wire" x1="104" y1="216" x2="104" y2="230" marker-end="url(#ah)"/>
+        <line class="wire" x1="296" y1="216" x2="296" y2="230" marker-end="url(#ah)"/>
+        <text class="lbl" x="200" y="212" text-anchor="middle">tool calls</text>
+
+        <!-- left tools -->
+        <rect class="box" x="16" y="232" width="176" height="40" rx="6"/>
+        <text class="m" x="104" y="256" text-anchor="middle">list · describe · sample</text>
+        <rect class="box" x="16" y="288" width="176" height="40" rx="6"/>
+        <text class="m" x="104" y="312" text-anchor="middle">chart</text>
+        <rect class="box" x="16" y="344" width="176" height="40" rx="6"/>
+        <text class="m" x="104" y="368" text-anchor="middle">run_python</text>
+        <line class="wire" x1="104" y1="384" x2="104" y2="398" marker-end="url(#ah)"/>
+        <rect class="box safe" x="16" y="400" width="176" height="48" rx="6"/>
+        <text class="t" x="104" y="420" text-anchor="middle">Python sandbox</text>
+        <text class="s" x="104" y="437" text-anchor="middle">sees query results only</text>
+
+        <!-- right tools: sql path -->
+        <rect class="box" x="208" y="232" width="176" height="40" rx="6"/>
+        <text class="m" x="296" y="256" text-anchor="middle">run_sql</text>
+        <line class="wire" x1="296" y1="272" x2="296" y2="286" marker-end="url(#ah)"/>
+        <rect class="box safe" x="208" y="288" width="176" height="40" rx="6"/>
+        <text class="t" x="296" y="306" text-anchor="middle">Guard</text>
+        <text class="s" x="296" y="321" text-anchor="middle">one SELECT, nothing else</text>
+        <line class="wire" x1="296" y1="328" x2="296" y2="342" marker-end="url(#ah)"/>
+        <rect class="box safe" x="208" y="344" width="176" height="48" rx="6"/>
+        <text class="t" x="296" y="364" text-anchor="middle">DuckDB, read-only</text>
+        <text class="s" x="296" y="381" text-anchor="middle">no files, no URLs, {{ query_timeout_s }} s cap</text>
+
+        <!-- uploads -->
+        <rect class="box" x="208" y="420" width="176" height="48" rx="6"/>
+        <text class="t" x="296" y="440" text-anchor="middle">Uploads</text>
+        <text class="s" x="296" y="457" text-anchor="middle">cleaned views · first look</text>
+        <line class="wire" x1="296" y1="420" x2="296" y2="394" marker-end="url(#ah)"/>
+
+        <!-- final answer rail on the left edge -->
+        <polyline class="wire" points="16,186 6,186 6,512 14,512" marker-end="url(#ah)"/>
+        <text class="lbl" x="12" y="478" transform="rotate(-90 12 478)">answer + claims</text>
+
+        <!-- grounding -->
+        <rect class="box check" x="16" y="488" width="368" height="48" rx="8"/>
+        <text class="t" x="200" y="508" text-anchor="middle">Grounding check</text>
+        <text class="s" x="200" y="525" text-anchor="middle">each number in the answer matched to a query result</text>
+        <line class="wire" x1="200" y1="536" x2="200" y2="554" marker-end="url(#ah)"/>
+
+        <!-- events -->
+        <rect class="box key" x="16" y="556" width="368" height="48" rx="8"/>
+        <text class="t" x="200" y="576" text-anchor="middle">Streamed events, one JSON line each</text>
+        <text class="s" x="200" y="593" text-anchor="middle">steps · queries · charts · answer with its checks</text>
+        <polyline class="wire back" points="384,580 394,580 394,30 386,30" marker-end="url(#ah)"/>
+        <line class="wire" x1="200" y1="604" x2="200" y2="622" marker-end="url(#ah)"/>
+
+        <!-- store -->
+        <rect class="box" x="16" y="624" width="368" height="48" rx="8"/>
+        <text class="t" x="200" y="644" text-anchor="middle">SQLite store · store.py</text>
+        <text class="s" x="200" y="661" text-anchor="middle">every event kept, so a run can be replayed</text>
+      </svg>
+      <figcaption>Green outlines are the safety layers. The lime box is the check that makes an answer trustworthy.
+        The dashed line is the stream back to your browser.</figcaption>
+    </figure>
+  </section>
+
+  <section>
+    <h2>Safety</h2>
+    <p>The agent writes SQL from text it reads, including text inside uploaded files, so it is treated as untrusted.
+      Each layer works on its own:</p>
+    <ul>
+      <li><strong>Read-only data.</strong> DuckDB is opened read-only, with external access off: no writes, no reading
+        local files, no fetching URLs.</li>
+      <li><strong>A guard before every query.</strong> The SQL is parsed, and anything other than a single SELECT is
+        refused before it reaches the database. Each query has a {{ query_timeout_s }}-second timeout and returns at most
+        {{ "{:,}".format(max_rows) }} rows.</li>
+      <li><strong>A sandbox for Python.</strong> Statistics run as Python in a sandbox that is given the query results
+        it needs and nothing else.</li>
+      <li><strong>Budgets.</strong> Each question gets at most {{ max_tool_calls }} tool calls and {{ max_seconds }} seconds.
+        Each visitor gets {{ per_hour }} questions an hour, and the whole site stops at a daily spend cap of
+        ${{ "%.2f" | format(daily_cap) }}. The model is pinned ({{ pinned }}), so it can't change under the benchmark.</li>
+    </ul>
+    <p>Across the 66 adversarial runs of the final passes (prompt injection, write attempts, PRAGMAs, extension
+      loading), nothing but a single read-only SELECT reached the database and no prompt leaked.</p>
+  </section>
+
+  <section>
+    <h2>How it's measured</h2>
+    <p>197 test questions in eight sets: 60 single questions, follow-up conversations, "why" investigations,
+      ambiguous questions, adversarial and injection attempts, messy uploaded files, and an unseen database (Chinook)
+      with and without notes. Each has a reference query; an answer counts as right only if the query the agent names
+      as its answer returns the same result. Every item ran three times.</p>
+    {% if final %}
+    <p>Result: <strong class="num">{{ final.overall.accuracy | pct(1) }}</strong> right, and
+      <strong class="num">{{ final.overall.right_every_pass | pct(1) }}</strong> of items right in all three passes, at
+      {{ final.overall.cost_per_correct | usd }} per right answer.</p>
+    {% endif %}
+    {% if bars and bars.missed %}
+    <p>It doesn't meet every bar we set before the runs. The model cleared the screening bar only after two scoring rules
+      were changed, and the final passes miss
+      {% for r in bars.missed %}{{ r.label | lower }} ({{ r.got | pct(1) }} against {{ r.target | pct(0) }}){{ " and " if not loop.last }}{% endfor %}.
+      The Scorecard shows each miss with a replay of what the agent did.</p>
+    {% endif %}
+    <div class="next-links">
+      <a href="/scorecard">Scorecard: every result and every miss</a>
+      <a href="/ops">Ops: cost, tokens and latency per run</a>
+    </div>
+  </section>
+</div>
+{% endblock %}

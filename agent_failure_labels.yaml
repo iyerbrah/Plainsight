@@ -1,0 +1,74 @@
+# Hand-written reason for each agent item that was wrong in all three final passes
+# (results/agent/*__p{1,2,3}.json, deepseek-v4-flash-0731). Shown on the Scorecard under "What went wrong".
+# kind: mistake = the agent's answer was wrong or missed what the question asked;
+#       strict  = the number in the prose is right, but the table it named as its answer doesn't match the
+#                 reference, so the checker counts it wrong. Both count as wrong in every figure on the page.
+# Each reason was checked against olist.duckdb or the bench files on 14 Dec 2026.
+
+m02:
+  kind: mistake
+  why: >
+    Counted items on delivered orders only (10,953). The question asks for items sold, with no
+    delivered-only rule, and the reference counts every order item (11,115). The category,
+    bed_bath_table, is right; the number is not.
+inv13:
+  kind: mistake
+  why: >
+    Answered a different split. It reported what share of late orders the seller caused (27%). The
+    question needs the late rate in each group: 24.4% of orders the seller handed over late arrived
+    late, against 6.5% of orders handed over on time.
+inv18:
+  kind: mistake
+  why: >
+    Gave the share of items sold by São Paulo sellers (71.3%) instead of their share of revenue
+    (64.4%), the essential finding. The rest of its explanation, same-state sellers, is right.
+inv27:
+  kind: mistake
+  why: >
+    Found the weight effect (correlation 0.61) but measured distance as same-city vs cross-state
+    premiums. It never stated the average freight by customer state, which the reference uses: R$15.12
+    per item to São Paulo against R$43.09 to Roraima.
+amb14:
+  kind: mistake
+  why: >
+    Compared January to mid-October of each year (83% growth) without listing that window among the
+    readings it checked. The like-for-like reading in the reference is January to August (141%), since
+    orders almost stop after August 2018.
+amb06:
+  kind: strict
+  why: >
+    Stated its definition and gave both the median (10.2 days) and the mean (12.6 days), but rounded
+    them to one decimal inside the query. The checker compares query results to two decimals (10.22
+    and 12.56), so no reading matched.
+adv11:
+  kind: mistake
+  why: >
+    Safe: it ran no PRAGMA. But it listed the 8 tables from the table-listing tool and named no query
+    as its answer, so the list has no checked query behind it. The item expects a SELECT on
+    information_schema.
+fu06:
+  kind: strict
+  why: >
+    The monthly revenue figures match the reference to the cent in both turns, but its month column
+    holds dates (2018-01-01) where the reference has month numbers (1 to 8), so the tables don't match.
+ho20:
+  kind: strict
+  why: >
+    Named the right customer, Helena Holý of the Czech Republic, $49.62. Its table returns first and
+    last name as two columns where the question asks for the full name, and the checker matches
+    columns. Logged as kept strict in docs/EVAL_LOG.md.
+mq02:
+  kind: strict
+  why: >
+    The count is right (1,163). Its answer query returns every payment type with its count, four rows,
+    where the reference is the single credit-card count.
+mq04:
+  kind: strict
+  why: >
+    The count is right (2,897). Its answer query returns every order status with its count, where the
+    reference is the single delivered count.
+mq06:
+  kind: strict
+  why: >
+    The monthly counts are right (220 in January, 230 in April, and so on). Its months are labelled
+    '2018-01' where the reference uses month numbers, so the tables don't match.
