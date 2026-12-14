@@ -58,19 +58,11 @@
 
   <section class="notebook" aria-label="Notebook">
     <div class="notebook-inner">
-      <section class="first-look" id="first-look" hidden aria-labelledby="first-look-title">
-        <div class="first-look-head">
-          <h2 id="first-look-title">First look</h2>
-          <p class="progress idle" id="first-look-progress" aria-live="polite"></p>
-        </div>
-        <div class="insights" id="insights"></div>
-      </section>
-
       {% block empty %}
       <div class="empty" id="empty">
         <h1>Ask a question about your data.</h1>
-        <p class="intro">Every number in the answer is checked against the query that produced it, and every query
-          is in the receipts on the right.</p>
+        <p class="intro">Every number in the answer is checked against the query that produced it. The queries,
+          checks and any Python steps are kept in the receipts.</p>
         <div class="chips" id="examples" aria-label="Example questions">
           {% for example in examples[:4] %}
           <button type="button" class="chip" data-question="{{ example }}">{{ example }}</button>
@@ -79,6 +71,14 @@
         <div class="replay-slot">{% include "_replay.html" ignore missing %}</div>
       </div>
       {% endblock %}
+
+      <section class="first-look" id="first-look" hidden aria-labelledby="first-look-title">
+        <div class="first-look-head">
+          <h2 id="first-look-title">First look</h2>
+          <p class="progress idle" id="first-look-progress" aria-live="polite"></p>
+        </div>
+        <div class="insights" id="insights"></div>
+      </section>
 
       <div class="stream" id="stream" aria-live="polite"></div>
 

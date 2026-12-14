@@ -14,6 +14,7 @@ const threadLine = $("thread-line");
 const threadQ = $("thread-q");
 const scrim = $("scrim");
 const Charts = window.PlainCharts;
+const firstPlaceholder = input ? input.placeholder : "";
 const narrowScreen = window.matchMedia("(max-width: 1199px)");
 
 const state = {
@@ -65,7 +66,8 @@ function sqlPre(sql) {
   pre.innerHTML = escapeHtml(sql).replace(KEYWORDS, '<span class="kw">$1</span>'); // escaped first: only our spans
   return pre;
 }
-function table(columns, numeric, rows) {
+// Receipts show values as the query returned them; cards show category codes as words.
+function table(columns, numeric, rows, raw = false) {
   const wrap = el("div", "table-wrap");
   const t = el("table");
   const head = el("tr");
@@ -78,7 +80,8 @@ function table(columns, numeric, rows) {
     const tr = el("tr");
     row.forEach((value, i) => {
       const cls = [numeric && numeric[i] ? "num" : "", value === null ? "null" : ""].join(" ").trim();
-      tr.append(el("td", cls, Charts.cellText(value, columns[i])));
+      const text = raw && typeof value === "string" ? value : Charts.cellText(value, columns[i]);
+      tr.append(el("td", cls, text));
     });
     body.append(tr);
   }
@@ -263,7 +266,7 @@ class RunView {
         flags.forEach((f) => ul.append(el("li", "", f)));
         inner.append(ul);
       }
-      if (q.rows && q.rows.length) inner.append(table(q.columns, q.numeric, q.rows.slice(0, 20)));
+      if (q.rows && q.rows.length) inner.append(table(q.columns, q.numeric, q.rows.slice(0, 20), true));
       if (rows > 20) inner.append(el("p", "caption", `First 20 of ${plural(rows, "row")}${this.runId ? "; the CSV has them all" : ""}.`));
       this.csvSlot = actions;
       q.actions = actions;
@@ -287,7 +290,7 @@ class RunView {
     inner.append(actions);
     if (p.stdout) inner.append(el("pre", "stdout", p.stdout));
     if (p.error) inner.append(el("p", "query-error", p.error));
-    if (p.result && p.result.rows && p.result.rows.length) inner.append(table(p.result.columns, null, p.result.rows.slice(0, 20)));
+    if (p.result && p.result.rows && p.result.rows.length) inner.append(table(p.result.columns, null, p.result.rows.slice(0, 20), true));
     if (!this.sawProgress) this.setProgress(`Ran ${p.label}`);
   }
 
@@ -487,8 +490,8 @@ class RunView {
     const bits = [this.model, this.cached ? "answered before, no new model calls" : money(event.cost_usd)];
     if (!this.cached) {
       bits.push(`${(event.input_tokens || 0).toLocaleString("en-US")} in / ${(event.output_tokens || 0).toLocaleString("en-US")} out tokens`);
-      const tools = Object.keys(this.queries).length + Object.keys(this.pythons).length;
-      bits.push(`${plural(event.steps || 0, "tool call")} (${plural(tools, "query or Python step", "queries and Python steps")})`);
+      const py = Object.keys(this.pythons).length;
+      bits.push(`${plural(event.steps || 0, "tool call")}: ${plural(Object.keys(this.queries).length, "query", "queries")}${py ? `, ${plural(py, "Python step")}` : ""}`);
       if (event.latency_ms) bits.push(`${(event.latency_ms / 1000).toFixed(1)} s`);
     }
     this.hood.textContent = bits.filter(Boolean).join(" · ");
@@ -566,7 +569,7 @@ function paintThread() {
   if (!threadLine) return;
   threadLine.hidden = !state.parent;
   if (threadQ) threadQ.textContent = state.parentQuestion;
-  if (input) input.placeholder = state.parent ? "Ask a follow-up, like “now split that by state”" : "Ask a new question";
+  if (input) input.placeholder = state.parent ? "Ask a follow-up, like “now split that by state”" : firstPlaceholder;
 }
 function continueFrom(runId, question, threadNode) {
   state.parent = runId;

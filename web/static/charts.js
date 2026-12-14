@@ -63,8 +63,8 @@
   // One format for every tick on an axis: all in k (or M) once the biggest passes 10,000.
   function tickFormatter(ticks) {
     const top = Math.max(...ticks.map(Math.abs));
-    if (top >= 1e7) return (v) => `${+(v / 1e6).toFixed(2)}M`;
-    if (top >= 1e4) return (v) => `${+(v / 1e3).toFixed(1)}k`;
+    if (top >= 1e7) return (v) => (v ? `${+(v / 1e6).toFixed(2)}M` : "0");
+    if (top >= 1e4) return (v) => (v ? `${+(v / 1e3).toFixed(1)}k` : "0");
     return (v) => v.toLocaleString("en-US", { maximumFractionDigits: 2 });
   }
   function niceStep(range, count) {
