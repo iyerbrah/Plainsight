@@ -184,3 +184,20 @@ The adversarial items missed were answer problems:
 - practice run: $0.06;
 - final passes: $0.35;
 - about $0.04 earlier, on the old key.
+
+## 14 Dec 2026: the misses, stated where the results are shown
+
+No scoring change and no new model calls. The README and the Scorecard now say plainly what the
+entries above record:
+- **The pick cleared its bar only after rescoring.** As run, no model cleared the screening bar
+  (`as_run` in `results/agent/screen_choice.json`: no model, best 71.7%). After the top-N and refusal
+  rules above, deepseek-v4-flash-0731 got 86.7% and cleared it.
+- **The final passes miss two of the four bars:** investigations 74.4% against 80%, and adversarial
+  90.9% against 100%. Regression (92.8% against 90%) and ambiguous (71.1% against 66.7%) are met.
+
+The 12 items wrong in all three passes each have a hand-written reason in
+`agent_failure_labels.yaml`, checked against olist.duckdb and the bench files. Six are real mistakes
+(m02, inv13, inv18, inv27, amb14, adv11). In the other six (amb06, fu06, ho20, mq02, mq04, mq06) the
+number in the prose is right but the answer query's table doesn't match the reference: extra rows,
+months as dates instead of numbers, values rounded inside the query, or a name split into two
+columns. They stay wrong; the rule that the named answer query must match is unchanged.

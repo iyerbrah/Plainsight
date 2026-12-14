@@ -499,6 +499,12 @@ def correction(run_id: str, body: CorrectionRequest, request: Request):
     return {"proposal": proposal}
 
 
+# "How it's built" (web/pages.py)
+from web import pages  # noqa: E402
+
+app.include_router(pages.router)
+
+
 @app.exception_handler(404)
 def not_found(request: Request, exc: HTTPException):
     if request.url.path.startswith("/api/"):
