@@ -63,7 +63,9 @@ not in the prompt:
   no URLs.
 - **A guard on every query.** sqlglot parses the SQL; anything but a single `SELECT` is refused before it
   runs. Each query gets a 15-second timeout and at most 1,000 rows.
-- **A sandbox for Python.** Statistics run as Python in a sandbox that is handed the query results it needs.
+- **A sandbox for Python.** Statistics run as Python in a separate process that is handed the query results it
+  needs: no network, no files outside its own temp folder, no new processes (the kernel's process limit is set to
+  zero), and caps on CPU time, memory and wall time. It is a locked-down process on the app's server, not a VM.
 - **Budgets.** 10 tool calls and 90 seconds per question, 10 questions an hour per visitor, and a daily spend
   cap for the whole site ($0.50 on the live site). The model is a pinned, dated snapshot.
 

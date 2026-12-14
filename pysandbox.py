@@ -89,6 +89,16 @@ for _name in {names!r}:
     with open(os.path.join(TMP, _name + ".pkl"), "rb") as _f:
         _INPUTS[_name] = pickle.load(_f)
 del pickle
+# Some ways to start a process raise no audit event (_posixsubprocess.fork_exec). Take them out of reach, and have
+# the kernel refuse any new process from this one: with RLIMIT_NPROC at 0 a fork fails whatever calls it.
+import subprocess as _sp, _posixsubprocess as _pp
+_pp.__dict__.pop("fork_exec", None)
+_sp.__dict__.pop("_fork_exec", None)
+del _sp, _pp
+try:
+    resource.setrlimit(resource.RLIMIT_NPROC, (0, 0))
+except (ValueError, OSError):
+    pass
 sys.addaudithook(_hook)
 
 def _jsonable(v):

@@ -67,3 +67,19 @@ def test_sandbox_has_no_secrets_and_stops_runaway_code(monkeypatch):
     assert "SECRET_FOR_TEST" not in str(out["result"]) and "OPENROUTER_API_KEY" not in str(out["result"])
     slow = pysandbox.run("while True:\n    pass", {}, wall_seconds=2)
     assert slow["result"] is None and slow["error"]
+
+
+def test_sandbox_cannot_start_a_process_through_the_low_level_fork(tmp_path):
+    """_posixsubprocess.fork_exec raises no audit event; the sandbox must still refuse to start a process."""
+    import pandas as pd
+
+    import pysandbox
+
+    marker = tmp_path / "escaped"
+    call = (f"r, w = os.pipe()\nresult = _posixsubprocess.fork_exec([b'/usr/bin/touch', b'{marker}'], [b'/usr/bin/touch'], "
+            "True, (), None, None, -1, -1, -1, -1, -1, -1, r, w, True, False, 0, None, None, None, -1, None, False)")
+    for code in (f"import _posixsubprocess, os\n{call}",
+                 f"import sys\nsys.modules.pop('_posixsubprocess', None)\nimport _posixsubprocess, os\n{call}"):
+        out = pysandbox.run(code, {"q1": pd.DataFrame({"a": [1]})})
+        assert out["error"] and out["result"] is None
+    assert not marker.exists()
