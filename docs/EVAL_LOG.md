@@ -232,3 +232,8 @@ What happened on the way, all kept in `results/agent/superseded/`:
 - **planted_claims** was re-run after each grounding change: 4/4 each time.
 
 Spend on these sets: $0.06, inside the $1 approved for the sprint.
+
+**Follow-up, same day.** After launch, charts of a query cut off at 1,000 rows now count every row, and finding
+titles are never cut mid-phrase (the final-answer tool's title description changed). Re-run on that code:
+charts 11/12 (ch04, "How are item prices distributed?", drew a bar where a histogram is expected) and stats
+6/6, $0.02. The Scorecard shows charts across both passes (92–100%).

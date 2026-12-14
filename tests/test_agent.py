@@ -313,3 +313,24 @@ def test_python_gets_the_whole_result_not_the_preview(olist, scripted):
     )
     result = run_agent("rows?", olist, client=client)
     assert result["answer"]["claims"][0]["status"] == "checked"
+
+
+def test_a_finding_title_is_never_cut_mid_phrase():
+    from agent import finding_title
+
+    assert finding_title("Late deliveries are strongly associated with") == "Late deliveries are strongly associated"
+    assert finding_title("**Late deliveries score 1.7 stars lower.**") == "Late deliveries score 1.7 stars lower"
+    assert finding_title("") == ""
+
+
+def test_a_chart_of_a_cut_off_query_counts_every_row(olist, scripted):
+    sql = "SELECT review_score FROM order_reviews"
+    client = scripted(
+        [("run_sql", {"sql": sql, "purpose": "Every review score", "title": "review scores"})],
+        [("chart", {"query_id": "q1", "type": "histogram", "x": "review_score", "y": []})],
+        [("final_answer", {"summary": "Most reviews are 5 stars.", "title": "Mostly five stars", "claims": []})],
+    )
+    events = []
+    run_agent("How are review scores spread?", olist, client=client, emit=events.append)
+    chart = next(e for e in events if e["type"] == "chart")
+    assert sum(r[1] for r in chart["data"]["rows"]) > 1000  # all the reviews, not the first 1,000
