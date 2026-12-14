@@ -316,7 +316,7 @@ def start_run(body: RunRequest, request: Request):
     def work():
         created = time.time()
         try:
-            result = agent.run_agent(question, src, history=history, emit=events.put, run_id=run_id)
+            result = agent.run_agent(question, src, history=history, emit=events.put, run_id=run_id, stream=True)
             store.save_run({
                 "id": run_id, "created": created, "source_id": src.id, "parent_id": body.parent_id,
                 "question": question, "cache_key": cache_key, "hidden": int(src.hidden), "model": result["model"],

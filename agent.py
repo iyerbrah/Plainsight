@@ -139,6 +139,7 @@ TOOLS = [
 ]
 TOOL_NAMES = {t["function"]["name"] for t in TOOLS}
 FINISHING = {"final_answer", "ask_clarifying"}
+SUMMARY_SO_FAR = re.compile(r'"summary"\s*:\s*"((?:[^"\\]|\\.)*)')
 
 
 @dataclass
@@ -545,7 +546,7 @@ def plain(text) -> str:
 
 class Agent:
     def __init__(self, source, question, history=None, client=None, model=None, emit=None, clock=time.monotonic,
-                 run_id=None):
+                 run_id=None, stream=False):
         self.source = source
         self.model = model or models.MODEL
         self.client = client or models.make_client(self.model)
@@ -562,6 +563,7 @@ class Agent:
         self.max_calls = MAX_TOOL_CALLS
         self.tools = TOOLS
         self.final_tool = "final_answer"
+        self.stream = stream  # stream model replies, so the summary arrives as `delta` events
 
     # ----------------------------------------------------------- events
     def emit(self, type_, **data):
@@ -577,9 +579,62 @@ class Agent:
             kwargs["tool_choice"] = {"type": "function", "function": {"name": self.final_tool}}
         if models.via_openrouter(self.model):
             kwargs["extra_body"] = models.extra_body(self.model)
+        if self.stream:
+            try:
+                stream = self.client.chat.completions.create(**kwargs, stream=True,
+                                                             stream_options={"include_usage": True})
+            except Exception:
+                self.stream = False  # the provider won't stream: carry on without deltas
+            else:
+                if hasattr(stream, "choices"):  # a whole reply after all (a client that doesn't stream)
+                    self.record_usage(getattr(stream, "usage", None))
+                    return stream.choices[0].message
+                return self.consume(stream)
         response = self.client.chat.completions.create(**kwargs)
+        self.record_usage(getattr(response, "usage", None))
+        return response.choices[0].message
+
+    def consume(self, stream):
+        """Rebuild the message from a stream, emitting the final answer's summary as `delta` events as it arrives."""
+        from openai.types.chat import ChatCompletionMessage
+
+        content, calls, usage = [], {}, None
+        for chunk in stream:
+            usage = getattr(chunk, "usage", None) or usage
+            if not getattr(chunk, "choices", None):
+                continue
+            delta = chunk.choices[0].delta
+            if getattr(delta, "content", None):
+                content.append(delta.content)
+            for tc in getattr(delta, "tool_calls", None) or []:
+                slot = calls.setdefault(tc.index, {"id": None, "name": "", "args": "", "sent": 0})
+                fn = getattr(tc, "function", None)
+                slot["id"] = tc.id or slot["id"]
+                slot["name"] += (fn.name or "") if fn else ""
+                slot["args"] += (fn.arguments or "") if fn else ""
+                if slot["name"] == "final_answer" == self.final_tool:
+                    self.stream_summary(slot)
+        self.record_usage(usage)
+        tool_calls = [{"id": c["id"] or f"call_{i}", "type": "function",
+                       "function": {"name": c["name"], "arguments": c["args"] or "{}"}}
+                      for i, c in sorted(calls.items())]
+        return ChatCompletionMessage(role="assistant", content="".join(content) or None, tool_calls=tool_calls or None)
+
+    def stream_summary(self, slot: dict):
+        m = SUMMARY_SO_FAR.search(slot["args"])
+        if not m:
+            return
+        raw = re.sub(r"\\(u[0-9a-fA-F]{0,3})?$", "", m.group(1))  # drop an escape cut off mid-way
+        try:
+            text = json.loads(f'"{raw}"')
+        except json.JSONDecodeError:
+            return
+        if len(text) > slot["sent"]:
+            self.emit("delta", text=text[slot["sent"]:])
+            slot["sent"] = len(text)
+
+    def record_usage(self, usage):
         self.trace.calls += 1
-        usage = getattr(response, "usage", None)
         if usage:
             self.trace.input_tokens += usage.prompt_tokens or 0
             self.trace.output_tokens += usage.completion_tokens or 0
@@ -591,7 +646,6 @@ class Agent:
             if cost is not None:
                 self.trace.reported_cost += float(cost)
                 self.trace.priced_calls += 1
-        return response.choices[0].message
 
     def cost(self) -> float:
         t = self.trace
@@ -917,5 +971,6 @@ class Agent:
         }
 
 
-def run_agent(question, source, history=None, client=None, model=None, emit=None, run_id=None) -> dict:
-    return Agent(source, question, history=history, client=client, model=model, emit=emit, run_id=run_id).run()
+def run_agent(question, source, history=None, client=None, model=None, emit=None, run_id=None, stream=False) -> dict:
+    return Agent(source, question, history=history, client=client, model=model, emit=emit, run_id=run_id,
+                 stream=stream).run()
