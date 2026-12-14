@@ -24,6 +24,7 @@ import models
 import pysandbox
 
 MAX_TOOL_CALLS = 10
+PYTHON_ROWS = 200_000  # a query cut off at engine.MAX_ROWS is re-run up to this many rows for a Python step
 MAX_SECONDS = 90
 MAX_INPUT_TOKENS = 200_000
 ROWS_TO_MODEL = 50
@@ -50,8 +51,8 @@ rows you need with run_sql, then call run_python with those query ids. Inside it
 named by its id (q1, q2...), and these helpers are ready: correlation(df, x, y), ttest(df, value, group), \
 regression(df, y, xs), forecast(df, date_col, value_col, periods), anomalies(df, date_col, value_col). Set \
 `result` to a DataFrame or a dict. Its result gets an id (p1, p2...) you can cite and chart like a query. Pull \
-row-level data (not just averages) so tests have the rows they need, pass it with inputs, and never type numbers \
-from a result into the code.
+row-level data (not just averages; Python gets up to 200,000 rows even when you see 1,000) so tests have the rows \
+they need, pass it with inputs, and never type numbers from a result into the code.
 - For "does X cause Y" questions, test the difference (ttest or regression), report the effect, the p-value and n, \
 and add a caveat that this shows a link, not a cause.
 - Chart the result that answers the question with the chart tool (line over time, bar for ranking categories, \
@@ -233,7 +234,8 @@ def diagnostics(df: pd.DataFrame, sql: str) -> dict:
     if len(df) == 0:
         flags.append("zero rows: check the filters and joins")
     if len(df) >= engine.MAX_ROWS:
-        flags.append(f"cut off at {engine.MAX_ROWS} rows: aggregate or filter")
+        flags.append(f"cut off at {engine.MAX_ROWS} rows: aggregate or filter (run_python inputs get the full "
+                     f"result, up to {PYTHON_ROWS:,} rows)")
     upper = sql.upper()
     if " JOIN " in f" {upper} " and re.search(r"\b(SUM|COUNT|AVG)\s*\(", upper):
         flags.append("aggregates over a join: make sure no table has several rows per key (fan-out inflates sums)")
@@ -754,6 +756,8 @@ class Agent:
             source = self.results().get(qid)
             if source is None or source.df is None or qid == pid:
                 missing.append(qid)
+            elif isinstance(source, Query) and len(source.df) >= engine.MAX_ROWS:
+                frames[qid] = engine.run(source.sql, con=self.con, limit=PYTHON_ROWS)  # all the rows, not the preview
             else:
                 frames[qid] = source.df
         if missing:

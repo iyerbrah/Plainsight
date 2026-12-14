@@ -303,3 +303,13 @@ def test_streamed_summary_arrives_as_deltas(olist):
     deltas = "".join(e["text"] for e in events if e["type"] == "delta")
     assert deltas == result["answer"]["summary"] == 'There are 99,441 orders — "all" of them.'
     assert result["answer"]["claims"][0]["status"] == "checked" and result["cost_usd"] == pytest.approx(0.0002)
+
+
+def test_python_gets_the_whole_result_not_the_preview(olist, scripted):
+    client = scripted(
+        [("run_sql", {"sql": "SELECT order_id FROM orders", "purpose": "every order"})],
+        [("run_python", {"code": "result = {'rows': len(q1)}", "inputs": ["q1"], "purpose": "count rows"})],
+        [("final_answer", {"summary": "x", "claims": [{"text": "99,441 rows reached Python.", "query_id": "p1"}]})],
+    )
+    result = run_agent("rows?", olist, client=client)
+    assert result["answer"]["claims"][0]["status"] == "checked"
