@@ -41,6 +41,7 @@ function issueItem(issue) {
   const id = `fix-${issue.id.replace(/[^a-z0-9]/gi, "-")}`;
   const head = el("div", "clean-head");
   if (fixable(issue)) {
+    li.classList.add("has-box");
     head.append(checkbox(id, approved.has(issue.id), (v) => {
       if (v) approved.add(issue.id); else approved.delete(issue.id);
     }));
@@ -60,7 +61,8 @@ function issueItem(issue) {
   const kind = KINDS[issue.kind] || issue.kind.replace(/_/g, " ");
   where.append(el("span", `clean-badge${issue.flag_only ? " flag" : ""}`, issue.flag_only ? `Flagged · ${kind}` : kind));
   if (issue.routine) where.append(el("span", "clean-badge auto", "Applied on upload"));
-  if (issue.rows_affected) where.append(el("span", "", `${issue.rows_affected.toLocaleString("en-US")} rows`));
+  const n = issue.rows_affected;
+  if (n) where.append(el("span", "", `${n.toLocaleString("en-US")} row${n === 1 ? "" : "s"}`));
   if (issue.fix && issue.fix.failed_after) {
     where.append(el("span", "", `${issue.fix.failed_after.toLocaleString("en-US")} still don't convert`));
   }

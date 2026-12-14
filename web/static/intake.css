@@ -173,3 +173,4 @@
   .drop, .intake-remove, .intake-button { transition: none; }
 }
 .clean-groups { list-style: none; margin: 0; padding: 0; }
+.clean-item:not(.has-box) .clean-examples, .clean-item:not(.has-box) .clean-sql { padding-left: 0; margin-left: 0; }
