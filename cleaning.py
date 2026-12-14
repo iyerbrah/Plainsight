@@ -821,7 +821,7 @@ def _impossible_values(table, name, vals: pd.Series, raw: pd.Series, today: date
     if SCORE_NAME.search(name) and len(v) >= 20:
         for lo, hi in SCALES:
             inside = v.between(lo, hi)
-            if inside.mean() >= 0.97:
+            if inside.mean() >= 0.95:
                 break
         else:
             return []
