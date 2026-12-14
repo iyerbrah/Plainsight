@@ -22,7 +22,12 @@ def test_answers_with_a_checked_claim(olist, scripted):
     assert result["status"] == "answered"
     assert result["answer"]["claims"][0]["status"] == "checked"
     assert result["grounded"] == 1 and result["claims"] == 1
-    assert [e["type"] for e in events] == ["start", "step", "query", "answer", "done"]
+    assert [e["type"] for e in events] == ["start", "step", "progress", "query", "progress", "chart", "answer", "done"]
+    assert events[2]["text"] == "Running Query 1 · count orders"
+    assert events[3]["title"] == "count orders"
+    chart = events[5]
+    assert chart["chart_type"] == "kpi" and chart["auto"] is True and chart["data"]["rows"] == [["Orders", 99441]]
+    assert result["answer"]["charts"] == [chart["chart"]] and result["answer"]["title"]
     assert result["input_tokens"] == 2000 and result["cached_tokens"] == 800
     # priced from the table: 1,200 uncached + 800 cached input, 200 output
     assert result["cost_usd"] == pytest.approx((1200 * 0.09 + 800 * 0.018 + 200 * 0.18) / 1e6)
@@ -34,7 +39,7 @@ def test_a_wrong_number_is_not_checked(olist, scripted):
         [("final_answer", {"summary": "x", "claims": [{"text": "There are 120,000 orders.", "query_id": "q1"}]})],
     )
     result = run_agent("How many?", olist, client=client)
-    assert result["answer"]["claims"][0]["status"] == "not checked"
+    assert result["answer"]["claims"][0]["status"] == "unmatched"
     assert result["grounded"] == 0
 
 
@@ -183,3 +188,75 @@ def test_a_claim_about_a_time_span_is_checked_in_days():
     df = pd.DataFrame({"state": ["AM"], "wait": [pd.Timedelta(days=26, hours=6)]})
     assert number_found(26.25, 2, "", df)
     assert not number_found(40, 0, "", df)
+
+
+def test_python_step_is_emitted_citable_and_chartable(olist, scripted):
+    sql = ("SELECT r.review_score, (o.order_delivered_customer_date > o.order_estimated_delivery_date) AS late "
+           "FROM orders o JOIN order_reviews r USING (order_id) WHERE o.order_status = 'delivered' LIMIT 1000")
+    code = "t = ttest(q1.assign(g=q1.late.map({True: 'late', False: 'on time'})), 'review_score', 'g')\nresult = t"
+    client = scripted(
+        [("run_sql", {"sql": sql, "purpose": "Get review scores with a late flag", "title": "reviews and lateness"})],
+        [("run_python", {"code": code, "inputs": ["q1"], "purpose": "t-test of reviews, late against on time"})],
+        [("final_answer", {"summary": "Late orders score lower.", "title": "Late deliveries, lower reviews",
+                           "claims": [{"text": "The test covered 1,000 reviews.", "query_id": "p1", "row": "n"}]})],
+    )
+    events = []
+    result = run_agent("Do late deliveries cause worse reviews?", olist, client=client, emit=events.append)
+    py = next(e for e in events if e["type"] == "python")
+    assert py["id"] == "p1" and py["error"] is None and py["inputs"] == ["q1"]
+    assert py["title"] == "t-test of reviews" and py["result"]["columns"] == ["name", "value"]
+    assert any(e["type"] == "progress" and e["text"] == "Running Python 1 · t-test of reviews" for e in events)
+    assert result["answer"]["claims"][0]["status"] == "checked"
+    assert result["answer"]["title"] == "Late deliveries, lower reviews"
+    assert result["python"]["p1"]["code"] == code
+
+
+def test_auto_chart_comes_from_any_query_and_model_charts_take_six_types(olist, scripted):
+    daily = ("SELECT order_purchase_timestamp::date AS day, count(*) AS orders FROM orders "
+             "WHERE order_purchase_timestamp >= '2017-11-01' AND order_purchase_timestamp < '2017-12-01' GROUP BY 1")
+    client = scripted(
+        [("run_sql", {"sql": daily, "purpose": "orders per day in November 2017"})],
+        [("run_sql", {"sql": "SELECT count(*) AS orders FROM orders", "purpose": "all orders"})],
+        [("final_answer", {"summary": "Orders jumped on 24 November.", "answer_query_id": "q1",
+                           "claims": [{"text": "Orders peaked on 24 November 2017 at 1,176.", "query_id": "q1"}]})],
+    )
+    result = run_agent("Why did orders jump in Nov 2017?", olist, client=client)
+    chart = result["answer"]["chart"]
+    assert chart["type"] == "line" and chart["query_id"] == "q1" and chart["auto"] is True
+    assert len(chart["data"]["rows"]) == 30 and chart["x_title"] == "Day" and chart["y_title"] == "Orders"
+    assert result["answer"]["claims"][0]["status"] == "checked"
+
+    client = scripted(
+        [("run_sql", {"sql": "SELECT price, freight_value FROM order_items LIMIT 200", "purpose": "prices"})],
+        [("chart", {"query_id": "q1", "type": "scatter", "x": "price", "y": ["freight_value"],
+                    "y_title": "Freight (R$)"})],
+        [("final_answer", {"summary": "x", "claims": []})],
+    )
+    result = run_agent("price vs freight", olist, client=client)
+    assert result["answer"]["charts"][0]["type"] == "scatter" and result["answer"]["charts"][0]["auto"] is False
+    assert result["answer"]["charts"][0]["y_title"] == "Freight (R$)"
+
+
+def test_history_carries_python_steps_and_titles():
+    messages = agent.history_messages([{"question": "Do late deliveries hurt reviews?", "title": "Late hurts",
+                                        "summary": "Yes.", "sql": "SELECT 1",
+                                        "python": [{"title": "t-test", "code": "result = ttest(q1, 'a', 'b')",
+                                                    "result": {"columns": ["name"], "rows": [["p_value"]]}}]}])
+    assert messages[0]["content"] == "Do late deliveries hurt reviews?"
+    assert "Late hurts:" in messages[1]["content"] and "ttest(q1" in messages[1]["content"]
+
+
+def test_flag_only_issues_become_plain_caveats(olist, scripted):
+    from dataclasses import replace
+    issues = [{"id": "f1", "table": "orders", "column": "order_status", "kind": "near_duplicate", "flag_only": True,
+               "action": "flag", "plain": "12 orders look like near-duplicates of each other.", "detail": "x"},
+              {"id": "f2", "table": "order_items", "column": "price", "kind": "impossible_value", "flag_only": True,
+               "action": "flag", "plain": "3 rows have a negative price.", "detail": "x"}]
+    src = replace(olist, issues=issues)
+    client = scripted(
+        [("run_sql", {"sql": "SELECT count(*) AS orders FROM orders", "purpose": "count"})],
+        [("final_answer", {"summary": "x", "answer_query_id": "q1", "claims": []})],
+    )
+    caveats = run_agent("How many?", src, client=client)["answer"]["caveats"]
+    assert "12 orders look like near-duplicates of each other." in caveats
+    assert not any("negative price" in c or "problem that wasn't cleaned" in c for c in caveats)

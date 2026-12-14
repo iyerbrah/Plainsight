@@ -338,6 +338,6 @@ def test_flags_reach_the_agent_as_caveats(store):
     run.con = src.connect()
     try:
         run.run_sql("SELECT city, sum(units_sold) AS units FROM demo_shop_orders GROUP BY 1", "units by city")
-        assert any("units_sold" in c for c in run.cleaning_caveats("q1"))
+        assert any("negative units sold" in c for c in run.cleaning_caveats("q1"))  # the flag's plain sentence
     finally:
         run.con.close()
