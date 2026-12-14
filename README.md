@@ -25,7 +25,7 @@ each, and the misses are published next to the hits: on the pinned model it is r
 
 *A real run from the benchmark, played back with no model call. The same loop plays on the [home page](https://plainsight.ramiyer.tech/).*
 
-![The workbench: the data on the left, a first look at the data as charted findings, receipts on the right](docs/home.jpg)
+![The workbench: the data on the left, example questions and the recorded demo in the middle, receipts on the right](docs/home.jpg)
 
 | An answer, with its checked numbers | The Scorecard | On a phone |
 |---|---|---|
