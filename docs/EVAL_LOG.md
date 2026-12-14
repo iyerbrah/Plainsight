@@ -231,4 +231,4 @@ What happened on the way, all kept in `results/agent/superseded/`:
   column change), third pass 3/3 (the one above).
 - **planted_claims** was re-run after each grounding change: 4/4 each time.
 
-Spend on these sets: $0.07, inside the $1 approved for the sprint.
+Spend on these sets: $0.06, inside the $1 approved for the sprint.
