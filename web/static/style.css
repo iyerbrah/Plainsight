@@ -271,6 +271,10 @@ td.null { color: var(--muted); font-style: italic; }
 .copy { border: 1px solid var(--line); background: var(--card); color: var(--ink); border-radius: 7px;
         padding: 3px 10px; font: 500 0.82rem var(--text); cursor: pointer; }
 .copy:hover { border-color: var(--bar); }
+.copy[aria-pressed="true"] { background: var(--bar); border-color: var(--bar); color: #fff; }
+.copy:disabled, .button:disabled { opacity: 0.6; cursor: wait; }
+#preview:empty { display: none; }
+#preview td { white-space: nowrap; }
 pre.sql {
   margin: 0;
   background: var(--code-bg);

@@ -28,6 +28,7 @@ import time
 from functools import lru_cache
 from pathlib import Path
 
+import duckdb
 from fastapi import FastAPI, File, Request, UploadFile
 from fastapi.responses import HTMLResponse, JSONResponse, Response, StreamingResponse
 from fastapi.staticfiles import StaticFiles
@@ -194,7 +195,7 @@ def source_page(request: Request, source_id: str):
         return templates.TemplateResponse(request, "gone.html", {"what": "upload"}, status_code=404)
     return templates.TemplateResponse(request, "source.html", {
         "active": "upload", "source": src, "max_notes": MAX_NOTES_CHARS,
-        "issues_json": safe_json(src.issues),
+        "issues_json": safe_json(src.issues), "preview_rows": PREVIEW_ROWS,
     })
 
 
@@ -399,7 +400,36 @@ def save_fixes(source_id: str, body: FixesRequest):
         src = sources.apply_fixes(store, src, body.approved)
     except (sources.UploadError, ValueError) as e:
         return error(400, str(e))
+    except duckdb.IOException:
+        # Rebuilding the views needs the file to itself; a question running on it holds it open.
+        return error(409, "A question is still running on this data. Try again when it has finished.")
     return {"approved": src.approved, "dedupe": src.dedupe, "tables": src.tables}
+
+
+PREVIEW_ROWS = 20
+
+
+@app.get("/api/sources/{source_id}/preview")
+def preview(source_id: str, table: str, raw: bool = False):
+    """The first rows of one table: the cleaned view the agent reads, or the rows as uploaded."""
+    src = get_source(source_id)
+    if src is None or src.example:
+        return error(404, "That upload has expired or doesn't exist.")
+    if table not in src.table_names():
+        return error(404, "No table by that name in this upload.")
+    name = f"raw_{table}" if raw else table
+    try:
+        con = src.connect()
+    except duckdb.IOException:
+        return error(409, "The cleaned views are being rebuilt. Try again in a moment.")
+    try:
+        cur = con.execute(f'SELECT * FROM "{name}" LIMIT {PREVIEW_ROWS}')
+        columns = [d[0] for d in cur.description]
+        rows = [[None if v is None else format_value(v) for v in row] for row in cur.fetchall()]
+        total = con.execute(f'SELECT count(*) FROM "{name}"').fetchone()[0]
+    finally:
+        con.close()
+    return {"table": table, "raw": raw, "columns": columns, "rows": rows, "total": total}
 
 
 def record_side_call(src, kind: str, usage: dict, created: float):

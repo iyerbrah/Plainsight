@@ -148,6 +148,51 @@ def test_upload_page_flow(tmp_state, monkeypatch):
     assert client.get("/sources/nope").status_code == 404
 
 
+def test_preview_shows_cleaned_and_uploaded_rows(tmp_state, monkeypatch):
+    from web import main
+
+    store = Store()
+    monkeypatch.setattr(main, "store", store)
+    monkeypatch.setattr(main, "limiter", Limiter(store, per_hour=10, daily_usd=2))
+    client = TestClient(main.app)
+    source_id = client.post("/api/sources", files=[("files", ("sales.csv", MESSY, "text/csv"))]).json()["id"]
+    assert "Preview" in client.get(f"/sources/{source_id}").text
+    src = sources.get(store, source_id)
+    fixes = [i["id"] for i in src.issues if i.get("fix") or i.get("action")]
+    applied = client.post(f"/api/sources/{source_id}/fixes", json={"approved": fixes}).json()
+    assert applied["tables"][0]["rows"] == 4  # the duplicate row is gone
+
+    cleaned = client.get(f"/api/sources/{source_id}/preview", params={"table": "sales"}).json()
+    assert cleaned["total"] == 4 and cleaned["raw"] is False
+    price = cleaned["columns"].index("price")
+    assert "1234.50" in [row[price] for row in cleaned["rows"]]  # "R$ 1.234,50" read as a number
+    assert None in [row[price] for row in cleaned["rows"]]  # "N/A" became empty
+
+    uploaded = client.get(f"/api/sources/{source_id}/preview", params={"table": "sales", "raw": 1}).json()
+    assert uploaded["total"] == 5 and uploaded["raw"] is True
+    assert "R$ 1.234,50" in [row[uploaded["columns"].index("price")] for row in uploaded["rows"]]
+
+    assert client.get(f"/api/sources/{source_id}/preview", params={"table": "raw_sales"}).status_code == 404
+    assert client.get("/api/sources/nope/preview", params={"table": "sales"}).status_code == 404
+    assert client.get(f"/api/sources/{sources.EXAMPLE_ID}/preview", params={"table": "orders"}).status_code == 404
+
+
+def test_fixes_wait_for_a_question_that_holds_the_file(tmp_state, monkeypatch):
+    from web import main
+
+    store = Store()
+    monkeypatch.setattr(main, "store", store)
+    client = TestClient(main.app)
+    src = sources.ingest(store, [("sales.csv", MESSY)])
+
+    def busy(*args, **kwargs):
+        raise duckdb.IOException('Could not set lock on file "data.duckdb"')
+
+    monkeypatch.setattr(sources, "apply_fixes", busy)
+    response = client.post(f"/api/sources/{src.id}/fixes", json={"approved": []})
+    assert response.status_code == 409 and "still running" in response.json()["error"]
+
+
 def test_answers_on_cleaned_data_carry_caveats(store, scripted):
     import agent
 

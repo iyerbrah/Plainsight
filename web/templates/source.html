@@ -20,7 +20,7 @@
         <thead><tr><th>Table</th><th class="num">Rows</th><th>Columns</th><th>From</th></tr></thead>
         <tbody>
         {% for t in source.tables %}
-          <tr><td><code>{{ t.name }}</code></td><td class="num">{{ "{:,}".format(t.rows) }}</td>
+          <tr><td><code>{{ t.name }}</code></td><td class="num" data-rows="{{ t.name }}">{{ "{:,}".format(t.rows) }}</td>
               <td class="small">{{ t.columns | join(", ") }}</td><td class="small muted">{{ t.file }}</td></tr>
         {% endfor %}
         </tbody>
@@ -42,6 +42,23 @@
     {% else %}
     <p class="section-lede">Nothing to clean: every column loaded with a clear type.</p>
     {% endif %}
+  </section>
+
+  <section id="preview-section">
+    <h2>Preview</h2>
+    <p class="section-lede">The first {{ preview_rows }} rows of each table. <strong>Cleaned</strong> is the view the agent
+      reads, with the fixes you applied; <strong>As uploaded</strong> is your file, unchanged.</p>
+    <div class="fix-actions" role="group" aria-label="Table">
+      {% for t in source.tables %}
+      <button type="button" class="copy" data-preview-table="{{ t.name }}">{{ t.name }}</button>
+      {% endfor %}
+    </div>
+    <div class="fix-actions" role="group" aria-label="Version">
+      <button type="button" class="copy" data-preview-raw="0">Cleaned</button>
+      <button type="button" class="copy" data-preview-raw="1">As uploaded</button>
+    </div>
+    <p id="preview-status" class="caption" aria-live="polite"></p>
+    <div class="table-wrap" id="preview"></div>
   </section>
 
   <section>
