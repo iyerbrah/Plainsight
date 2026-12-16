@@ -1,4 +1,4 @@
-# Plainsight: a data analyst agent that checks its own numbers
+# Plainsight: AI Data Analyst Agent
 
 Plainsight is a data analyst agent. Ask a question about a database or your own files (CSV, Excel, JSON, Parquet,
 SQLite) in plain English. It looks at the tables, runs read-only SQL over several steps, runs statistics in a
