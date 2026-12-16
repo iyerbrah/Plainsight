@@ -1,7 +1,7 @@
 [project]
 name = "plainsight"
 version = "1.0.0"
-description = "Ask business questions in plain English, get checked, read-only SQL answers, and measure how often they are right."
+description = "AI data analyst agent: upload your data, get charts and answers to \"why\" questions, with numbers checked against the query behind them."
 readme = "README.md"
 license = "MIT"
 license-files = ["LICENSE"]
